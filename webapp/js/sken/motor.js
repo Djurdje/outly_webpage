@@ -19,6 +19,11 @@ import { odpriShrambo, zahtevajTrajno, jeStarPoslan } from "./shramba.js";
 import { aktivniDogodki, naslednjiDogodek, jeAktiven, konecDogodka, OKNO_PO_MS } from "./okno.js";
 import { zapisIzSklepa, jeVeljavenZapis, pocisti as pocistiZavrnjene, dodaj as dodajZavrnjenega, veljavniZaPrikaz, NAJVEC_PRIKAZANIH } from "./zavrnjeni.js";
 
+/* Razlicica povezave motorja s skenerjem (posel-skener.js ga uvozi po imenu): ce service worker ponudi staro motor.js k novemu zaslonu (ali
+   obratno), je to napaka povezovanja modulov (ujame jo zagon.js / leno()), ne crn zaslon ob prvem klicu manjkajoce metode. Dvigni ob vsaki
+   spremembi vmesnika motorja (stanje, metode). */
+export const RAZLICICA_MOTORJA = 2;
+
 const URA = 3600 * 1000;
 const PRVI_PRENOS_JITTER_MS = 30000;   // dogodek vstopi v okno med delovanjem: prvi prenos seznama cez 0-30 s (ne vsi skenerji hkrati)
 const PO_POVEZAVI_JITTER_MS = 15000;    // osvezitev ob vrnitvi povezave cez 0-15 s
@@ -494,7 +499,7 @@ export function ustvariMotor({ klub }) {
      Shranjeni so v shrambi (preziveti zaprtje skenerja in aplikacije); nic se ne poslje na streznik. Odlocanje o skenu se ne dotika. */
   const shraniZavrnjene = async () => {
     try { await meja(shramba.kvSet("zavrnjeni:" + klub, { cas: Date.now(), zapisi: zavrnjeniVsi }), 1500); }
-    catch { stanje.set({ shranjevanjeNapaka: true }); }
+    catch { /* tiho: zavrnjeni ostanejo v pomnilniku (opozorilo »This phone cannot save scans« velja samo za vrsto skenov) */ }
   };
   function osveziZavrnjene() {
     const zdaj = Date.now();

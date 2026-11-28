@@ -16,7 +16,8 @@ const cas = v => { const m = Date.parse(v); return Number.isFinite(m) ? m : null
 export function zapisIzSklepa(s, razclenjena, zdaj, id) {
   const nezanesljiv = s.tip === "neveljavna" || s.tip === "ni-vstopnica";
   const v2 = razclenjena && razclenjena.vrsta === "v2" && !nezanesljiv;
-  const dogodek = !nezanesljiv && razclenjena && Number.isInteger(razclenjena.dogodek) ? razclenjena.dogodek : null;
+  // »NOT TODAY'S EVENT« steje po casu kot zapis brez dogodka (N3): vstopnica za jutri se ne prenese v naslednji vecer in ne obstane z dogodkom.
+  const dogodek = !nezanesljiv && s.tip !== "ne-danes" && razclenjena && Number.isInteger(razclenjena.dogodek) ? razclenjena.dogodek : null;
   let prvic = null;
   if (s.tip === "ze-skenirano") prvic = Number.isFinite(s.cas) ? s.cas : null;
   else if (s.tip === "streznik" && s.streznik && s.streznik.result === "already_used") prvic = cas(s.streznik.used_at);

@@ -886,6 +886,11 @@ a.profil-ime{ white-space:normal; }
 .skener-rezultat strong{ font-size:18px; letter-spacing:.02em; }
 .skener-rezultat .kv-besedilo span, .skener-pasica .kv-besedilo span{ font-size:13px; color:var(--b70); white-space:normal; overflow:visible; text-overflow:clip; }
 .skener-rezultat .skener-zapri{ flex:none; }
+.skener-rezultat .skener-ura{ font-variant-numeric:tabular-nums; }
+.skener-prejsnja{ padding:8px 12px; border-radius:12px; background:#1e1e1e; color:var(--b70); font-size:13px; font-weight:600; }
+@keyframes skener-nova{ from{ opacity:0; transform:translateY(8px) scale(.98); } to{ opacity:1; transform:none; } }
+.skener-rezultat.nova{ animation:skener-nova .16s ease-out; }
+@media (prefers-reduced-motion: reduce){ .skener-rezultat.nova{ animation:none; } }
 .gumb-vstopa{ flex:none; height:32px; padding:0 12px; border-radius:999px; background:#fff; color:#000; font-size:12px; font-weight:700; display:inline-flex; align-items:center; gap:6px; }
 .gumb-vstopa:disabled{ opacity:.6; }
 .gumb-znacka{ border:0; font-family:inherit; cursor:pointer; }
