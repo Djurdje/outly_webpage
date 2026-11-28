@@ -18,6 +18,7 @@ import { jeAktiven } from "../sken/okno.js";
 import { VipVrstica, OznakaGuestList } from "../vip.js";
 import { UrejevalnikIzreza } from "./izrez.js";
 import { VipDogodka, RezervacijeVip, RazporedDogodka } from "./posel-vip-dogodek.js";
+import { AnalizaDogodka } from "./posel-analiza.js";
 
 const NASLOV_NAJVEC = 200;   // backend NASLOV_NAJVEC (ARCHITECTURE »Naslov dogodka«)
 
@@ -456,6 +457,7 @@ export function VstopniceDogodkaKluba({ klub, dogodek }) {
     ${s.nalaga ? html`<${Nalaganje} />` : null}
     <${PoslovnaNapaka} napaka=${s.napaka} znova=${nalozi} rezerva=${rezerva} />
     ${!s.nalaga && !s.napaka ? html`
+      <${AnalizaDogodka} klub=${id} dogodek=${idDogodka} />
       <div class="tri-stevilke">
         <div><strong>${s.vstopnice.length}</strong><span>${t("sold")}</span></div>
         <div><strong>${noter}</strong><span>${t("checked in")}</span></div>

@@ -143,7 +143,7 @@ function Aktivnost({ a, baza }) {
 const S = 340, V = 200, LEVO = 44, SPODAJ = 22, ZGORAJ = 10, DESNO = 8;
 
 /** Sest "lepih" vrednosti osi Y (0, ~max/12, ~max/6, ~max/3, ~max/2, max), zaokrozeno na 10/50/100 - kot iOS. */
-function osY(najvec) {
+export function osY(najvec) {
   if (!(najvec > 0)) return [0];
   const gor = v => { if (v <= 0) return 0; const k = v < 100 ? 10 : v < 1000 ? 50 : 100; return Math.ceil(v / k) * k; };
   const vr = [0, 1 / 12, 1 / 6, 1 / 3, 1 / 2, 1].map(f => gor(najvec * f));
@@ -152,7 +152,7 @@ function osY(najvec) {
 }
 
 /** Gladka krivulja skozi tocke (Catmull-Rom -> Bezier), kot .catmullRom na iOS. */
-function pot(tocke) {
+export function pot(tocke) {
   if (!tocke.length) return "";
   if (tocke.length === 1) return `M${tocke[0][0]},${tocke[0][1]}`;
   let d = `M${tocke[0][0]},${tocke[0][1]}`;
