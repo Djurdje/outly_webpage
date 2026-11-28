@@ -7,13 +7,14 @@
    sicer jsQR (vendor/, nalozi se leno). Slike kamere ostanejo na napravi - streznik dobi samo vsebino kode QR. */
 import { html, useEffect, useRef, useState } from "../lib.js";
 import { t, locale } from "../i18n.js";
-import { GlavaNazaj, Ikona } from "../ui.js";
+import { GlavaNazaj, Ikona, List } from "../ui.js";
 import { idKluba } from "../posel.js";
 import { useStore } from "../store.js";
 import { danInUra, steviloDogodkov } from "../oblika.js";
 import { VipVrstica, OznakaGuestList } from "../vip.js";
 import { skenirajVstopnico, ustvariMotor } from "../sken/motor.js";
 import { odpreSeOb } from "../sken/okno.js";
+import { ustvariZadrzek } from "../sken/zadrzek.js";
 
 export { skenirajVstopnico };
 
@@ -256,6 +257,28 @@ function GlavaDogodkov({ aktivni }) {
   return html`<span class="kv-besedilo" data-testid="dogodki"><strong>${steviloDogodkov(aktivni.length)}</strong><span>${aktivni.map(ime).join(" · ")}</span></span>`;
 }
 
+/* List "Refused scans" (B3, #444): rdece odlocitve na tem telefonu, najnovejse zgoraj. Naslov razloga je isti kot na kartici (besedilaSklepa).
+   Ime imetnika je podatek: samo kot besedilo htm predloge. Pri vec aktivnih dogodkih tudi naslov dogodka. */
+function ZavrnjeniList({ odprt, zapri, ms }) {
+  const vec = ms.aktivni.length > 1;
+  return html`<${List} odprt=${odprt} zapri=${zapri} naslov=${t("Refused scans")}>
+    ${!ms.zavrnjeni.length ? html`<p class="opomba srednje" data-testid="zavrnjeni-prazno">${t("No refused scans")}</p>` : html`<div class="zavrnjeni-seznam" data-testid="zavrnjeni">
+      ${ms.zavrnjeni.map(z => {
+        const sklep = { tip: z.tip, streznik: z.tip === "streznik" ? { result: z.streznik } : undefined, cas: z.prvic, imetnik: z.imetnik };
+        const [naslovZ] = besedilaSklepa(sklep);
+        const dog = vec && z.dogodek !== null ? ms.aktivni.find(e => e.id === z.dogodek) : null;
+        const prvic = z.prvic ? t("First scanned at {cas}", { cas: uraMinute(new Date(z.prvic)) }) : "";
+        return html`<div class="skener-konflikt" key=${z.id} data-testid="zavrnjen">
+          <span class="kv-besedilo">
+            <strong>${naslovZ}</strong>
+            <span>${[uraMinute(new Date(z.cas)), prvic, z.serial ? z.serial.slice(0, 8).toUpperCase() : "", z.imetnik, dog ? (dog.title || t("Event {n}", { n: dog.id })) : ""].filter(Boolean).join(" · ")}</span>
+          </span>
+        </div>`;
+      })}
+    </div>`}
+  <//>`;
+}
+
 /* Konflikti: gost spusten s tega telefona, streznik pa se ne strinja (viden tudi, ko dogodka ni vec). */
 function Konflikti({ ms, motor }) {
   if (!ms.konflikti.length) return null;
@@ -281,16 +304,18 @@ function SkenerDogodkov({ motor, ms, zdaj, rezerva }) {
   const [faza, setFaza] = useState("prosim");
   const [poskus, setPoskus] = useState(0);
   const [preverjam, setPreverjam] = useState(false);
-  const [rezultat, setRezultat] = useState(null);   // sklep motorja
-  const [stevec, setStevec] = useState({ streznik: 0, zavrnjeno: 0 });
-  // Stanje, ki ga bere zanka branja (ne sme cakati na izris).
-  const zanka = useRef({ zadnja: "", zaseden: false });
+  const [rezultat, setRezultat] = useState(null);   // sklep motorja (kartica); zamenja ga naslednja odlocena koda, ali poteče (A3, #444)
+  const [zavrnjeniOdprt, setZavrnjeniOdprt] = useState(false);   // list "Refused scans" (B3)
+  // Stanje, ki ga bere zanka branja (ne sme cakati na izris). zaseden = samo, dokler se koda preverja (A1: brez "Next");
+  // zadrzek = ze odlocene kode, ki jih kamera se vidi (A2, sken/zadrzek.js).
+  const zanka = useRef({ zaseden: false, zadrzek: ustvariZadrzek() });
+  const stevecRez = useRef(0);
 
   useEffect(() => {
     // zagon: vsak zagon kamere dobi svojo stevilko; ustavi() jo poveca, zato zamujen getUserMedia/zanka starega
     // zagona ve, da ne velja vec (dva toka hkrati, kamera prizgana po odhodu - QA).
     let zivo = true, tok = null, casovnik = 0, bralnik = null, budnost = null, zagon = 0;
-    zanka.current = { zadnja: "", zaseden: false };
+    zanka.current = { zaseden: false, zadrzek: ustvariZadrzek() };
     setRezultat(null); setPreverjam(false);
 
     const ustavi = () => {
@@ -307,23 +332,25 @@ function SkenerDogodkov({ motor, ms, zdaj, rezerva }) {
 
     async function obravnavaj(koda) {
       const z = zanka.current;
-      // Ista koda ostane v kadru vec okvirjev zapored; klicemo samo ob novi kodi in ko ni odprtega rezultata.
+      // Ena koda naenkrat: med preverjanjem se druge kode ne obdelujejo (ne cakajo v vrsti). Ista koda ostane v kadru vec okvirjev
+      // (in sekund): odlocena koda se spregleda, dokler jo kamera vidi, in 3 s po zadnjem pojavu; spregledan pojav se ne steje in ne vibrira.
       // Predolg niz ni vstopnica (tuj QR, npr. plakat) - ga ne posiljamo.
-      if (!koda || koda.length > 2000 || koda === z.zadnja || z.zaseden) return;
-      z.zadnja = koda;
+      if (!koda || koda.length > 2000 || z.zaseden || z.zadrzek.spregledana(koda, Date.now())) return;
       z.zaseden = true;
       // Lokalno preverjanje je takojsnje; vrtavka samo, ce se motor ustavi pri streznikovi poti (koda v1).
       const vrtavka = setTimeout(() => { if (zivo) setPreverjam(true); }, 350);
       try {
         const s = await motor.sken(koda);
         if (!zivo) return;
-        if (s.barva === "zelena") setStevec(x => (s.tip === "streznik" ? { ...x, streznik: x.streznik + 1 } : x));
-        else if (s.barva === "rdeca") setStevec(x => ({ ...x, zavrnjeno: x.zavrnjeno + 1 }));
-        setRezultat(s);
+        z.zadrzek.odlocena(koda, Date.now(), s.barva !== "rumena" && s.tip !== "napaka");
+        motor.zabeleziStreznikVstop(s);   // zelena, ki jo je dal streznik (koda v1): steje v "N in", dokler je seznam ne dobi
+        motor.zabeleziZavrnitev(s, koda);  // rdeca: zapis na telefonu (B2); samo razlog, cas, dogodek, serial, ime - ne koda
+        setRezultat({ ...s, _st: ++stevecRez.current });
         // Chrome zavrne vibriranje (in zapise napako v konzolo), dokler uporabnik ni nikoli tapnil strani.
         try { if (navigator.vibrate && (!navigator.userActivation || navigator.userActivation.hasBeenActive)) navigator.vibrate(s.barva === "zelena" ? 80 : [60, 60, 60]); } catch { /* brez */ }
       } finally {
         clearTimeout(vrtavka);
+        z.zaseden = false;
         if (zivo) setPreverjam(false);
       }
     }
@@ -379,7 +406,17 @@ function SkenerDogodkov({ motor, ms, zdaj, rezerva }) {
     return () => { zivo = false; document.removeEventListener("visibilitychange", vidnost); ustavi(); };
   }, [poskus, motor]);
 
-  const naprej = () => { setRezultat(null); zanka.current = { zadnja: "", zaseden: false }; };
+  // Kartica ostane, dokler ni odlocena nova koda, ali poteče (A3): zelena 4 s (z VIP ali guest list oznako 6 s), rdeca in rumena 6 s.
+  // Dotik kartice (ali gumb Close) jo zapre takoj; sam namig "Point the camera..." je spodaj ves cas viden.
+  const stRez = rezultat ? rezultat._st : 0;
+  useEffect(() => {
+    if (!rezultat) return undefined;
+    const dolgo = rezultat.ticket && (rezultat.ticket.is_vip === true || rezultat.ticket.is_guest_list === true);
+    const ms = rezultat.barva === "zelena" && !dolgo ? 4000 : 6000;
+    const id = setTimeout(() => setRezultat(null), ms);
+    return () => clearTimeout(id);
+  }, [stRez]);
+  const zapriKartico = () => setRezultat(null);
   const barva = rezultat ? rezultat.barva : "";
   const [naslovR, opisR] = rezultat ? besedilaSklepa(rezultat) : ["", ""];
 
@@ -411,13 +448,13 @@ function SkenerDogodkov({ motor, ms, zdaj, rezerva }) {
       </div>` : null}
       <div class="skener-rezultat-mesto" aria-live="assertive">
         ${preverjam ? html`<div class="skener-rezultat"><span class="vrtavka" aria-hidden="true"></span><span>${t("Checking…")}</span></div>` : null}
-        ${!preverjam && rezultat ? html`<div class=${"skener-rezultat " + (barva === "zelena" ? "ok" : barva === "rumena" ? "opozorilo" : "ne")} data-testid="rezultat" data-tip=${rezultat.tip}>
+        ${!preverjam && rezultat ? html`<div class=${"skener-rezultat " + (barva === "zelena" ? "ok" : barva === "rumena" ? "opozorilo" : "ne")} data-testid="rezultat" data-tip=${rezultat.tip} key=${rezultat._st} onClick=${zapriKartico}>
           <${Ikona} ime=${barva === "zelena" ? "circle-check" : barva === "rumena" ? "circle-alert" : "circle-x"} velikost=${34} />
           <div class="kv-besedilo">
             <strong>${naslovR}</strong>
             ${opisR ? html`<span>${opisR}</span>` : null}
           </div>
-          <button type="button" class="gumb-siv majhen skener-naprej" onClick=${naprej}>${t("Next")}</button>
+          <button type="button" class="krog-gumb majhen skener-zapri" onClick=${e => { e.stopPropagation(); zapriKartico(); }} aria-label=${t("Close")}><${Ikona} ime="x" velikost=${16} /></button>
           ${rezultat.ticket && rezultat.ticket.is_vip === true ? html`<div class="skener-vip"><${VipVrstica} v=${rezultat.ticket} velika=${true} /></div>` : null}
           ${rezultat.ticket && rezultat.ticket.is_guest_list === true ? html`<div class="skener-vip"><${OznakaGuestList} v=${rezultat.ticket} skener=${true} /></div>` : null}
         </div>` : null}
@@ -425,9 +462,10 @@ function SkenerDogodkov({ motor, ms, zdaj, rezerva }) {
     </div>
 
     <div class="skener-stevci" aria-live="polite">
-      <span class="zelena-besedilo">${t("{n} in", { n: ms.vstopilo + stevec.streznik })}</span>
-      <span class="rdeca-besedilo">${t("{n} refused", { n: stevec.zavrnjeno })}</span>
+      <span class="zelena-besedilo" data-testid="stevec-noter">${t("{n} in", { n: ms.vstopilo })}</span>
+      <button type="button" class="rdeca-besedilo stevec-gumb" data-testid="stevec-zavrnjenih" aria-haspopup="dialog" onClick=${() => setZavrnjeniOdprt(true)}>${t("{n} refused", { n: ms.zavrnjenih })}</button>
     </div>
+    <${ZavrnjeniList} odprt=${zavrnjeniOdprt} zapri=${() => setZavrnjeniOdprt(false)} ms=${ms} />
     ${ms.preverjanje === "ni" ? html`<p class="opomba-okvir"><${Ikona} ime="info" velikost=${16} /><span>${t("This browser cannot check codes without the server. Scanning works only with a connection - use a newer Chrome, Safari or Firefox.")}</span></p>` : null}
     ${ms.pripravljen && !ms.imaKljuc && ms.preverjanje !== "ni" ? html`<p class="opomba-okvir"><${Ikona} ime="info" velikost=${16} /><span>${t("The check key is not on this phone yet. Codes are checked by the server until it is downloaded.")}</span></p>` : null}
     ${ms.pripravljen && ms.seznamManjka.length ? html`<p class="opomba-okvir" data-testid="manjka-seznam"><${Ikona} ime="info" velikost=${16} /><span>${ms.seznamManjka.length === 1

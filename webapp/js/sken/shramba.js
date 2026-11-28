@@ -204,11 +204,11 @@ export async function pocistiPodatkeKlubov(klubi) {
    in ciscenje ob zagonu aplikacije (spodaj). */
 export const OBDRZI_POSLANE_MS = 3 * 24 * 3600e3;
 export const OBDRZI_SEZNAM_MS = 3 * 24 * 3600e3;
-const PREDPONE_SEZNAMOV = ["seznam:", "dogodki:", "izbran:"];   // brise se ob odjavi (pocistiPodatkeKluba)
+const PREDPONE_SEZNAMOV = ["seznam:", "dogodki:", "izbran:", "zavrnjeni:"];   // brise se ob odjavi (pocistiPodatkeKluba)
 /* Po starosti (ob zagonu) samo seznami vstopnic in izbira dogodka. `dogodki:<klub>` (id, naslov in cas dogodkov, nic osebnega) OSTANE:
    iz njega skener brez povezave ugotovi, kateri dogodek je danes aktiven - brez njega bi vratar, ki je aplikacijo odprl drugje,
    v kleti brez signala videl vsako veljavno vstopnico kot »ne-danes«. */
-const PREDPONE_ZA_STAROST = ["seznam:", "izbran:"];
+const PREDPONE_ZA_STAROST = ["seznam:", "izbran:", "zavrnjeni:"];   // zavrnjeni: vrednost nosi `cas` zadnjega zapisa; sicer jih skener brise sam (24 h)
 export const jeStarPoslan = (r, zdaj) => !!r && r.stanje === "poslan" && zdaj - (Date.parse(r.scanned_at) || 0) > OBDRZI_POSLANE_MS;
 
 /** Ob zagonu aplikacije: pobrise poslane skene, starejse od 3 dni, za VSE klube (tudi konflikte, ki jih osebje ni videlo: strezniski

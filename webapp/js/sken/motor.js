@@ -17,6 +17,7 @@ import { ApiError, sporocilo } from "../napake.js";
 import { razcleniQr, izBase64url, preverjevalnik, podpisVeljaven } from "./podpis.js";
 import { odpriShrambo, zahtevajTrajno, jeStarPoslan } from "./shramba.js";
 import { aktivniDogodki, naslednjiDogodek, jeAktiven, konecDogodka, OKNO_PO_MS } from "./okno.js";
+import { zapisIzSklepa, jeVeljavenZapis, pocisti as pocistiZavrnjene, dodaj as dodajZavrnjenega, veljavniZaPrikaz, NAJVEC_PRIKAZANIH } from "./zavrnjeni.js";
 
 const URA = 3600 * 1000;
 const PRVI_PRENOS_JITTER_MS = 30000;   // dogodek vstopi v okno med delovanjem: prvi prenos seznama cez 0-30 s (ne vsi skenerji hkrati)
@@ -114,6 +115,7 @@ export function ustvariMotor({ klub }) {
   const stanje = ustvariTrgovino({
     pripravljen: false, nacinShrambe: "", preverjanje: "",        // preverjanje: "" (se ne vemo) | "webcrypto" | "noble" | "ni"
     povezava: jeOnline(), caka: 0, vstopilo: 0, konflikti: [],
+    zavrnjeni: [], zavrnjenih: 0,                                  // rdece odlocitve NA TEM TELEFONU (B2, #444): seznam za list (<= 200) in stevilo
     seznamCas: null, seznamStevilo: 0, imaKljuc: false,
     sinhroniziram: false, osvezujem: false, napakaSinh: "", napakaSeznama: "", shranjevanjeNapaka: false,
     aktivni: [], naslednji: null, dogodkov: 0, dogodkiPripravljeni: false,    // pripravljeni: seznam dogodkov je znan (iz shrambe ali omrezja)
@@ -126,6 +128,8 @@ export function ustvariMotor({ klub }) {
   const seznami = new Map();                                      // id aktivnega dogodka -> { seznam: Map serial -> vrstica | null, prenesene: Set, cas }
   const skeni = new Map();                                        // client_scan_id -> zapis (vsi skeni kluba na tej napravi)
   const poSerialu = new Map();                                    // serial -> zapis (prvi sken te vstopnice)
+  const streznikVstopi = new Map();                               // vstopnice, ki jih je spustil streznik prek POST /scan (koda v1, brez kljuca): serial | v1:<uuid> -> id dogodka | null
+  let zavrnjeniVsi = [];                                          // zapisi zavrnjenih skenov (zavrnjeni.js), najnovejsi prvi; shranjeni v shrambi pod "zavrnjeni:<klub>"
   let omrezje = jeOnline();
   let posiljam = false, osvezujem = false, zivo = false, nalagamDogodke = false, priprava = false;   // priprava: tece pripravi() (brez zaslona)
   let casovnik = 0, odloziPosiljanje = 0, aktivniKljuc = "", zadnjeOsvezitevNeDanes = 0, dogodkiCas = 0;
@@ -136,14 +140,21 @@ export function ustvariMotor({ klub }) {
 
   const povezava = () => jeOnline() && omrezje;
   const objavi = (delno = {}) => {
-    let caka = 0, vstopilo = 0;
+    let caka = 0;
     const konflikti = [];
+    const lokalni = new Set();   // serial vstopnic, ki jih je spustil ta telefon (ali streznik prek POST /scan) za aktivne dogodke
     for (const r of skeni.values()) {
       if (r.klub !== klub) continue;
       if (r.stanje === "caka") caka++;
-      if (seznami.has(r.dogodek)) vstopilo++;
+      if (seznami.has(r.dogodek)) lokalni.add(r.serial);
       if (r.konflikt && !r.videl) konflikti.push(konfliktZaIzris(r));
     }
+    for (const [k, dog] of streznikVstopi) if (dog === null || seznami.has(dog)) lokalni.add(k);
+    // "N in" (B1, #444) = unija po serialu: vstopnice "used" v zadnjem prenesenem seznamu (stevilo je predracunano ob prenosu:
+    // vnos.uporabljene) + lokalno spuscene, ki jih seznam se nima. Ne racuna se cez cel seznam.
+    let vstopilo = 0;
+    for (const x of seznami.values()) vstopilo += x.uporabljene ? x.uporabljene.size : 0;
+    for (const k of lokalni) { let ze = false; for (const x of seznami.values()) if (x.uporabljene && x.uporabljene.has(k)) { ze = true; break; } if (!ze) vstopilo++; }
     konflikti.sort((a, b) => b.scanned_at.localeCompare(a.scanned_at));
     // Cas prenosa = NAJSTAREJSI med aktivnimi (ce katerega se nimamo, "ni prenesen"); stevilo = vsota vstopnic.
     let seznamCas = null, seznamStevilo = 0, vsi = seznami.size > 0;
@@ -155,6 +166,7 @@ export function ustvariMotor({ klub }) {
     const manjka = akt.filter(e => { const x = seznami.get(e.id); return x && x.cas === null; }).map(e => ({ id: e.id, title: e.title }));
     stanje.set({ povezava: povezava(), caka, vstopilo, konflikti, seznamCas: vsi ? seznamCas : null, seznamStevilo, imaKljuc: !!kljuc, seznamManjka: manjka, ...delno });
   };
+  const uporabljeniIz = m => { const o = new Set(); for (const [k, x] of m) if (x && x.status === "used") o.add(k); return o; };
   const konfliktZaIzris = r => {
     const e = seznami.get(r.dogodek);
     const v = e && e.seznam && e.seznam.get(r.serial);
@@ -240,7 +252,7 @@ export function ustvariMotor({ klub }) {
     }
     const cas0 = Date.now();
     const e = seznami.get(id);
-    if (e) { e.seznam = m; e.prenesene = new Set(odg.transferred_serials.filter(x => typeof x === "string").map(x => x.toLowerCase())); e.cas = cas0; }   // dogodek je medtem lahko izstopil iz okna
+    if (e) { e.seznam = m; e.uporabljene = uporabljeniIz(m); e.prenesene = new Set(odg.transferred_serials.filter(x => typeof x === "string").map(x => x.toLowerCase())); e.cas = cas0; }   // dogodek je medtem lahko izstopil iz okna
     try { await meja(shramba.kvSet(`seznam:${klub}:${id}`, { kid: odg.kid || "", tickets: odg.tickets, transferred_serials: odg.transferred_serials, cas: cas0 }), 1500); }
     catch { stanje.set({ shranjevanjeNapaka: true }); }
     // Zasukan kljuc (past v backend STATE.md): primerjava po kid; seznam je ze shranjen, zato napaka tu ni usodna.
@@ -305,7 +317,7 @@ export function ustvariMotor({ klub }) {
     for (const e of akt) {
       if (seznami.has(e.id)) continue;
       // jitter (samo ob tiku, ko dogodek vstopi v okno med vecerom): prvi prenos cez 0-30 s; ob odprtju skenerja in na zahtevo takoj.
-      const vnos = { seznam: null, prenesene: new Set(), cas: null, od: jitter ? Date.now() + Math.random() * PRVI_PRENOS_JITTER_MS : 0 };
+      const vnos = { seznam: null, uporabljene: new Set(), prenesene: new Set(), cas: null, od: jitter ? Date.now() + Math.random() * PRVI_PRENOS_JITTER_MS : 0 };
       seznami.set(e.id, vnos);
       dodan = true;
       if (jitter) naslednjiOsvezi = Math.min(naslednjiOsvezi, vnos.od);
@@ -316,6 +328,7 @@ export function ustvariMotor({ klub }) {
         if (seznami.get(e.id) !== vnos || vnos.seznam || !sez || !Array.isArray(sez.tickets) || !Array.isArray(sez.transferred_serials)) return;
         vnos.seznam = new Map();
         for (const x of sez.tickets) if (x && typeof x.serial === "string") vnos.seznam.set(x.serial.toLowerCase(), x);
+        vnos.uporabljene = uporabljeniIz(vnos.seznam);
         vnos.prenesene = new Set(sez.transferred_serials.filter(x => typeof x === "string").map(x => x.toLowerCase()));
         vnos.cas = Number.isFinite(sez.cas) ? sez.cas : null;
         objavi();
@@ -458,6 +471,7 @@ export function ustvariMotor({ klub }) {
     if (!zivo) return;
     const zdaj = Date.now();
     preracunaj({}, true);   // okno se premika s casom (dogodek vstopi/izstopi) - deluje tudi brez povezave
+    osveziZavrnjene();      // zapisi zavrnjenih skenov: pocisti ob izhodu dogodka iz okna / po 24 h
     if (!jeOnline()) { objavi(); return; }
     if (zdaj >= naslednjiDogodki) osveziDogodke();
     if (zdaj >= naslednjiUskladi) { naslednjiUskladi = zdaj + 15000; uskladi(); }
@@ -475,6 +489,42 @@ export function ustvariMotor({ klub }) {
   };
   const naIzpadu = () => objavi();
   const naVidnosti = () => { if (document.visibilityState === "visible") { naslednjiPoslji = 0; naslednjiOsvezi = Math.min(naslednjiOsvezi, Date.now()); tik(); } };
+
+  /* --- zavrnjeni skeni na tem telefonu (B2-B4, #444) ---
+     Shranjeni so v shrambi (preziveti zaprtje skenerja in aplikacije); nic se ne poslje na streznik. Odlocanje o skenu se ne dotika. */
+  const shraniZavrnjene = async () => {
+    try { await meja(shramba.kvSet("zavrnjeni:" + klub, { cas: Date.now(), zapisi: zavrnjeniVsi }), 1500); }
+    catch { stanje.set({ shranjevanjeNapaka: true }); }
+  };
+  function osveziZavrnjene() {
+    const zdaj = Date.now();
+    const ostali = pocistiZavrnjene(zavrnjeniVsi, zdaj, dogodki);
+    const spremenjeno = ostali.length !== zavrnjeniVsi.length;
+    zavrnjeniVsi = ostali;
+    const prikaz = veljavniZaPrikaz(zavrnjeniVsi, zdaj, stanje.get().aktivni, dogodki);
+    const prej = stanje.get().zavrnjeni;
+    const sez = prikaz.slice(0, NAJVEC_PRIKAZANIH);
+    if (stanje.get().zavrnjenih !== prikaz.length || prej.length !== sez.length || sez.some((z, i) => z !== prej[i])) stanje.set({ zavrnjeni: sez, zavrnjenih: prikaz.length });
+    if (spremenjeno && shramba) shraniZavrnjene();
+  }
+  /** Zaslon je pokazal rdec sklep (ne zadrzan pojav): zapisi ga. Koda se ne shrani (zavrnjeni.js zapisIzSklepa). */
+  function zabeleziZavrnitev(sklep, koda) {
+    if (!sklep || sklep.barva !== "rdeca" || !shramba) return;
+    let r = null;
+    try { r = razcleniQr(koda); } catch { r = null; }
+    zavrnjeniVsi = dodajZavrnjenega(zavrnjeniVsi, zapisIzSklepa(sklep, r, Date.now(), uuid()));
+    osveziZavrnjene();
+    shraniZavrnjene();
+  }
+  /** Strezniska zelena (koda v1 / brez kljuca): vstopnica je noter, a je seznam se nima - steje v "N in", dokler je seznam ne dobi. */
+  function zabeleziStreznikVstop(sklep) {
+    if (!sklep || sklep.tip !== "streznik" || sklep.barva !== "zelena") return;
+    const t = sklep.ticket || null;
+    const serial = t && typeof t.serial === "string" && t.serial ? t.serial.toLowerCase() : "v1:" + uuid();
+    const dog = t && Number.isInteger(t.event_id) ? t.event_id : null;
+    streznikVstopi.set(serial, dog);
+    objavi();
+  }
 
   /* --- sken --- */
   const jeAktivenDogodek = id => jeAktiven(dogodki.find(e => e.id === id), Date.now());
@@ -526,7 +576,7 @@ export function ustvariMotor({ klub }) {
     if (!jeAktivenDogodek(r.dogodek)) return { tip: "ne-danes", barva: "rdeca" };
     const dog = r.dogodek;
     if (!seznami.has(dog)) preracunaj();   // okno se je odprlo med dvema tikoma: vpis + branje shranjenega seznama + prenos
-    const vnos = seznami.get(dog) || { seznam: null, prenesene: new Set(), cas: null };
+    const vnos = seznami.get(dog) || { seznam: null, uporabljene: new Set(), prenesene: new Set(), cas: null };
     const { seznam, prenesene } = vnos;
     if (prenesene.has(r.serial)) return { tip: "preneseno", barva: "rdeca" };
     // Vec zavihkov: sken iste vstopnice je lahko ze v shrambi (M4). Pod kljucem Web Locks, zato je branje+zapis atomarno.
@@ -644,8 +694,8 @@ export function ustvariMotor({ klub }) {
     zahtevajTrajno();
     deviceId = await pridobiNapravo();
     const bere = async f => { try { return await meja(f(), 3000); } catch { return undefined; } };   // obvisel IndexedDB ne sme zadrzati odprtja skenerja
-    const [k, shranjeniDogodki, vsi] = await Promise.all([
-      bere(() => shramba.kvGet("kljuc")), bere(() => shramba.kvGet("dogodki:" + klub)), bere(() => shramba.skeniVsi())
+    const [k, shranjeniDogodki, vsi, shranjeniZavrnjeni] = await Promise.all([
+      bere(() => shramba.kvGet("kljuc")), bere(() => shramba.kvGet("dogodki:" + klub)), bere(() => shramba.skeniVsi()), bere(() => shramba.kvGet("zavrnjeni:" + klub))
     ]);
     if (!zivo) return;
     try { const x = k && sprejmiKljuc({ alg: "Ed25519", ...k }); if (x) kljuc = { kid: x.kid, javni: x.javni }; } catch { kljuc = null; }
@@ -661,11 +711,13 @@ export function ustvariMotor({ klub }) {
       skeni.set(r.id, r);
       if (!poSerialu.has(r.serial) || r.scanned_at < poSerialu.get(r.serial).scanned_at) poSerialu.set(r.serial, r);
     }
+    if (shranjeniZavrnjeni && Array.isArray(shranjeniZavrnjeni.zapisi)) zavrnjeniVsi = shranjeniZavrnjeni.zapisi.filter(jeVeljavenZapis);
     if (stariId.length) bere(() => shramba.skenDelVec(stariId));   // ena transakcija, ne po en zapis (drug zavihek ne caka)
     preverjevalnik().then(ver => { if (zivo) stanje.set({ preverjanje: ver ? ver.ime : "ni" }); });
     objavi({ pripravljen: true, nacinShrambe: shramba.nacin });
     // Brez shranjenih dogodkov in brez povezave se ne bo nic prenesenega: zaslon naj pokaze "ni dogodka" namesto vrtavke.
     preracunaj(imaShranjene || !jeOnline() ? { dogodkiPripravljeni: true, ...(imaShranjene ? {} : { dogodkiOmrezje: "napaka" }) } : {});
+    osveziZavrnjene();
     try {
       if ("BroadcastChannel" in window) {
         kanal = new BroadcastChannel("outly-sken");
@@ -718,5 +770,5 @@ export function ustvariMotor({ klub }) {
   }
   const takojPoslji = () => { naslednjiPoslji = 0; napakPoslji = 0; naslednjiOsvezi = Math.min(naslednjiOsvezi, Date.now()); tik(); };
 
-  return { stanje, zacni, pripravi, ustavi, sken, potrdiKonflikt, takojPoslji, znovuNaloziDogodke };
+  return { stanje, zacni, pripravi, ustavi, sken, potrdiKonflikt, takojPoslji, znovuNaloziDogodke, zabeleziZavrnitev, zabeleziStreznikVstop };
 }
