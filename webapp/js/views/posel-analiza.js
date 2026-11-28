@@ -6,6 +6,7 @@ import { html, useEffect, useMemo, useState } from "../lib.js";
 import { t, tn, locale } from "../i18n.js";
 import { denar } from "../oblika.js";
 import { poslovno } from "../posel.js";
+import { useSeja } from "../seja.js";
 import { osY, pot } from "./posel-plosca.js";
 
 const stevilka = n => new Intl.NumberFormat(locale()).format(n || 0);
@@ -124,14 +125,18 @@ export function razclenjenaAnaliza(d) {
 
 export function AnalizaDogodka({ klub, dogodek }) {
   const [d, setD] = useState(null);
+  const me = useSeja(x => x.me);
+  const vloga = me && Array.isArray(me.clubs) ? (me.clubs.find(c => Number(c.club_id) === klub) || {}).role : null;
+  const smeVideti = vloga === "owner" || vloga === "manager";   // vratar in bar: brez klica (strezniku 403 bi samo zapolnil konzolo)
   useEffect(() => {
     let zivo = true;
     setD(null);
+    if (!smeVideti) return undefined;
     // Tiho: 404 (star backend), 403 (vloga) ali napaka = razdelka ni.
     poslovno(klub, `/business/events/${dogodek}/analytics`).then(r => { if (zivo) setD(razclenjenaAnaliza(r)); }).catch(() => {});
     return () => { zivo = false; };
-  }, [klub, dogodek]);
-  if (!d) return null;
+  }, [klub, dogodek, smeVideti]);
+  if (!d || !smeVideti) return null;
   const zasedenost = odstotek(d.sold, d.capacity), prihod = odstotek(d.checkedIn, d.sold);
   const vip = d.vip, gl = d.guestList, zan = d.interest, promo = d.promo;
   const vipPrikaz = vip && ((jeSt(vip.tables_total) && vip.tables_total > 0) || vip.booked_in_app > 0 || vip.reserved > 0);
