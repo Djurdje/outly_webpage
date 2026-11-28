@@ -14,7 +14,7 @@ import { danInUra, steviloDogodkov } from "../oblika.js";
 import { VipVrstica, OznakaGuestList } from "../vip.js";
 import { skenirajVstopnico, ustvariMotor, RAZLICICA_MOTORJA } from "../sken/motor.js";
 import { odpreSeOb } from "../sken/okno.js";
-import { ustvariZaslon, barvaOdlocitve } from "../sken/zadrzek.js";
+import { ustvariZaslon, barvaOdlocitve, RAZLICICA_ZASLONA } from "../sken/zadrzek.js";
 
 export { skenirajVstopnico };
 
@@ -75,6 +75,8 @@ function besedilaSklepa(s) {
       : t("Genuine code, but not on the list (maybe bought after the last download). The server checks it once you are online.")];
     case "ze-skenirano": return [t("ALREADY SCANNED"), kdaj];
     case "ista-vstopnica": return [t("SAME TICKET AGAIN"), s.prej ? [t("Let in {ago}", { ago: kajPrej(s.prej.odl) }), uraSekunde(new Date(s.prej.odl)), s.prej.imetnik].filter(Boolean).join(" · ") : ""];
+    case "ista-vstopnica-v-kadru": return [t("SAME TICKET STILL IN FRAME"), s.prej ? [t("Let in {ago}", { ago: kajPrej(s.prej.odl) }), uraSekunde(new Date(s.prej.odl)), s.prej.imetnik].filter(Boolean).join(" · ") : ""];
+    case "vec-kod": return [t("One ticket at a time"), ""];
     case "ista-vstopnica-dvakrat": return [t("SAME TICKET TWICE"), t("The same code is in the frame twice.")];
     case "preneseno": return [t("TICKET TRANSFERRED"), t("The holder passed this ticket on and has a new code. Ask for the new one.")];
     case "vrnjeno": return [t("REFUNDED"), t("This ticket was refunded.")];
@@ -333,7 +335,9 @@ function SkenerDogodkov({ motor, ms, zdaj, rezerva }) {
   const [faza, setFaza] = useState("prosim");
   const [poskus, setPoskus] = useState(0);
   const [preverjam, setPreverjam] = useState(false);
-  const [pogled, setPogled] = useState({ kartica: null, prejsnja: null, namig: "" });   // kartica, »Previous« in namig iz sken/zadrzek.js (A v2, #444)
+  const [pogled, setPogled] = useState({ kartica: null, zadnjaZelena: null, namig: "" });   // kartica, »Last let in« in namig iz sken/zadrzek.js (A v2/v3, #444)
+  const [sek, setSek] = useState(Date.now());   // »N s ago« se osvezuje vsako sekundo
+  useEffect(() => { const id = setInterval(() => setSek(Date.now()), 1000); return () => clearInterval(id); }, []);
   const [zavrnjeniOdprt, setZavrnjeniOdprt] = useState(false);   // list "Refused scans" (B3)
   // Stanje, ki ga bere zanka branja (ne sme cakati na izris). zaslon = pravila A v2 (prisotnost kode, ponovni pojav, kartica);
   // pavza = odprt list nad skenerjem (S4): kode se ne odlocajo, okvirji se berejo naprej.
@@ -346,11 +350,11 @@ function SkenerDogodkov({ motor, ms, zdaj, rezerva }) {
     // zagona ve, da ne velja vec (dva toka hkrati, kamera prizgana po odhodu - QA).
     let zivo = true, tok = null, casovnik = 0, bralnik = null, budnost = null, zagon = 0;
     zanka.current = { zaseden: false, zaslon: ustvariZaslon() };
-    setPogled({ kartica: null, prejsnja: null, namig: "" }); setPreverjam(false);
+    setPogled({ kartica: null, zadnjaZelena: null, namig: "" }); setPreverjam(false);
     // Pogled (kartica, »Previous«, namig) se osvezi po vsaki odlocitvi in ob uri (skrivanje po pravilih); setPogled samo ob spremembi.
     const osveziPogled = () => {
       const p = zanka.current.zaslon.tik(Date.now());
-      setPogled(prej => (prej.kartica === p.kartica && prej.prejsnja === p.prejsnja && prej.namig === p.namig ? prej : { kartica: p.kartica, prejsnja: p.prejsnja, namig: p.namig }));
+      setPogled(prej => (prej.kartica === p.kartica && prej.zadnjaZelena === p.zadnjaZelena && prej.namig === p.namig ? prej : { kartica: p.kartica, zadnjaZelena: p.zadnjaZelena, namig: p.namig }));
     };
     const uraPogleda = setInterval(osveziPogled, 150);
 
@@ -398,12 +402,12 @@ function SkenerDogodkov({ motor, ms, zdaj, rezerva }) {
     }
 
     /* Eno branje: pravila A v2 (sken/zadrzek.js) odlocijo, kaj z zadetki v okvirju. Predolg niz ni vstopnica (tuj QR, npr. plakat) - se ne posilja. */
-    function obravnavaj(kode) {
+    function obravnavaj(kode, trajanje) {
       const z = zanka.current;
-      const a = z.zaslon.okvir((kode || []).filter(k => k.length <= 2000), Date.now(), { zaseden: z.zaseden, pavza: pavzaRef.current });
+      const a = z.zaslon.okvir((kode || []).filter(k => k.length <= 2000), Date.now(), { zaseden: z.zaseden, pavza: pavzaRef.current, trajanje });
       if (a.tip === "motor") izvediMotor(a.koda);
       else if (a.tip === "ista-zelena") zavrni(a.koda, a.sklep, true);
-      else if (a.tip === "dvakrat") zavrni(a.koda, a.sklep, true);
+      else if (a.tip === "dvakrat") zavrni(a.koda, a.sklep, false);   // SAME TICKET TWICE ni odlocitev motorja: se ne zapise kot refused
       else if (a.tip === "znova-rdeca") zavrni(a.koda, a.sklep, false);   // ista rdeca znova: ne steje
       else osveziPogled();
     }
@@ -412,7 +416,8 @@ function SkenerDogodkov({ motor, ms, zdaj, rezerva }) {
       if (!zivo || !tok || moj !== zagon) return;
       const v = video.current;
       if (v && v.readyState >= 2) {
-        try { obravnavaj(await bralnik.beri(v)); } catch { /* posamezen okvir */ }
+        // Trajanje branja (jsQR ~0,3-1 s) pove pravilom, kaj je vrzel in kaj zastoj (A v3); izjema ali readyState < 2 = branja ni (zastoj > 1 s).
+        try { const t0 = Date.now(); const kode = await bralnik.beri(v); obravnavaj(kode, Date.now() - t0); } catch { /* posamezen okvir */ }
       }
       if (zivo && tok && moj === zagon) casovnik = setTimeout(() => beri(moj), PREMOR);
     }
@@ -462,13 +467,16 @@ function SkenerDogodkov({ motor, ms, zdaj, rezerva }) {
   // Kartica ostane po pravilih A v2 (sken/zadrzek.js tik): zelena, dokler je koda prisotna (1,5-4 s, VIP / guest list do 6 s), rdeca >= 6 s
   // in dokler je koda prisotna. Dotik kartice (ali gumb Close) jo zapre takoj.
   const zapriKartico = () => { zanka.current.zaslon.zapri(); setPogled(zanka.current.zaslon.tik(Date.now())); };
-  const kartica = pogled.kartica, prejsnja = pogled.prejsnja;
+  const kartica = pogled.kartica, zelena = pogled.zadnjaZelena;
   const rezultat = kartica ? kartica.sklep : null;
   const [naslovR, opisR] = rezultat ? besedilaSklepa(rezultat) : ["", ""];
-  const [naslovP] = prejsnja && prejsnja.sklep ? besedilaSklepa(prejsnja.sklep) : [""];
-  const tipPrejsnje = prejsnja && prejsnja.sklep && prejsnja.sklep.ticket;
-  const prejsnjaVrstica = prejsnja ? [naslovP, prejsnja.imetnik, tipPrejsnje && tipPrejsnje.is_vip ? (tipPrejsnje.table_label ? "VIP " + tipPrejsnje.table_label : "VIP") : "", tipPrejsnje && tipPrejsnje.is_guest_list ? t("Guest list") : "", uraSekunde(new Date(prejsnja.od))].filter(Boolean).join(" · ") : "";
-  const namigBesedilo = pogled.namig === "pavza" ? t("Scanning paused") : pogled.namig === "vec-kod" ? t("One ticket at a time") : t("Point the camera at the ticket's QR code");
+  // »Last let in: imetnik · VIP/miza · HH:MM:SS (N s ago)« pri stevcih (A v3 3): brez besede sodbe, do naslednje zelene odlocitve.
+  const tipZ = zelena && zelena.sklep && zelena.sklep.ticket;
+  const zadnjaVrstica = zelena ? t("Last let in: {kaj}", { kaj: [zelena.imetnik, tipZ && tipZ.is_vip ? (tipZ.table_label ? "VIP " + tipZ.table_label : "VIP") : "", tipZ && tipZ.is_guest_list ? t("Guest list") : "",
+    uraSekunde(new Date(zelena.od)) + " (" + kajPrej(zelena.od, sek) + ")"].filter(Boolean).join(" · ") }) : "";
+  // Kartica v 6 s po rdeci: »Previous scan: REFUSED (razlog) N s ago« (A v3 8).
+  const prejRdeca = kartica && kartica.prejRdeca ? t("Previous scan: REFUSED ({razlog}) {ago}", { razlog: besedilaSklepa(kartica.prejRdeca.sklep || { tip: "" })[0], ago: kajPrej(kartica.prejRdeca.od, sek) }) : "";
+  const namigBesedilo = pogled.namig === "pavza" ? t("Scanning paused") : t("Point the camera at the ticket's QR code");
 
   return html`<div class="zaslon skener-zaslon">
     <${GlavaNazaj} naslov=${t("Scan tickets")} rezerva=${rezerva} />
@@ -496,15 +504,15 @@ function SkenerDogodkov({ motor, ms, zdaj, rezerva }) {
           : t("Close other apps that use the camera and try again.")}</span>
         <button type="button" class="gumb-siv majhen" onClick=${() => setPoskus(p => p + 1)}>${t("Try again")}</button>
       </div>` : null}
-      <div class="skener-rezultat-mesto" aria-live="assertive" data-razlicica=${RAZLICICA_MOTORJA}>
+      <div class="skener-rezultat-mesto" aria-live="assertive" data-razlicica=${RAZLICICA_MOTORJA + "." + RAZLICICA_ZASLONA}>
         ${preverjam ? html`<div class="skener-rezultat"><span class="vrtavka" aria-hidden="true"></span><span>${t("Checking…")}</span></div>` : null}
-        ${!preverjam && !kartica && prejsnja ? html`<div class="skener-prejsnja" data-testid="prejsnja">${t("Previous: {kaj}", { kaj: prejsnjaVrstica })}</div>` : null}
         ${!preverjam && rezultat ? html`<div class=${"skener-rezultat " + (rezultat.barva === "zelena" ? "ok" : rezultat.barva === "rumena" ? "opozorilo" : "ne") + " nova"} data-testid="rezultat" data-tip=${rezultat.tip} data-kaj=${kartica.kaj} key=${kartica.od} onClick=${zapriKartico}>
           <${Ikona} ime=${rezultat.barva === "zelena" ? "circle-check" : rezultat.barva === "rumena" ? "circle-alert" : "circle-x"} velikost=${34} />
           <div class="kv-besedilo">
             <strong>${naslovR}</strong>
             ${opisR ? html`<span>${opisR}</span>` : null}
             <span class="skener-ura" data-testid="ura-odlocitve">${uraSekunde(new Date(kartica.od))}${kartica.kaj === "znova" ? " · " + t("Shown again") : ""}</span>
+            ${prejRdeca ? html`<span class="skener-prejsnji-sken" data-testid="prejsnji-sken">${prejRdeca}</span>` : null}
           </div>
           <button type="button" class="krog-gumb majhen skener-zapri" onClick=${e => { e.stopPropagation(); zapriKartico(); }} aria-label=${t("Close")}><${Ikona} ime="x" velikost=${16} /></button>
           ${rezultat.ticket && rezultat.ticket.is_vip === true ? html`<div class="skener-vip"><${VipVrstica} v=${rezultat.ticket} velika=${true} /></div>` : null}
@@ -513,6 +521,7 @@ function SkenerDogodkov({ motor, ms, zdaj, rezerva }) {
       </div>
     </div>
 
+    ${zelena ? html`<p class="skener-zadnja" data-testid="zadnja-zelena">${zadnjaVrstica}</p>` : null}
     <div class="skener-stevci" aria-live="polite">
       <span class="zelena-besedilo" data-testid="stevec-noter">${t("{n} in", { n: ms.vstopilo })}</span>
       <button type="button" class="rdeca-besedilo stevec-gumb" data-testid="stevec-zavrnjenih" aria-haspopup="dialog" onClick=${() => setZavrnjeniOdprt(true)}>${t("{n} refused", { n: ms.zavrnjenih || 0 })}</button>

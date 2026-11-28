@@ -887,7 +887,8 @@ a.profil-ime{ white-space:normal; }
 .skener-rezultat .kv-besedilo span, .skener-pasica .kv-besedilo span{ font-size:13px; color:var(--b70); white-space:normal; overflow:visible; text-overflow:clip; }
 .skener-rezultat .skener-zapri{ flex:none; }
 .skener-rezultat .skener-ura{ font-variant-numeric:tabular-nums; }
-.skener-prejsnja{ padding:8px 12px; border-radius:12px; background:#1e1e1e; color:var(--b70); font-size:13px; font-weight:600; }
+.skener-zadnja{ margin:10px 0 0; text-align:center; font-size:13px; font-weight:600; color:var(--b70); overflow-wrap:anywhere; }
+.skener-rezultat .skener-prejsnji-sken{ font-size:12px; }
 @keyframes skener-nova{ from{ opacity:0; transform:translateY(8px) scale(.98); } to{ opacity:1; transform:none; } }
 .skener-rezultat.nova{ animation:skener-nova .16s ease-out; }
 @media (prefers-reduced-motion: reduce){ .skener-rezultat.nova{ animation:none; } }
