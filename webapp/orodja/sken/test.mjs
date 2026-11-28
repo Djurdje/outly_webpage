@@ -184,6 +184,28 @@ preizkus("S4 pavza: pod odprtim listom brez odlocitev", async m => {
   trdi(m.st.motor.length === 1, "po zaprtju lista koda ni sla v motor");
 });
 
+// B2/B4/N3 zavrnjeni skeni (cista logika zavrnjeni.js; samo nova pravila)
+preizkus("B zavrnjeni: brez QR, NOT TODAY brez dogodka, brisanje po oknu in 24 h", async m => {
+  if (!m.dokoncaj) return;
+  const Z = await import(pathToFileURL(path.join(KOREN, "webapp/js/sken/zavrnjeni.js")).href);
+  const H = 3600e3, zdaj = Date.parse("2026-11-28T23:00:00Z");
+  const e1 = { id: 1, title: "A", start_at: new Date(zdaj - 2 * H).toISOString(), end_at: new Date(zdaj + 4 * H).toISOString() };
+  const e2 = { id: 2, title: "B", start_at: new Date(zdaj - 30 * H).toISOString(), end_at: new Date(zdaj - 20 * H).toISOString() };
+  const r2 = { vrsta: "v2", serial: "abc12345-0000-4000-8000-000000000000", dogodek: 1 };
+  const a = Z.zapisIzSklepa({ tip: "vrnjeno", barva: "rdeca" }, r2, zdaj, "a");
+  trdi(a.serial === r2.serial && a.dogodek === 1 && !JSON.stringify(a).includes("o2."), "zapis vsebuje preveč / premalo");
+  const b = Z.zapisIzSklepa({ tip: "ne-danes", barva: "rdeca" }, r2, zdaj, "b");
+  trdi(b.dogodek === null, "NOT TODAY'S EVENT mora biti zapis brez dogodka (N3)");
+  const c = Z.zapisIzSklepa({ tip: "neveljavna", barva: "rdeca" }, r2, zdaj, "c");
+  trdi(c.serial === null && c.dogodek === null, "neveljaven podpis ne sme hraniti serial/dogodka");
+  const zz = o => ({ id: Math.random() + "", cas: zdaj, dogodek: 1, tip: "vrnjeno", streznik: "", serial: null, imetnik: "", prvic: null, ...o });
+  trdi(Z.ostane(zz({}), zdaj, [e1, e2]), "svež zapis mora ostati");
+  trdi(!Z.ostane(zz({ dogodek: 2, cas: zdaj - H }), zdaj, [e1, e2]), "zapis dogodka z zaprtim oknom mora izginiti");
+  trdi(!Z.ostane(zz({ cas: zdaj - 25 * H }), zdaj, [e1]), "zapis starejši od 24 h mora izginiti");
+  trdi(Z.veljavniZaPrikaz([zz({ dogodek: null, cas: zdaj - 20 * H })], zdaj, [e1], [e1]).length === 0, "zapis brez dogodka pred oknom najzgodnejšega aktivnega dogodka se ne šteje");
+  trdi(Z.veljavniZaPrikaz([zz({ dogodek: null })], zdaj, [e1], [e1]).length === 1, "zapis brez dogodka v oknu se šteje");
+});
+
 (async () => {
   let pade = 0;
   for (const p of rezultati) {
