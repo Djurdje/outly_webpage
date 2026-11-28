@@ -115,7 +115,7 @@ export function RezervacijeDogodka({ klub, dogodek }) {
     if (!id || !idDogodka) return;
     poslovno(id, "/business/events").then(r => {
       const e = (Array.isArray(r) ? r : []).find(x => x.id === idDogodka);
-      if (e) { const n = normalizirajDogodek(e); setNaslov({ title: n.title, _zacetek: n._zacetek, poster_url: n.poster_url, poster_card_url: n.poster_card_url }); }
+      if (e) { const n = normalizirajDogodek(e); setNaslov({ title: n.title, _zacetek: n._zacetek, poster_url: n.poster_url, poster_card_url: n.poster_card_url, koncan: seJeKoncal(n) }); }
     }).catch(() => {});
   }, [id, idDogodka]);
 
@@ -145,7 +145,7 @@ export function RezervacijeDogodka({ klub, dogodek }) {
       <strong>${t("No reservations yet")}</strong></div>` : null}
     ${mize.length ? html`<p class="opomba">${tn("1 table reserved", "{n} tables reserved", mize.length)}</p>
       <div class="rez-seznam">${mize.map(m => html`<${Vrstica} key=${m.id} m=${m} valuta=${v.d.valuta} sprosti=${x => setSprosti({ miza: x, napaka: "", posiljam: false })} />`)}</div>` : null}
-    ${v.d && lahkoRezervira ? html`<${ProsteMize} klub=${id} dogodek=${idDogodka} mize=${v.d.mize} nastavi=${r => v.nastavi(r, true)} osvezi=${v.osvezi} />` : null}
+    ${v.d && lahkoRezervira && !(naslov && naslov.koncan) ? html`<${ProsteMize} klub=${id} dogodek=${idDogodka} mize=${v.d.mize} nastavi=${r => v.nastavi(r, true)} osvezi=${v.osvezi} />` : null}
     <${List} odprt=${!!sprosti} zapri=${() => setSprosti(null)} brezZapiranja=${!!sprosti && sprosti.posiljam} naslov=${t("Release this reservation?")}>
       ${sprosti ? html`<p class="besedilo-opis">${t("Table")} ${sprosti.miza.label} · ${sprosti.miza.hold ? (sprosti.miza.hold.guest_name || sprosti.miza.hold.username) : ""}</p>` : null}
       ${sprosti && sprosti.napaka ? html`<p class="napaka-besedilo" role="alert">${sprosti.napaka}</p>` : null}

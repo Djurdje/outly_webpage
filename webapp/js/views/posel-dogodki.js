@@ -11,6 +11,7 @@ import { navigiraj, nazaj } from "../usmerjanje.js";
 import * as P from "../podatki.js";
 import { zanrIme, napisCene, seJeKoncal, normalizirajDogodek, koordinata, vSporu, prodajaZaprta, prodajaUstavljena, plakatKartice } from "../oblika.js";
 import { GlavaNazaj, Ikona, Plakat, Nalaganje, List } from "../ui.js";
+import { useSeja } from "../seja.js";
 import { idKluba, poslovno, useKlub, normalizirajDogodke, centiIz, evriBesedilo, NAJVEC_VIDEA } from "../posel.js";
 import { PoslovnaNapaka, IzbiraLokacije } from "./posel.js";
 import { skenirajVstopnico, naslovRezultata, opisRezultata } from "./posel-skener.js";
@@ -400,6 +401,13 @@ export function VstopniceDogodkaKluba({ klub, dogodek }) {
   const [delujoc, setDelujoc] = useState(null);
   const [zadnji, setZadnji] = useState(null);   // zadnji odgovor skenerja (pasica nad seznamom)
   const [vstopi, setVstopi] = useState(0);   // stevec rocnih vstopov: osvezi "prisli X/N" pri VIP rezervacijah
+  // Zavihka »Analysis« | »Door check-in« (D3v2, #444) samo za lastnika in managerja (analitika je njuna); vratar in bar vidita samo vrata.
+  const me = useSeja(x => x.me);
+  const vloga = me && Array.isArray(me.clubs) ? (me.clubs.find(c => Number(c.club_id) === id) || {}).role : null;
+  const vidiAnalizo = vloga === "owner" || vloga === "manager";
+  const [zavihek, setZavihek] = useState(() => { try { return new URLSearchParams(location.search).get("tab") === "door" ? "door" : "analysis"; } catch { return "analysis"; } });
+  const izberiZavihek = z => { setZavihek(z); try { const u = new URL(location.href); if (z === "door") u.searchParams.set("tab", "door"); else u.searchParams.delete("tab"); history.replaceState(history.state, "", u); } catch { /* brez */ } };
+  const naVratih = !vidiAnalizo || zavihek === "door";
   const nalozi = () => {
     setS(x => ({ ...x, nalaga: !x.vstopnice.length, napaka: null }));
     return Promise.all([
@@ -454,10 +462,15 @@ export function VstopniceDogodkaKluba({ klub, dogodek }) {
   return html`<div class="zaslon">
     <${GlavaNazaj} rezerva=${rezerva} />
     <h1 class="velik-naslov">${s.naslov || t("Tickets")}</h1>
+    ${vidiAnalizo ? html`<div class="vrsta-cipov zavihki-dogodka" role="tablist" aria-label=${t("Event view")}>
+      ${[["analysis", t("Analysis")], ["door", t("Door check-in")]].map(([k, n]) => html`<button type="button" role="tab" id=${"zavihek-" + k} aria-selected=${zavihek === k} aria-controls=${"plosca-" + k}
+        class=${"cip-filtra" + (zavihek === k ? " izbran" : "")} onClick=${() => izberiZavihek(k)}>${n}</button>`)}</div>` : null}
+    ${vidiAnalizo ? html`<div role="tabpanel" id="plosca-analysis" aria-labelledby="zavihek-analysis" hidden=${zavihek !== "analysis"}>
+      <${AnalizaDogodka} klub=${id} dogodek=${idDogodka} /></div>` : null}
+    <div role=${vidiAnalizo ? "tabpanel" : null} id="plosca-door" aria-labelledby=${vidiAnalizo ? "zavihek-door" : null} hidden=${!naVratih} class="zavihek-vrat">
     ${s.nalaga ? html`<${Nalaganje} />` : null}
     <${PoslovnaNapaka} napaka=${s.napaka} znova=${nalozi} rezerva=${rezerva} />
     ${!s.nalaga && !s.napaka ? html`
-      <${AnalizaDogodka} klub=${id} dogodek=${idDogodka} />
       <div class="tri-stevilke">
         <div><strong>${s.vstopnice.length}</strong><span>${t("sold")}</span></div>
         <div><strong>${noter}</strong><span>${t("checked in")}</span></div>
@@ -488,5 +501,6 @@ export function VstopniceDogodkaKluba({ klub, dogodek }) {
         })}
       </div>`}
       <p class="opomba">${t("The QR on each ticket is signed by the server; scanning it twice is refused. Use Scan tickets in your profile for the camera scanner.")}</p>` : null}
+    </div>
   </div>`;
 }
