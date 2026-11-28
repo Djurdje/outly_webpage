@@ -1161,13 +1161,14 @@ a.profil-ime{ white-space:normal; }
 .km-besedilo strong{ font-size:15px; font-weight:700; color:#fff; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .km-besedilo span{ font-size:12px; font-weight:500; color:var(--b70); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .kmalu-hero{ position:absolute; inset:0; }
-/* Znacka "Coming soon" (Martin 9. 11. 2026: dizajn 2, barva "pol-pol", velikost S6; enako kot iOS): ozadje #171717, rob = preliv od leve
-   (#ECD67F) proti desni (skoraj prozoren) + 3 px polna crta znotraj levega roba, besedilo #F4E8AE, male crke 14/600.
-   Preglasi osnovno .znacka (10/800, velike crke, razmik). Kontrast #F4E8AE na #171717 = 14,2 : 1; crta/rob #ECD67F 11,6 : 1. */
-.znacka.kmalu-znacka{ color:#F4E8AE; font-size:14px; font-weight:600; letter-spacing:0; text-transform:none;
-  padding:7px 14px 7px 16px; border-radius:9px; border:1px solid transparent;
-  background:linear-gradient(#171717,#171717) padding-box, linear-gradient(90deg,#ECD67F,rgba(236,214,127,.06)) border-box;
-  box-shadow:inset 3px 0 0 #ECD67F; }
+/* Znacka "Coming soon" (Martin 28. 11. 2026, issue outly-backend#444 E: razlicica D »temno steklo«; enako kot iOS ComingSoonZnacka):
+   kapsula, ozadje rgba(10,12,20,.66) BREZ backdrop-filter (87bc106), rob 1 px bela 14 %, besedilo #fff 13/600, levo okrasna zlata pika
+   #ECD67F (zlata samo v piki). Preglasi osnovno .znacka (10/800, velike crke, razmik). Kontrast #fff na ~#0C0E16 prek kartice > 15 : 1;
+   pika je okras (aria-hidden ni potreben: ::before ni v drevesu dostopnosti), rob 14 % ni nosilec pomena. */
+.znacka.kmalu-znacka{ display:inline-flex; align-items:center; gap:7px; padding:7px 12px 7px 10px; border-radius:999px;
+  background:rgba(10,12,20,.66); border:1px solid rgba(255,255,255,.14); box-shadow:none; color:#fff;
+  font-size:13px; font-weight:600; letter-spacing:0; text-transform:none; }
+.znacka.kmalu-znacka::before{ content:""; width:6px; height:6px; border-radius:50%; flex:none; background:#ECD67F; box-shadow:0 0 6px rgba(236,214,127,.8); }
 .kmalu-stran .znacka.staticna{ align-self:flex-start; }
 .kmalu-gumbi{ display:flex; flex-direction:column; gap:10px; }
 
