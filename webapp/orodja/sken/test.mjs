@@ -52,7 +52,7 @@ function novModel(mod) {
       const a = z.okvir(kode, t, opts);
       if (a.tip === "motor") { st.motor.push([t, a.koda]); if (!opts.odloceno) odlociMotor(t, a.koda); }
       else if (a.tip === "ista-zelena") { st.refused++; st.kartice.push({ t, naslov: a.sklep.tip }); }
-      else if (a.tip === "dvakrat") st.kartice.push({ t, naslov: a.sklep.tip });   // A v3 (7): ni odlocitev motorja, ne steje
+      else if (a.tip === "dvakrat") { st.refused++; st.kartice.push({ t, naslov: a.sklep.tip }); }   // A v3.1 (4): steje enkrat na predstavitev; ni odlocitev motorja
       else if (a.tip === "znova-rdeca") st.kartice.push({ t, naslov: a.sklep.tip, znova: true });
       return a;
     },
@@ -162,9 +162,11 @@ preizkus("T6 vec kod v okvirju", async m => {
   m.okvir(1000, []); m.okvir(1200, []);
   m.okvir(3000, ["X", "X"]);
   trdi(naslovi(m).includes("ista-vstopnica-dvakrat"), "ni SAME TICKET TWICE");
-  trdi(m.st.motor.length === 0 && m.st.refused === 0, "motor/refused: " + m.st.motor.length + "/" + m.st.refused + " (SAME TICKET TWICE ni odlocitev, ne steje)");
+  trdi(m.st.motor.length === 0 && m.st.refused === 1, "motor/refused: " + m.st.motor.length + "/" + m.st.refused + " (SAME TICKET TWICE steje enkrat, brez motorja)");
   m.okvir(3400, ["X"]);
-  trdi(m.st.motor.length === 1, "X sam v kadru mora v motor");
+  trdi(m.st.motor.length === 0, "X sam takoj po TWICE (< 0,8 s, blokada 2 s) ne sme v motor");
+  m.okvir(5200, ["X"]);
+  trdi(m.st.motor.length === 1, "X sam v kadru mora v motor po 0,8 s brez dvojnega branja in 2 s blokade");
 });
 // T7 X zelena; 10 drugih kod zapored; X spet -> normalen sken (motor)
 preizkus("T7 izrinjena koda je normalen sken", async m => {
@@ -242,6 +244,59 @@ preizkus("T15 zakonit gost: zelena 2,5 s, nato rumena", async m => {
   trdi(rumenaKaj(m, 3000) === "se-v-kadru" && rumenaKaj(m, 6000) === "se-v-kadru", "ni rumene still in frame");
   trdi(m.st.refused === 0 && !naslovi(m).some(n => /ista/.test(n)), "rdeca: " + naslovi(m));
 });
+// T16 (A v3.1 I3) X v motor ob 0 s (streznik 1,2 s), X odsoten od 0,3 s, zelena ob 1,2 s, X ob 1,3 s -> RDECA »SAME TICKET AGAIN« (odlocitev ne osvezi prisotnosti)
+preizkus("T16 odlocitev po dolgem preverjanju ne osvezi prisotnosti", async m => {
+  if (!m.dokoncaj) return;
+  m.okvir(0, ["X"], { odloceno: true });
+  m.okvir(200, ["X"], { zaseden: true });
+  for (let t = 400; t <= 1200; t += 200) m.okvir(t, [], { zaseden: true });
+  m.dokoncaj(1200, "X");
+  m.okvir(1300, ["X"]);
+  trdi(naslovi(m).includes("ista-vstopnica"), "ob 1,3 s ni rdece SAME TICKET AGAIN (kartice: " + naslovi(m) + ")");
+  trdi(m.st.refused === 1 && m.st.noter === 1, "refused " + m.st.refused + ", in " + m.st.noter);
+});
+// T18 (brez povezave) A X do 1,0 s, B X od 1,31 s (vrzel 0,31 s; splet bere na 100 ms: 2+ branji brez kode) -> takoj rumena, 0 s zelene za B
+preizkus("T18 vrzel 0,31 s: B takoj rumena, brez zelene", async m => {
+  vrti(m, t => (t <= 1000 || t >= 1310 ? ["X"] : []), 0, 3000, 100);
+  const z = zeleneMed(m, 1450, 3000);   // od prvega branja B (1,4 s)
+  trdi(!z.length, "zelena za B ob " + z.slice(0, 6));
+  trdi(Object.keys(m.snap).some(t => +t >= 1400 && +t <= 1500 && rumenaKaj(m, t) === "se-v-kadru"), "ni takojsnje rumene still in frame");
+  trdi(m.st.motor.length === 1 && m.st.refused === 0, "motor " + m.st.motor.length + ", refused " + m.st.refused);
+});
+// T19 A drzi X 0-3,0 s (rumena), C pokaze Y ob 2,8 s (zelena), A umakne X ob 3,0 s, B pokaze X ob 3,3 s -> rumena still in frame (ali rdeca), C-jeva zelena se zamenja
+preizkus("T19 B pod tujo zeleno: rumena zamenja zeleno drugega gosta", async m => {
+  vrti(m, t => (t < 3000 ? (t >= 2800 ? ["X", "Y"] : ["X"]) : t < 3300 ? ["Y"] : t < 3900 ? ["X", "Y"] : ["Y"]), 0, 5000, 100);
+  trdi(m.st.motor.some(x => x[1] === "Y"), "Y (C) se ni odlocil normalno");
+  const prvaZelenaY = Object.keys(m.snap).map(Number).filter(t => t >= 2800 && zelena(m.snap[t]));
+  trdi(prvaZelenaY.length > 0, "C ni dobil zelene");
+  const zel = zeleneMed(m, 3350, 5000);
+  trdi(!zel.length, "zelena (tuja) po vrnitvi X ob 3,3 s se do " + zel.slice(-1) + " (zamenjati jo mora rumena/rdeca)");
+  trdi(Object.keys(m.snap).some(t => +t >= 3300 && +t <= 3500 && (rumenaKaj(m, t) === "se-v-kadru" || (m.snap[t].kartica && m.snap[t].kartica.barva === "rdeca"))), "ni rumene/rdece za X");
+  trdi(m.st.refused === 0 || m.st.refused === 1, "");
+});
+// A v3.1 4 TWICE: steje enkrat na predstavitev, rdeca >= 2 s (blokada), koda ni zapisana kot rdeca, v motor sele po 0,8 s brez dvojnega branja
+preizkus("A31-4 SAME TICKET TWICE: enkrat v refused, blokada, motor po 0,8 s", async m => {
+  if (!m.dokoncaj) return;
+  vrti(m, t => (t <= 1000 ? ["X", "X"] : ["X"]), 0, 3000, 100);
+  trdi(m.st.refused === 1, "refused " + m.st.refused + " (enkrat na predstavitev)");
+  trdi(naslovi(m).filter(n => n === "ista-vstopnica-dvakrat").length === 1, "TWICE kartic: " + naslovi(m));
+  trdi(m.snap[1900].kartica && m.snap[1900].kartica.barva === "rdeca" && m.snap[1900].kartica.kaj === "dvakrat", "rdeca TWICE ni vidna do 2 s");
+  const prva = m.st.motor[0];
+  trdi(prva && prva[0] >= 2000 && prva[1] === "X", "motor ob " + (prva && prva[0]) + " (pricakovano >= 2000, po 0,8 s brez dvojnega branja)");
+  const m2 = await ustvariModel();
+  m2.okvir(0, ["X", "X"]); m2.okvir(100, ["X"]); m2.okvir(900, ["X"]); m2.okvir(1100, ["X"]); m2.okvir(2100, ["X"]);
+  trdi(m2.st.motor.length === 1, "ponovno dvojno branje bi moralo ostati brez zapisa: motor " + m2.st.motor.length);
+});
+// A v3.1 5 vrnitev po odsotnosti ima prednost pred »vec kod«
+preizkus("A31-5 vrnitev + nova koda: RDECA SAME TICKET AGAIN, ne One ticket at a time", async m => {
+  vrti(m, t => (t < 400 ? ["X"] : []), 0, 1600, 100);   // X zelena, nato odsotna > 0,8 s in 3 branja
+  m.okvir(1700, ["X", "Z9"]);
+  trdi(naslovi(m).includes("ista-vstopnica"), "ni rdece SAME TICKET AGAIN (kartice: " + naslovi(m) + ")");
+  const p = m.pogled(1700);
+  trdi(p.kartica && p.kartica.kaj !== "vec-kod", "namesto rdece One ticket at a time");
+  trdi(m.st.refused === 1 && !m.st.motor.some(x => x[1] === "Z9"), "refused " + m.st.refused + ", Z9 v motorju");
+});
+
 // S2 med preverjanjem (zaseden) se prisotnost osvezuje: koda, ki je bila v kadru ves cas, po odlocitvi ne izgleda odsotna
 preizkus("S2 branje med preverjanjem osvezuje prisotnost", async m => {
   if (!m.dokoncaj) return;

@@ -14,7 +14,7 @@ const cas = v => { const m = Date.parse(v); return Number.isFinite(m) ? m : null
 
 /** Sklep motorja (rdec) -> zapis. dogodek/serial samo, ce je koda Outly s preverjenim podpisom (ne za neveljavno / tujo kodo). */
 export function zapisIzSklepa(s, razclenjena, zdaj, id) {
-  const nezanesljiv = s.tip === "neveljavna" || s.tip === "ni-vstopnica";
+  const nezanesljiv = s.tip === "neveljavna" || s.tip === "ni-vstopnica" || s.tip === "ista-vstopnica-dvakrat";   // dvakrat: koda ni preverjena (motor je ne obdela)
   const v2 = razclenjena && razclenjena.vrsta === "v2" && !nezanesljiv;
   // »NOT TODAY'S EVENT« steje po casu kot zapis brez dogodka (N3): vstopnica za jutri se ne prenese v naslednji vecer in ne obstane z dogodkom.
   const dogodek = !nezanesljiv && s.tip !== "ne-danes" && razclenjena && Number.isInteger(razclenjena.dogodek) ? razclenjena.dogodek : null;

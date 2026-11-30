@@ -407,7 +407,7 @@ function SkenerDogodkov({ motor, ms, zdaj, rezerva }) {
       const a = z.zaslon.okvir((kode || []).filter(k => k.length <= 2000), Date.now(), { zaseden: z.zaseden, pavza: pavzaRef.current, trajanje });
       if (a.tip === "motor") izvediMotor(a.koda);
       else if (a.tip === "ista-zelena") zavrni(a.koda, a.sklep, true);
-      else if (a.tip === "dvakrat") zavrni(a.koda, a.sklep, false);   // SAME TICKET TWICE ni odlocitev motorja: se ne zapise kot refused
+      else if (a.tip === "dvakrat") zavrni(a.koda, a.sklep, true);   // SAME TICKET TWICE: steje v refused enkrat na predstavitev (sled poskusa); koda NI zapisana kot rdeca
       else if (a.tip === "znova-rdeca") zavrni(a.koda, a.sklep, false);   // ista rdeca znova: ne steje
       else osveziPogled();
     }
