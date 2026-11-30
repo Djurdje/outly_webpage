@@ -404,7 +404,14 @@ export function VstopniceDogodkaKluba({ klub, dogodek }) {
   // Zavihka »Analysis« | »Door check-in« (D3v2, #444) samo za lastnika in managerja (analitika je njuna); vratar in bar vidita samo vrata.
   const me = useSeja(x => x.me);
   const vloga = me && Array.isArray(me.clubs) ? (me.clubs.find(c => Number(c.club_id) === id) || {}).role : null;
-  const vidiAnalizo = vloga === "owner" || vloga === "manager";
+  // S5 (pregled #129): dokler /me ni znan, panela vrat NE izrisemo (vrtavka), da se seznam vrat nikoli ne premakne pod prstom (Check in). Ce /me ni
+  // do ~3 s, pokazemo samo vrata brez zavihkov in zavihkov pozneje NE vrinemo (analiza ostane v zavihku samo, ce je bila vloga znana ob prvem izrisu).
+  const meRef = useRef(null);
+  meRef.current = me;
+  const [mePozno, setMePozno] = useState(false);
+  useEffect(() => { const id = setTimeout(() => { if (!meRef.current) setMePozno(true); }, 3000); return () => clearTimeout(id); }, []);
+  const cakaMe = !me && !mePozno;
+  const vidiAnalizo = !mePozno && (vloga === "owner" || vloga === "manager");
   const [zavihek, setZavihek] = useState(() => { try { return new URLSearchParams(location.search).get("tab") === "door" ? "door" : "analysis"; } catch { return "analysis"; } });
   const izberiZavihek = z => { setZavihek(z); try { const u = new URL(location.href); if (z === "door") u.searchParams.set("tab", "door"); else u.searchParams.delete("tab"); history.replaceState(history.state, "", u); } catch { /* brez */ } };
   const naVratih = !vidiAnalizo || zavihek === "door";
@@ -462,12 +469,13 @@ export function VstopniceDogodkaKluba({ klub, dogodek }) {
   return html`<div class="zaslon">
     <${GlavaNazaj} rezerva=${rezerva} />
     <h1 class="velik-naslov">${s.naslov || t("Tickets")}</h1>
-    ${vidiAnalizo ? html`<div class="vrsta-cipov zavihki-dogodka" role="tablist" aria-label=${t("Event view")}>
+    ${cakaMe ? html`<${Nalaganje} />` : null}
+    ${!cakaMe && vidiAnalizo ? html`<div class="vrsta-cipov zavihki-dogodka" role="tablist" aria-label=${t("Event view")}>
       ${[["analysis", t("Analysis")], ["door", t("Door check-in")]].map(([k, n]) => html`<button type="button" role="tab" id=${"zavihek-" + k} aria-selected=${zavihek === k} aria-controls=${"plosca-" + k}
         class=${"cip-filtra" + (zavihek === k ? " izbran" : "")} onClick=${() => izberiZavihek(k)}>${n}</button>`)}</div>` : null}
-    ${vidiAnalizo ? html`<div role="tabpanel" id="plosca-analysis" aria-labelledby="zavihek-analysis" hidden=${zavihek !== "analysis"}>
+    ${!cakaMe && vidiAnalizo ? html`<div role="tabpanel" id="plosca-analysis" aria-labelledby="zavihek-analysis" hidden=${zavihek !== "analysis"}>
       <${AnalizaDogodka} klub=${id} dogodek=${idDogodka} /></div>` : null}
-    <div role=${vidiAnalizo ? "tabpanel" : null} id="plosca-door" aria-labelledby=${vidiAnalizo ? "zavihek-door" : null} hidden=${!naVratih} class="zavihek-vrat">
+    <div role=${vidiAnalizo ? "tabpanel" : null} id="plosca-door" aria-labelledby=${vidiAnalizo ? "zavihek-door" : null} hidden=${cakaMe || !naVratih} class="zavihek-vrat">
     ${s.nalaga ? html`<${Nalaganje} />` : null}
     <${PoslovnaNapaka} napaka=${s.napaka} znova=${nalozi} rezerva=${rezerva} />
     ${!s.nalaga && !s.napaka ? html`

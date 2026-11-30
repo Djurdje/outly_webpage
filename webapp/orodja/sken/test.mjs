@@ -102,6 +102,7 @@ function vrti(m, kode, a, b, korak = KORAK, trajanje = 0) {
 }
 /** Tik brez branj (ura teče, kamera stoji). */
 function tikaj(m, a, b, korak = 100) { m.snap ||= {}; for (let t = a; t <= b; t += korak) m.snap[t] = m.pogled(t); }
+const PRESKOCENO = Symbol("preskoceno");
 const rezultati = [];
 const preizkus = (ime, f) => rezultati.push({ ime, f });
 const trdi = (c, sporocilo) => { if (!c) throw new Error(sporocilo); };
@@ -246,7 +247,7 @@ preizkus("T15 zakonit gost: zelena 2,5 s, nato rumena", async m => {
 });
 // T16 (A v3.1 I3) X v motor ob 0 s (streznik 1,2 s), X odsoten od 0,3 s, zelena ob 1,2 s, X ob 1,3 s -> RDECA »SAME TICKET AGAIN« (odlocitev ne osvezi prisotnosti)
 preizkus("T16 odlocitev po dolgem preverjanju ne osvezi prisotnosti", async m => {
-  if (!m.dokoncaj) return;
+  if (!m.dokoncaj) return PRESKOCENO;
   m.okvir(0, ["X"], { odloceno: true });
   m.okvir(200, ["X"], { zaseden: true });
   for (let t = 400; t <= 1200; t += 200) m.okvir(t, [], { zaseden: true });
@@ -276,7 +277,7 @@ preizkus("T19 B pod tujo zeleno: rumena zamenja zeleno drugega gosta", async m =
 });
 // A v3.1 4 TWICE: steje enkrat na predstavitev, rdeca >= 2 s (blokada), koda ni zapisana kot rdeca, v motor sele po 0,8 s brez dvojnega branja
 preizkus("A31-4 SAME TICKET TWICE: enkrat v refused, blokada, motor po 0,8 s", async m => {
-  if (!m.dokoncaj) return;
+  if (!m.dokoncaj) return PRESKOCENO;
   vrti(m, t => (t <= 1000 ? ["X", "X"] : ["X"]), 0, 3000, 100);
   trdi(m.st.refused === 1, "refused " + m.st.refused + " (enkrat na predstavitev)");
   trdi(naslovi(m).filter(n => n === "ista-vstopnica-dvakrat").length === 1, "TWICE kartic: " + naslovi(m));
@@ -299,7 +300,7 @@ preizkus("A31-5 vrnitev + nova koda: RDECA SAME TICKET AGAIN, ne One ticket at a
 
 // S2 med preverjanjem (zaseden) se prisotnost osvezuje: koda, ki je bila v kadru ves cas, po odlocitvi ne izgleda odsotna
 preizkus("S2 branje med preverjanjem osvezuje prisotnost", async m => {
-  if (!m.dokoncaj) return;
+  if (!m.dokoncaj) return PRESKOCENO;
   m.okvir(0, ["X"], { odloceno: true });
   for (let t = 200; t <= 3000; t += 200) m.okvir(t, ["X"], { zaseden: true });
   trdi(m.st.motor.length === 1, "odlocitev med preverjanjem");
@@ -309,7 +310,7 @@ preizkus("S2 branje med preverjanjem osvezuje prisotnost", async m => {
 });
 // S4 pod odprtim listom (pavza) se kode ne odlocajo; po zaprtju normalno naprej
 preizkus("S4 pavza: pod odprtim listom brez odlocitev", async m => {
-  if (!m.dokoncaj) return;
+  if (!m.dokoncaj) return PRESKOCENO;
   for (let t = 0; t <= 2000; t += 200) m.okvir(t, ["X"], { pavza: true });
   trdi(m.st.motor.length === 0, "odlocitev pod listom");
   m.okvir(2200, ["X"]);
@@ -317,13 +318,13 @@ preizkus("S4 pavza: pod odprtim listom brez odlocitev", async m => {
 });
 // A v3 (8) kartica v 6 s po rdeci ima vrstico »Previous scan«
 preizkus("A3-8 kartica po rdeci ima Previous scan", async m => {
-  if (!m.dokoncaj) return;
+  if (!m.dokoncaj) return PRESKOCENO;
   vrti(m, t => (t === 0 ? ["Z1"] : t >= 2000 ? ["X"] : []), 0, 3000, 100);
   trdi(m.snap[2200] && m.snap[2200].kartica && m.snap[2200].kartica.prejRdeca, "zelena X ni dobila vrstice Previous scan");
 });
 // B2/B4/N3 zavrnjeni skeni (cista logika zavrnjeni.js; samo trenutna koda)
 preizkus("B zavrnjeni: brez QR, NOT TODAY brez dogodka, brisanje po oknu in 24 h", async m => {
-  if (ref) return;
+  if (ref) return PRESKOCENO;
   const Z = await import(pathToFileURL(path.join(KOREN, "webapp/js/sken/zavrnjeni.js")).href);
   const H = 3600e3, zdaj = Date.parse("2026-11-28T23:00:00Z");
   const e1 = { id: 1, title: "A", start_at: new Date(zdaj - 2 * H).toISOString(), end_at: new Date(zdaj + 4 * H).toISOString() };
@@ -344,14 +345,14 @@ preizkus("B zavrnjeni: brez QR, NOT TODAY brez dogodka, brisanje po oknu in 24 h
 });
 
 (async () => {
-  let pade = 0;
+  let pade = 0, preskocenih = 0;
   for (const p of rezultati) {
     try {
       const m = await ustvariModel();
-      await p.f(m);
-      console.log("OK     " + p.ime);
+      const r = await p.f(m);
+      if (r === PRESKOCENO) { preskocenih++; console.log("PRESKOCENO " + p.ime + " (ni za ta --ref)"); } else console.log("OK     " + p.ime);
     } catch (e) { pade++; console.log("PADE   " + p.ime + " - " + e.message); }
   }
-  console.log(pade ? `\n${pade} od ${rezultati.length} padlo` + (ref ? " (z --ref je to pricakovano, kjer je bila luknja)" : "") : `\nVSE OK (${rezultati.length})`);
+  console.log(pade ? `\n${pade} od ${rezultati.length} padlo` + (ref ? " (z --ref je to pricakovano, kjer je bila luknja)" : "") : `\nVSE OK (${rezultati.length - preskocenih}${preskocenih ? ", preskocenih " + preskocenih : ""})`);
   process.exit(pade ? 1 : 0);
 })();

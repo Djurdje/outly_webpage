@@ -159,14 +159,14 @@ function VsebinaAnalize({ d }) {
   const vrstice = [];
   if (vipPrikaz) {
     const deli = [jeSt(vip.booked_in_app) ? t("{n} booked in the app", { n: stevilka(vip.booked_in_app) }) : "", jeSt(vip.reserved) ? tn("1 reserved", "{n} reserved", vip.reserved) : "",
-      jeSt(vip.tables_total) ? t("of {n} tables", { n: stevilka(vip.tables_total) }) : ""].filter(Boolean);
+      jeSt(vip.tables_total) ? tn("of 1 table", "of {n} tables", vip.tables_total) : ""].filter(Boolean);
     vrstice.push(html`<${Vrstica} key="vip" naslov=${t("VIP tables")} vrednost=${deli.join(" · ")} />`);
     if (jeSt(vip.gross_cents) && vip.gross_cents > 0) vrstice.push(html`<${Vrstica} key="vipg" naslov=${t("VIP revenue")} vrednost=${denar(vip.gross_cents)} />`);
   }
-  if (gl && jeSt(gl.tickets) && gl.tickets > 0) vrstice.push(html`<${Vrstica} key="gl" naslov=${t("Guest list")} vrednost=${t("{in} of {n} checked in", { in: stevilka(gl.checked_in), n: stevilka(gl.tickets) })} />`);
+  if (gl && jeSt(gl.tickets) && gl.tickets > 0) vrstice.push(html`<${Vrstica} key="gl" naslov=${t("Guest list")} vrednost=${stevilka(gl.checked_in) + " " + tn("of 1 checked in", "of {n} checked in", gl.tickets)} />`);
   if (zan && jeSt(zan.interested) && zan.interested > 0) {
     const p = odstotek(zan.interested_bought, zan.interested);
-    vrstice.push(html`<${Vrstica} key="zan" naslov=${t("I'm in")} vrednost=${[t("{n} interested", { n: stevilka(zan.interested) }), jeSt(zan.interested_bought) ? t("{n} bought", { n: stevilka(zan.interested_bought) }) + (p !== null ? ` (${p} %)` : "") : ""].filter(Boolean).join(" · ")} />`);
+    vrstice.push(html`<${Vrstica} key="zan" naslov=${t("I'm in")} vrednost=${[t("{n} interested", { n: stevilka(zan.interested) }), jeSt(zan.interested_bought) ? tn("1 bought", "{n} bought", zan.interested_bought) + (p !== null ? ` (${p} %)` : "") : ""].filter(Boolean).join(" · ")} />`);
   }
   if (vr && ((jeSt(vr.orders) && vr.orders > 0) || (jeSt(vr.cents) && vr.cents > 0))) vrstice.push(html`<${Vrstica} key="vr" naslov=${t("Refunds")} vrednost=${[jeSt(vr.orders) && vr.orders > 0 ? tn("1 order", "{n} orders", vr.orders) : "", jeSt(vr.cents) && vr.cents > 0 ? denar(vr.cents) : ""].filter(Boolean).join(" · ")} />`);
   if (promo && jeSt(promo.orders) && promo.orders > 0) vrstice.push(html`<${Vrstica} key="pr" naslov=${t("Promo codes")} vrednost=${tn("1 order", "{n} orders", promo.orders)} />`);

@@ -752,6 +752,24 @@ export const SL = {
  "Point the camera at the ticket's QR code": "Usmeri kamero v QR kodo vstopnice",
  "Asking for camera access…": "Prosim za dostop do kamere …",
  "{n} refused": "Zavrnjeno: {n}",
+ "{n} bought": {
+  "one": "{n} kupil",
+  "two": "{n} kupila",
+  "few": "{n} kupili",
+  "other": "{n} kupilo"
+ },
+ "of {n} tables": {
+  "one": "od {n} mize",
+  "two": "od {n} miz",
+  "few": "od {n} miz",
+  "other": "od {n} miz"
+ },
+ "of {n} checked in": {
+  "one": "od {n} vstopilo",
+  "two": "od {n} vstopilo",
+  "few": "od {n} vstopilo",
+  "other": "od {n} vstopilo"
+ },
  "Previous scan: REFUSED ({razlog}) {ago}": "Prejšnji sken: ZAVRNJEN ({razlog}) {ago}",
  "Last let in: {kaj}": "Nazadnje spuščen: {kaj}",
  "SAME TICKET STILL IN FRAME": "ISTA VSTOPNICA ŠE V KADRU",
@@ -781,10 +799,7 @@ export const SL = {
  },
  "Promo codes": "Promo kode",
  "Refunds": "Vračila",
- "{n} bought": "{n} kupilo",
- "{in} of {n} checked in": "{in} od {n} vstopilo",
  "VIP revenue": "VIP promet",
- "of {n} tables": "od {n} miz",
  "{n} reserved": {
   "one": "{n} rezervirana",
   "two": "{n} rezervirani",
