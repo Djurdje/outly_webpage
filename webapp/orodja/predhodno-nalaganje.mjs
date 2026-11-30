@@ -37,6 +37,29 @@ const graf = seznam.map(u => `  ${JSON.stringify(u)}`).join(",\n");
 const novoSw = staroSw.replace(/\/\* graf:zacetek[^]*?graf:konec \*\//, `/* graf:zacetek (generira webapp/orodja/predhodno-nalaganje.mjs - isti izracun kot modulepreload v app/index.html) */\nconst GRAF = [\n${graf}\n];\n/* graf:konec */`);
 if (novoSw === staroSw && !staroSw.includes("graf:zacetek")) { console.error("V webapp/sw.js ni oznak graf:zacetek/konec."); process.exit(2); }
 
+// 3) Skener brez povezave (issue outly-backend#86; pregled outly_webpage#129 K1): VSAK modul v staticnem grafu views/posel-skener.js mora biti v JEDRU
+// service workerja (seznam JEDRO + GRAF), sicer se po objavi skener brez povezave ne odpre (manjka novi modul, ostali pa so stari: mesanica).
+function jedroSw() {
+  const dela = staroSw.slice(staroSw.indexOf("const JEDRO"), staroSw.indexOf("/* Namestitev"));
+  const v = new Set([...dela.matchAll(/["'](\/[^"']+)["']/g)].map(m => m[1]));
+  for (const u of seznam) v.add(u);   // GRAF
+  return v;
+}
+function manjkajociVJedru() {
+  const sken = new Set();
+  const pojdi = url => {
+    if (sken.has(url)) return;
+    sken.add(url);
+    const vir = fs.readFileSync(vDatoteko(url), "utf8");
+    for (const m of vir.matchAll(/^\s*import\s+(?:[^'"()]*?\sfrom\s+)?["']([^"']+)["']/gm)) pojdi(m[1].startsWith("/") ? m[1] : path.posix.join(path.posix.dirname(url), m[1]));
+  };
+  pojdi("/webapp/js/views/posel-skener.js");
+  const jedro = jedroSw();
+  return [...sken].filter(u => !jedro.has(u));
+}
+const manjka = manjkajociVJedru();
+if (manjka.length) { console.error("Staticni graf views/posel-skener.js ni v JEDRU webapp/sw.js (dodaj v JEDRO in dvigni RAZLICICA): " + manjka.join(", ")); process.exitCode = 1; }
+
 if (process.argv.includes("--preveri")) {
   if (novo !== staro) { console.error("Seznam modulepreload ni svez - pozeni node webapp/orodja/predhodno-nalaganje.mjs"); process.exit(1); }
   if (novoSw !== staroSw) { console.error("GRAF v webapp/sw.js ni svez - pozeni node webapp/orodja/predhodno-nalaganje.mjs"); process.exit(1); }

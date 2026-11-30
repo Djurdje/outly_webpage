@@ -143,7 +143,7 @@ function Aktivnost({ a, baza }) {
 const S = 340, V = 200, LEVO = 44, SPODAJ = 22, ZGORAJ = 10, DESNO = 8;
 
 /** Sest "lepih" vrednosti osi Y (0, ~max/12, ~max/6, ~max/3, ~max/2, max), zaokrozeno na 10/50/100 - kot iOS. */
-function osY(najvec) {
+export function osY(najvec) {
   if (!(najvec > 0)) return [0];
   const gor = v => { if (v <= 0) return 0; const k = v < 100 ? 10 : v < 1000 ? 50 : 100; return Math.ceil(v / k) * k; };
   const vr = [0, 1 / 12, 1 / 6, 1 / 3, 1 / 2, 1].map(f => gor(najvec * f));
@@ -151,15 +151,16 @@ function osY(najvec) {
   return vr;
 }
 
-/** Gladka krivulja skozi tocke (Catmull-Rom -> Bezier), kot .catmullRom na iOS. */
-function pot(tocke) {
+/** Gladka krivulja skozi tocke (Catmull-Rom -> Bezier), kot .catmullRom na iOS. `dno` = y osnovnice: kontrolni tocki ne smeta pod njo
+    (po strmem padcu k 0 bi krivulja sicer zdrsnila pod os in kazala negativno prodajo). */
+export function pot(tocke, dno = Infinity) {
   if (!tocke.length) return "";
   if (tocke.length === 1) return `M${tocke[0][0]},${tocke[0][1]}`;
   let d = `M${tocke[0][0]},${tocke[0][1]}`;
   for (let i = 0; i < tocke.length - 1; i++) {
     const p0 = tocke[i - 1] || tocke[i], p1 = tocke[i], p2 = tocke[i + 1], p3 = tocke[i + 2] || p2;
-    const c1 = [p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6];
-    const c2 = [p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6];
+    const c1 = [p1[0] + (p2[0] - p0[0]) / 6, Math.min(dno, p1[1] + (p2[1] - p0[1]) / 6)];
+    const c2 = [p2[0] - (p3[0] - p1[0]) / 6, Math.min(dno, p2[1] - (p3[1] - p1[1]) / 6)];
     d += ` C${c1[0].toFixed(1)},${c1[1].toFixed(1)} ${c2[0].toFixed(1)},${c2[1].toFixed(1)} ${p2[0].toFixed(1)},${p2[1].toFixed(1)}`;
   }
   return d;
@@ -181,7 +182,7 @@ function GrafProdaje({ serija, obdobje, nalaga }) {
     const x = i => LEVO + (serija.length === 1 ? sirina / 2 : (i / (serija.length - 1)) * sirina);
     const y = v => ZGORAJ + visina - (v / vrh) * visina;
     const tocke = evri.map((v, i) => [x(i), y(v)]);
-    const crta = pot(tocke);
+    const crta = pot(tocke, ZGORAJ + visina);
     const ploskev = `${crta} L${tocke[tocke.length - 1][0].toFixed(1)},${ZGORAJ + visina} L${tocke[0][0].toFixed(1)},${ZGORAJ + visina} Z`;
     const f = moznosti => new Intl.DateTimeFormat(locale(), moznosti);
     const oznaka = d => (!d ? "" : obdobje === "year" ? f({ month: "short" }).format(d).replace(".", "").toLowerCase()

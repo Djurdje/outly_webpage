@@ -139,6 +139,78 @@ function TlorisDogodka({ plan, mize }) {
   </div>`;
 }
 
+/** Razdelek »Available« v Reservations > dogodek (owner, manager; issue outly-backend#444 C1): proste mize z gumbom »Mark as reserved«.
+    Isti klic in obrazec kot rezerviraj() v VipDogodka (POST .../tables/:tableId/hold { guest_name, note }); po uspehu nova slika iz odgovora
+    (nastavi), ob 409 sporocilo in ponovno nalaganje (osvezi). Prosta miza = ni arhivirana, brez nakupa in rezervacije; star backend brez
+    polja hold: razdelka ni (POST bi vrnil 404). Ime gosta in opomba sta prosto besedilo: v DOM samo kot besedilo htm predloge. */
+export function ProsteMize({ klub, dogodek, mize, nastavi, osvezi }) {
+  const [rez, setRez] = useState(null);   // { id, gost, opomba, napaka, posiljam }
+  const [obvestilo, setObvestilo] = useState("");
+  const [fokus, setFokus] = useState(null);   // { k, n }: kam vrniti fokus po dejanju (gumb mize ali naslov razdelka)
+  const gostRef = useRef(null), koren = useRef(null);
+  const proste = mize.filter(m => !m.archived && !m.booking && !m.hold && m.podporaHold)
+    .sort((a, b) => a.label.localeCompare(b.label, undefined, { numeric: true }));
+  const odprtaId = rez ? rez.id : null;
+  useEffect(() => { if (odprtaId != null && gostRef.current) gostRef.current.focus(); }, [odprtaId]);
+  useEffect(() => {
+    if (!fokus) return undefined;
+    const id = setTimeout(() => {
+      const r = koren.current;
+      if (!r) return;
+      const el = r.querySelector(`[data-fokus="${fokus.k}"]`) || r.querySelector('[data-fokus="naslov"]');
+      if (el) el.focus();
+    }, 0);
+    return () => clearTimeout(id);
+  }, [fokus]);
+  const fokusiraj = k => setFokus(f => ({ k, n: f ? f.n + 1 : 1 }));
+  const urediRez = polje => e => { const vr = e.target.value; setRez(r => r && { ...r, [polje]: vr, napaka: "" }); };
+
+  async function rezerviraj(m) {
+    if (!rez || rez.posiljam) return;
+    const ime = rez.gost.trim(), opomba = rez.opomba.trim();
+    if (!ime) return setRez(r => r && { ...r, napaka: t("Enter the guest name.") });
+    if ([...ime].length > NAJVEC_IME || [...opomba].length > NAJVEC_OPOMBA) return setRez(r => r && { ...r, napaka: t("The name or note is too long.") });
+    setObvestilo("");
+    setRez(r => r && { ...r, posiljam: true, napaka: "" });
+    try {
+      nastavi(await poslovno(klub, `/business/events/${dogodek}/tables/${m.id}/hold`, { method: "POST", body: { guest_name: ime, note: opomba || null } }));
+      setRez(null);
+      fokusiraj("naslov");
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 409) {
+        await osvezi();   // medtem zasedena (kupec ali kolega): nova slika, obrazec zapri, sporocilo v razdelku
+        setRez(null); setObvestilo(sporociloVip(e)); fokusiraj("naslov");
+      } else setRez(r => r && { ...r, posiljam: false, napaka: sporociloVip(e) });
+    }
+  }
+
+  if (!proste.length && !obvestilo) return null;
+  return html`<section class="vip-razdelek" ref=${koren}>
+    <h2 class="podnaslov" tabindex="-1" data-fokus="naslov">${t("Available")}</h2>
+    ${obvestilo ? html`<p class="napaka-besedilo" role="alert">${obvestilo}</p>` : null}
+    <div class="vip-mize-seznam" data-testid="proste-mize">${proste.map(m => {
+      const odprta = !!rez && rez.id === m.id;
+      return html`<div class="vip-miza-blok" key=${m.id}>
+        <div class="vip-vrstica-mize">
+          <span class="kv-besedilo"><strong>${m.label}</strong><span>${doOseb(m.seats)}</span></span>
+        </div>
+        ${!odprta ? html`<button type="button" class="vip-hold-gumb" data-fokus=${"mark-" + m.id} onClick=${() => { setObvestilo(""); setRez({ id: m.id, gost: "", opomba: "", napaka: "", posiljam: false }); }}>
+          <${Ikona} ime="phone" velikost=${16} />${t("Mark as reserved")}</button>` : html`<form class="vip-hold-obrazec" onSubmit=${e => { e.preventDefault(); rezerviraj(m); }} noValidate>
+          <label class="polje-oznaceno"><span>${t("Guest name")}</span>
+            <input ref=${gostRef} value=${rez.gost} maxLength=${NAJVEC_IME} autocomplete="off" required onInput=${urediRez("gost")} /></label>
+          <label class="polje-oznaceno"><span>${t("Note")}</span>
+            <input value=${rez.opomba} maxLength=${NAJVEC_OPOMBA} autocomplete="off" placeholder=${t("6 guests, arriving 23:00")} onInput=${urediRez("opomba")} /></label>
+          ${rez.napaka ? html`<p class="napaka-besedilo" role="alert">${rez.napaka}</p>` : null}
+          <div class="vip-hold-gumbi">
+            <button type="submit" class="gumb-siv majhen poudarjen" disabled=${rez.posiljam}>${rez.posiljam ? t("Saving...") : t("Reserve")}</button>
+            <button type="button" class="gumb-siv majhen" disabled=${rez.posiljam} onClick=${() => { setRez(null); fokusiraj("mark-" + m.id); }}>${t("Cancel")}</button>
+          </div>
+        </form>`}
+      </div>`;
+    })}</div>
+  </section>`;
+}
+
 /** Razdelek "VIP tables" v obrazcu dogodka (owner/manager). Ima svoj gumb Save (loceno od obrazca dogodka). */
 export function VipDogodka({ klub, dogodek, organizator = false }) {
   const v = useVip(klub, dogodek);
