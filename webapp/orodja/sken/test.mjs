@@ -256,6 +256,22 @@ preizkus("T16 odlocitev po dolgem preverjanju ne osvezi prisotnosti", async m =>
   trdi(naslovi(m).includes("ista-vstopnica"), "ob 1,3 s ni rdece SAME TICKET AGAIN (kartice: " + naslovi(m) + ")");
   trdi(m.st.refused === 1 && m.st.noter === 1, "refused " + m.st.refused + ", in " + m.st.noter);
 });
+// T16b (S1) isto z jsQR branjem na 800 ms: X ob 0 s v motor (1,2 s), naslednje branje (0,8 s) brez kode, zelena ob 1,2 s, X ob 1,6 s -> RDECA AGAIN
+preizkus("T16b odlocitev: prisotnost po casu (jsQR 800 ms)", async m => {
+  if (!m.dokoncaj) return PRESKOCENO;
+  m.okvir(0, ["X"], { odloceno: true, trajanje: 800 });
+  m.okvir(800, [], { zaseden: true, trajanje: 800 });
+  m.dokoncaj(1200, "X");
+  m.okvir(1600, ["X"], { trajanje: 800 });
+  trdi(naslovi(m).includes("ista-vstopnica"), "ob 1,6 s ni rdece SAME TICKET AGAIN (kartice: " + naslovi(m) + ")");
+  trdi(m.st.refused === 1 && m.st.noter === 1, "refused " + m.st.refused + ", in " + m.st.noter);
+});
+// 2 zelena pri pocasnem branju (>= 400 ms) najvec 1,5 s
+preizkus("A31-2 jsQR >= 400 ms: zelena najvec 1,5 s", async m => {
+  if (!m.dokoncaj) return PRESKOCENO;
+  vrti(m, t => ["X"], 0, 4000, 600, 600);
+  trdi(zelena(m.snap[1400]) && !zelena(m.snap[1500]) && !zeleneMed(m, 1500, 4000).length, "zelena ob 1,5 s: " + zelena(m.snap[1500]) + ", pozneje " + zeleneMed(m, 1500, 4000).slice(0, 3));
+});
 // T18 (brez povezave) A X do 1,0 s, B X od 1,31 s (vrzel 0,31 s; splet bere na 100 ms: 2+ branji brez kode) -> takoj rumena, 0 s zelene za B
 preizkus("T18 vrzel 0,31 s: B takoj rumena, brez zelene", async m => {
   vrti(m, t => (t <= 1000 || t >= 1310 ? ["X"] : []), 0, 3000, 100);

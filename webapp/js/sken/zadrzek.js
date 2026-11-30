@@ -5,11 +5,11 @@
    cas zadnjega pojava.
    - PRISOTNA koda; odsotna je sele, ko je ni bilo vsaj 0,8 s IN vsaj 3 zaporedna branja. Vrnitev po odsotnosti: prej zelena -> RDECA »SAME TICKET AGAIN«
      (brez motorja, steje refused); prej rdeca -> ista rdeca znova (»Shown again«, ne steje); prej rumena -> motor najprej 2 s po prejsnjem poskusu.
-   - ZELENA traja najvec 2,5 s. Konca se prej ob prvi VRZELI njene kode (2 zaporedni branji brez nje; pri branju >= 400 ms 1 branje), a ne prej kot 1,5 s;
+   - ZELENA traja najvec 2,5 s (pri branju >= 400 ms, jsQR, najvec 1,5 s, dokler #447 ne doda geometrije kode). Konca se prej ob prvi VRZELI njene kode (2 zaporedni branji brez nje; pri branju >= 400 ms 1 branje), a ne prej kot 1,5 s;
      takoj, ko branje vrne DRUGO kodo, njene pa ni (zamenjava), ali ko je v kadru vec kod. Dokler je ista koda po zeleni se prisotna: RUMENA
      »SAME TICKET STILL IN FRAME« (ne steje, brez vibracije, brez motorja).
    - Vec kod: ze spuscene (zelene) prisotne kode se ne stejejo; dve neodlocene -> RUMENA »One ticket at a time« (zelena ugasne); prisotna RDECA koda
-     ustavi odlocanje drugih. Ista koda dvakrat v okvirju: RDECA »SAME TICKET TWICE« (NI odlocitev motorja: se ne zapise kot refused, ne pomni).
+     ustavi odlocanje drugih. Ista koda dvakrat v okvirju: RDECA »SAME TICKET TWICE« (steje v refused enkrat na predstavitev; NI odlocitev motorja: koda se ne zapise kot rdeca in se ne pomni).
    - Zastoj branja (> 1 s brez branja; branje > 2 s): vse odlocene kode so odsotne, zelena ugasne.
    - Po rdeci ali rumeni (motor) se 2 s ne odloci nobena nova koda; med preverjanjem in pod odprtim listom se okvirji berejo naprej (osvezuje se PRISOTNOST). */
 
@@ -24,7 +24,9 @@ export const BLOKADA_MS = 2000;          // po rdeci ali rumeni se toliko casa n
 export const PONOVNI_POSKUS_MS = 2000;   // rumena/napaka: motor spet najprej 2 s po prejsnjem poskusu
 export const ZELENA_NAJMANJ_MS = 1500;   // zelena se zakljuci ob vrzeli, a ne prej kot toliko po odlocitvi
 export const ZELENA_NAJVEC_MS = 2500;    // zelena najdlje (tudi VIP / guest list)
+export const ZELENA_NAJVEC_POCASNO_MS = 1500;   // ... pri branju >= 400 ms (jsQR): najdlje toliko
 export const VRZEL_BRANJ = 2;            // vrzel = toliko zaporednih branj brez kode ...
+export const VRZEL_CAS_MS = 300;         // ob odlocitvi: zadnji pojav je bil vsaj toliko prej = vrzel (kot iOS)
 export const POCASNO_BRANJE_MS = 400;    // ... ali 1 branje, ce traja vsaj toliko
 export const ZASTOJ_MS = 1000;           // zastoj: toliko casa med branji (brez trajanja samega branja)
 export const ZASTOJ_BRANJE_MS = 2000;    // ali eno samo branje, ki traja dlje
@@ -184,11 +186,14 @@ export function ustvariZaslon() {
       // I3: odlocitev NE osvezi prisotnosti: zadnji pojav je pravo zadnje branje s kodo (obd.zadnji), vrzel in odsotnost se izracunata iz njega.
       const ista = obd && obd.koda === koda;
       const zadnji = ista ? obd.zadnji : zdaj, brez = ista ? obd.brez : 0, brezTr = ista ? (obd.brezTr || 0) : 0;
+      // S1: ob odlocitvi se prisotnost oceni samo po CASU od pravega zadnjega pojava (kot iOS): >= 0,8 s = odsotna (naslednji pojav je vrnitev),
+      // >= 0,3 s = vrzel, < 0,3 s = ista predstavitev (brez prenesenih oznak vrzeli).
+      const razlika = zdaj - zadnji;
       obd = null;
       koncajZeleno();
       const prej = prejRdeca(zdaj);
-      const novE = { odl: zdaj, barva: rez.barva, imetnik: rez.imetnik || "", sklep: rez.sklep || null, zadnji, brez, brezTr, prisotna: prisotnaPoPravilu(brez, zadnji, zdaj), poskus: zdaj, zelenaKoncana: false, rumenaZaprta: false, vrzelBila: false, vrzelTeku: false };
-      if (vrzel(novE)) { novE.vrzelBila = true; novE.vrzelTeku = true; }
+      const novE = { odl: zdaj, barva: rez.barva, imetnik: rez.imetnik || "", sklep: rez.sklep || null, zadnji, brez, brezTr, prisotna: razlika < ODSOTNA_MS, poskus: zdaj, zelenaKoncana: false, rumenaZaprta: false, vrzelBila: false, vrzelTeku: false };
+      if (razlika >= VRZEL_CAS_MS) { novE.vrzelBila = true; novE.vrzelTeku = true; } else { novE.brez = 0; }
       poVrsti(koda, novE);
       kartica = { koda, barva: rez.barva, od: zdaj, kaj: "odlocitev", sklep: rez.sklep || null, dolga: !!rez.dolga, prejRdeca: prej };
       if (rez.barva === "zelena") zadnjaZelena = { sklep: rez.sklep || null, imetnik: rez.imetnik || "", od: zdaj, dolga: !!rez.dolga };
@@ -207,7 +212,7 @@ export function ustvariZaslon() {
         const c = kartica, e = spom.get(c.koda), starost = zdaj - c.od;
         const odsotna = !e || !e.prisotna;
         if (c.barva === "zelena") {
-          if (starost >= ZELENA_NAJVEC_MS || (starost >= ZELENA_NAJMANJ_MS && e && (e.vrzelBila || vrzel(e)))) {
+          if (starost >= (zadnjeTrajanje >= POCASNO_BRANJE_MS ? ZELENA_NAJVEC_POCASNO_MS : ZELENA_NAJVEC_MS) || (starost >= ZELENA_NAJMANJ_MS && e && (e.vrzelBila || vrzel(e)))) {
             koncajZeleno();
             if (e && e.prisotna && e.brez === 0 && !e.rumenaZaprta) rumenaVKadru(c.koda, e, zdaj);   // koda je se v kadru (T15)
           }
