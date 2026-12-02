@@ -22,7 +22,7 @@ export function casSkeniranja(e) {
   const a = e && e.first_scan_at ? new Date(e.first_scan_at) : null;
   const b = e && e.last_scan_at ? new Date(e.last_scan_at) : null;
   if (!a || !b || Number.isNaN(a.getTime()) || Number.isNaN(b.getTime())) return "";
-  const min = Math.floor((b - a) / 60000);
+  const min = Math.floor(b.getTime() / 60000) - Math.floor(a.getTime() / 60000);   // minute, odrezane kot jih kaze ura()
   if (min < 1) return t("Scanning {start}", { start: ura(a) });
   const h = Math.floor(min / 60), m = min % 60;
   const trajanje = h && m ? `${h} h ${m} min` : h ? `${h} h` : `${m} min`;
