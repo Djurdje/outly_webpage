@@ -316,6 +316,8 @@ export const SL = {
  "No results for \"{q}\".": "Ni rezultatov za »{q}«.",
  "No sales in this period": "V tem obdobju ni prodaje",
  "No scans yet": "Še ni skenov",
+ "Scanning {start}": "Skeniranje {start}",
+ "Scanning {start} \u2013 {end} \u00b7 {duration}": "Skeniranje {start} \u2013 {end} \u00b7 {duration}",
  "No staff yet": "Se ni ekipe",
  "No tickets sold for this event yet.": "Za ta dogodek še ni prodanih vstopnic.",
  "No tickets yet": "Še ni vstopnic",

@@ -4,7 +4,7 @@
 import { html, useEffect, useMemo, useRef, useState } from "../lib.js";
 import { t, tn, locale } from "../i18n.js";
 import { sporocilo } from "../napake.js";
-import { denar, plakatKartice } from "../oblika.js";
+import { denar, plakatKartice, ura } from "../oblika.js";
 import { GlavaNazaj, Ikona, Plakat, Avatar, Nalaganje, Napaka } from "../ui.js";
 import { idKluba, poslovno, imeVloge } from "../posel.js";
 import { useSeja } from "../seja.js";
@@ -16,6 +16,18 @@ const datumDogodka = s => {
   const d = s ? new Date(s) : null;
   return d && !Number.isNaN(d.getTime()) ? new Intl.DateTimeFormat(locale(), { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", hour12: false }).format(d) : "";
 };
+
+/** "Scanning 22:14 – 03:40 · 5 h 26 min": od prvega do zadnjega skena osebe na dogodku. Manjkajoc ali neveljaven cas = brez vrstice. */
+export function casSkeniranja(e) {
+  const a = e && e.first_scan_at ? new Date(e.first_scan_at) : null;
+  const b = e && e.last_scan_at ? new Date(e.last_scan_at) : null;
+  if (!a || !b || Number.isNaN(a.getTime()) || Number.isNaN(b.getTime())) return "";
+  const min = Math.floor(b.getTime() / 60000) - Math.floor(a.getTime() / 60000);   // minute, odrezane kot jih kaze ura()
+  if (min < 1) return t("Scanning {start}", { start: ura(a) });
+  const h = Math.floor(min / 60), m = min % 60;
+  const trajanje = h && m ? `${h} h ${m} min` : h ? `${h} h` : `${m} min`;
+  return t("Scanning {start} \u2013 {end} \u00b7 {duration}", { start: ura(a), end: ura(b), duration: trajanje });
+}
 
 export function NadzornaPlosca({ klub }) {
   const id = idKluba(klub);
@@ -244,7 +256,7 @@ export function SkeniranjaClana({ klub, clan }) {
     ${!s.nalaga && !s.napaka && !s.dogodki.length ? html`<p class="opomba srednje">${t("No scans yet")}</p>` : null}
     <div class="seznam">${s.dogodki.map(e => html`<div class="vrstica-uspesnosti" key=${e.id}>
       <span class="vu-slika">${plakatKartice(e) ? html`<${Plakat} src=${plakatKartice(e)} rezerva=${e.poster_url} sirina=${140} alt="" />` : html`<${Ikona} ime="calendar" velikost=${18} razred="modra" />`}</span>
-      <span class="kv-besedilo"><strong>${e.title}</strong><span>${datumDogodka(e.start_at)}</span></span>
+      <span class="kv-besedilo"><strong>${e.title}</strong><span>${datumDogodka(e.start_at)}</span>${casSkeniranja(e) ? html`<span>${casSkeniranja(e)}</span>` : null}</span>
       <strong class="modra" aria-label=${tn("1 scan", "{n} scans", e.scans || 0)}>${stevilka(e.scans)}</strong>
     </div>`)}</div>
   </div>`;
