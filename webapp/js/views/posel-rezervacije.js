@@ -1,4 +1,4 @@
-/* Rezervacije VIP miz za vodstvo kluba (owner, manager; Martin 23. 10. 2026): seznam dogodkov z vstevilom zasedenih miz in
+/* Rezervacije VIP miz za vodstvo kluba (owner, manager; Martin 23. 10. 2026) in vratarja (samo ogled; Martin 4. 12. 2026, outly-backend#451): seznam dogodkov z vstevilom zasedenih miz in
    za izbran dogodek vse mize z nakupom (»Paid in app«), rezervacijo v aplikaciji (»Pay at the door«) ali po telefonu (»Phone«).
    Viri: GET /business/events (vip_reservations), GET /business/events/:id/vip (booking | hold), DELETE .../tables/:tableId/hold
    (Release; nakup se ne sprosca). Imena gostov in paketov so prosto besedilo: v DOM samo kot besedilo htm predloge. */
@@ -71,7 +71,7 @@ const napisNacina = n => (n === "app" ? t("Paid in app") : n === "vrata" ? t("Pa
 const ikonaNacina = n => (n === "app" ? "credit-card" : n === "vrata" ? "ticket" : "phone");
 const cas = iso => { const d = iso ? new Date(iso) : null; return d && !Number.isNaN(d.getTime()) ? danInUra(d) : ""; };
 
-function Vrstica({ m, valuta, sprosti }) {
+function Vrstica({ m, valuta, sprosti, lahkoSprosti }) {
   const n = nacin(m);
   const b = m.booking, h = m.hold;
   const ime = b ? b.buyer_username || "-" : (h.guest_name || h.username || "-");
@@ -94,7 +94,7 @@ function Vrstica({ m, valuta, sprosti }) {
     </span>
     <span class="rez-desno">
       ${b ? html`<span class="vip-rez-vstop"><strong>${b.checked_in}/${b.guests || m.seats}</strong><small>${t("checked in")}</small></span>`
-        : html`<button type="button" class="vip-hold-gumb" onClick=${() => sprosti(m)}>${t("Release")}</button>`}
+        : lahkoSprosti ? html`<button type="button" class="vip-hold-gumb" onClick=${() => sprosti(m)}>${t("Release")}</button>` : null}
     </span>
   </div>`;
 }
@@ -106,7 +106,7 @@ export function RezervacijeDogodka({ klub, dogodek }) {
   const rezerva = `${baza}/reservations`;
   const v = useVip(id, idDogodka);
   const me = useSeja(x => x.me);
-  // Dodajanje rezervacije samo za lastnika in managerja (streznik vseeno vrne 403); vratar in bar dodajanja ne vidita.
+  // Dodajanje rezervacije samo za lastnika in managerja (streznik vseeno vrne 403); vratar (samo ogled) in bar dodajanja in sproscanja ne vidita.
   const vloga = me && Array.isArray(me.clubs) ? (me.clubs.find(c => Number(c.club_id) === id) || {}).role : null;
   const lahkoRezervira = vloga === "owner" || vloga === "manager";
   const [naslov, setNaslov] = useState(null);   // { title, _zacetek } iz seznama dogodkov (VIP pot naslova ne vraca)
@@ -144,7 +144,7 @@ export function RezervacijeDogodka({ klub, dogodek }) {
       <${Ikona} ime="crown" velikost=${34} razred="modra" />
       <strong>${t("No reservations yet")}</strong></div>` : null}
     ${mize.length ? html`<p class="opomba">${tn("1 table reserved", "{n} tables reserved", mize.length)}</p>
-      <div class="rez-seznam">${mize.map(m => html`<${Vrstica} key=${m.id} m=${m} valuta=${v.d.valuta} sprosti=${x => setSprosti({ miza: x, napaka: "", posiljam: false })} />`)}</div>` : null}
+      <div class="rez-seznam">${mize.map(m => html`<${Vrstica} key=${m.id} m=${m} valuta=${v.d.valuta} sprosti=${x => setSprosti({ miza: x, napaka: "", posiljam: false })} lahkoSprosti=${lahkoRezervira} />`)}</div>` : null}
     ${v.d && lahkoRezervira && naslov && !naslov.koncan ? html`<${ProsteMize} klub=${id} dogodek=${idDogodka} mize=${v.d.mize} nastavi=${r => v.nastavi(r, true)} osvezi=${v.osvezi} />` : null}
     <${List} odprt=${!!sprosti} zapri=${() => setSprosti(null)} brezZapiranja=${!!sprosti && sprosti.posiljam} naslov=${t("Release this reservation?")}>
       ${sprosti ? html`<p class="besedilo-opis">${t("Table")} ${sprosti.miza.label} · ${sprosti.miza.hold ? (sprosti.miza.hold.guest_name || sprosti.miza.hold.username) : ""}</p>` : null}

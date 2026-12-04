@@ -17,7 +17,7 @@ import { GlavaNazaj, Ikona, Slika, Nalaganje, Napaka, List } from "../ui.js";
 import { odpriStripe } from "../stripe.js";
 import { MenijskaVrstica } from "./racun.js";
 import { VrsticaNamestitve } from "./namestitev.js";
-import { imeVloge, lahkoUreja, lahkoStrezbe, idKluba, poslovno, useKlub, nastaviObraz, centiIz, evriBesedilo, NAJVEC_VIDEA } from "../posel.js";
+import { imeVloge, lahkoUreja, idKluba, poslovno, useKlub, nastaviObraz, centiIz, evriBesedilo, NAJVEC_VIDEA } from "../posel.js";
 
 /* ---------- skupni deli ---------- */
 export function LogoKluba({ url, velikost = 60 }) {
@@ -40,10 +40,10 @@ export function PoslovnaNapaka({ napaka, znova, rezerva = "/app/profile" }) {
 /** Orodja kluba (plosca, dogodki, ekipa, podatki) so za lastnika in managerja. Vratar dobi sporocilo brez klicev
     (streznik bi mu tako ali tako vrnil 403; GET /business/events bi mu sicer pokazal osnutke). Ce klub ni v
     me.clubs (npr. admin), odloci streznik. */
-export function SamoUredniki({ klub, children }) {
+export function SamoUredniki({ klub, children, tudiVratar = false }) {
   const me = useSeja(s => s.me);
   const c = me && Array.isArray(me.clubs) ? me.clubs.find(x => Number(x.club_id) === idKluba(klub)) : null;
-  if (c && !lahkoUreja(c.role)) return html`<div class="zaslon"><${GlavaNazaj} rezerva=${"/app/business/" + idKluba(klub)} />
+  if (c && !lahkoUreja(c.role) && !(tudiVratar && c.role === "doorman")) return html`<div class="zaslon"><${GlavaNazaj} rezerva=${"/app/business/" + idKluba(klub)} />
     <${PoslovnaNapaka} napaka=${{ status: 403 }} rezerva=${"/app/business/" + idKluba(klub)} /></div>`;
   return children;
 }
@@ -78,7 +78,6 @@ export function LastnikProfil({ me }) {
         <${MenijskaVrstica} href=${baza + "/vip"} ikona="crown" naslov=${t("VIP tables")} />
         <${MenijskaVrstica} href=${baza + "/reservations"} ikona="ticket-check" naslov=${t("Reservations")} />
         <${MenijskaVrstica} href=${baza + "/scan"} ikona="scan-line" naslov=${t("Scan tickets")} />
-        <${MenijskaVrstica} href=${baza + "/service"} ikona="wine" naslov=${t("Table service")} />
         <${MenijskaVrstica} href=${baza + "/team"} ikona="users" naslov=${t("My team")} />
         <${MenijskaVrstica} href=${baza + "/settings"} ikona="settings" naslov=${t("Settings")} />
       </div>
@@ -293,7 +292,7 @@ export function SredisceKluba({ klub }) {
     </div>` : null}
     ${vloga ? html`<div class="seznam-kartica">
       ${vloga !== "bartender" ? html`<${MenijskaVrstica} href=${baza + "/scan"} ikona="scan-line" naslov=${t("Scan ticket")} />` : null}
-      ${lahkoStrezbe(vloga) ? html`<${MenijskaVrstica} href=${baza + "/service"} ikona="wine" naslov=${t("Table service")} />` : null}
+      ${vloga === "doorman" ? html`<${MenijskaVrstica} href=${baza + "/reservations"} ikona="ticket-check" naslov=${t("Reservations")} />` : null}
     </div>` : null}
     ${napaka ? html`<p class="napaka-besedilo" role="alert">${napaka}</p>` : null}
     ${vloga && vloga !== "owner" ? html`<button type="button" class="gumb-rdec" disabled=${tece} onClick=${() => setZapusti(true)}>${t("Leave the team")}</button>` : null}

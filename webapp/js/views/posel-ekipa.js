@@ -1,6 +1,6 @@
 /* Ekipa kluba (TeamView + AddTeamMemberView): lastnik + managerji + vratarji + natakarji (GET /business/team) in cakajoca vabila.
    Lastnik vabi in odstranjuje vse; manager samo vratarje (streznik to uveljavi, tu samo skrijemo gumbe).
-   Vloge: manager, vratar, natakar (bartender). Dodajanje poslje VABILO: clan nastane, ko ga povabljeni sprejme (Profil -> My clubs -> Notifications). */
+   Vloge: manager, vratar (stari natakarji, bartender, ostanejo na seznamu; novih vabil zanje ni). Dodajanje poslje VABILO: clan nastane, ko ga povabljeni sprejme (Profil -> My clubs -> Notifications). */
 import { html, useEffect, useState } from "../lib.js";
 import { t } from "../i18n.js";
 import { sporocilo } from "../napake.js";
@@ -77,9 +77,7 @@ export function Ekipa({ klub }) {
         <div><${Ikona} ime="id-card" velikost=${16} razred="modra" /><span class="kv-besedilo"><strong>${t("Manager")}</strong>
           <span>${t("Events, sales, club page and door staff. Can't add other managers.")}</span></span></div>
         <div><${Ikona} ime="scan-line" velikost=${16} razred="modra" /><span class="kv-besedilo"><strong>${t("Door staff")}</strong>
-          <span>${t("Scans tickets at the door. Nothing else.")}</span></span></div>
-        <div><${Ikona} ime="wine" velikost=${16} razred="modra" /><span class="kv-besedilo"><strong>${t("Bartender")}</strong>
-          <span>${t("Serves VIP tables after they are scanned. Nothing else.")}</span></span></div>
+          <span>${t("Scans tickets at the door and can view table reservations. Nothing else.")}</span></span></div>
       </div>` : null}
 
     <${List} odprt=${!!odstrani} zapri=${() => setOdstrani(null)} naslov=${odstrani ? t("Remove {name} from the team?", { name: ime(odstrani) }) : ""}>
@@ -116,8 +114,7 @@ function PovabiClana({ odprt, zapri, klub, lahkoManagerja, ob }) {
     <label class="polje-oznaceno">${t("Their Outly email")}<input type="email" value=${email} placeholder="name@email.com" autocomplete="off" autocapitalize="off" spellcheck="false" onInput=${ev => setEmail(ev.target.value)} /></label>
     <span class="opomba">${t("They need an Outly account with this email. They get the invitation in the app (Profile → My clubs) and join once they accept.")}</span>
     <span class="oznaka-polja">${t("Role")}</span>
-    ${izbira("doorman", "scan-line", t("Door staff"), t("Scans tickets at the door."))}
-    ${izbira("bartender", "wine", t("Bartender"), t("Serves VIP tables once the guests are scanned in."))}
+    ${izbira("doorman", "scan-line", t("Door staff"), t("Scans tickets at the door and can view table reservations."))}
     ${lahkoManagerja ? izbira("manager", "id-card", t("Manager"), t("Events, sales, club page and door staff.")) : null}
     ${napaka ? html`<p class="napaka-besedilo" role="alert">${napaka}</p>` : null}
     <button type="button" class="gumb-glavni" onClick=${poslji} disabled=${!ok || tece}>${tece ? t("Sending...") : t("Send invite")}</button>

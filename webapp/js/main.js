@@ -36,7 +36,6 @@ const NALAGALNIKI = {
   "./views/posel-plosca.js": () => import("./views/posel-plosca.js"),
   "./views/posel-ekipa.js": () => import("./views/posel-ekipa.js"),
   "./views/posel-skener.js": () => import("./views/posel-skener.js"),
-  "./views/posel-strezba.js": () => import("./views/posel-strezba.js"),
   "./views/posel-vip.js": () => import("./views/posel-vip.js"),
   "./views/posel-rezervacije.js": () => import("./views/posel-rezervacije.js"),
 };
@@ -82,7 +81,6 @@ const NadzornaPlosca = leno("./views/posel-plosca.js", "NadzornaPlosca");
 const SkeniranjaClana = leno("./views/posel-plosca.js", "SkeniranjaClana");
 const Ekipa = leno("./views/posel-ekipa.js", "Ekipa");
 const Skener = leno("./views/posel-skener.js", "Skener");
-const Strezba = leno("./views/posel-strezba.js", "Strezba");
 const UrejevalnikVip = leno("./views/posel-vip.js", "UrejevalnikVip");
 const RezervacijeDogodkov = leno("./views/posel-rezervacije.js", "RezervacijeDogodkov");
 const RezervacijeDogodka = leno("./views/posel-rezervacije.js", "RezervacijeDogodka");
@@ -90,7 +88,7 @@ const RezervacijeDogodka = leno("./views/posel-rezervacije.js", "RezervacijeDogo
 const AVT = new Set(["login", "register", "verify", "forgot"]);
 const SAMO_PRIJAVLJENI = new Set(["tickets", "guest-list", "interested", "onboarding", "account", "personal", "security", "preferences",
   "delete", "creator", "blocked", "friends", "friends-plans", "my-clubs", "invites", "biz", "biz-settings", "biz-dashboard", "biz-staff",
-  "biz-events", "biz-event-new", "biz-event-edit", "biz-event-tickets", "biz-event-vip", "biz-team", "biz-info", "biz-location", "biz-bar-prices", "biz-scan", "biz-service", "biz-vip", "biz-reservations", "biz-reservation-event"]);
+  "biz-events", "biz-event-new", "biz-event-edit", "biz-event-tickets", "biz-event-vip", "biz-team", "biz-info", "biz-location", "biz-bar-prices", "biz-scan", "biz-vip", "biz-reservations", "biz-reservation-event"]);
 const ZAVIHKI = [
   { ime: "home", href: "/app", ikona: "house-fill", napis: "Home" },
   { ime: "search", href: "/app/search", ikona: "search", napis: "Search" },
@@ -188,8 +186,6 @@ function Zaslon({ pot }) {
     case "biz": return html`<${SredisceKluba} key=${p.klub} klub=${p.klub} />`;
     // Skener: vse vloge v klubu (tudi vratar) - brez SamoUredniki.
     case "biz-scan": return html`<${Skener} key=${p.klub} klub=${p.klub} />`;
-    // Table service: owner, manager, bartender - vratarja zavrne pogled sam (brez klicev), strezba pa s 403.
-    case "biz-service": return html`<${Strezba} key=${p.klub} klub=${p.klub} />`;
     case "biz-settings": return html`<${SamoUredniki} klub=${p.klub}><${NastavitveLastnika} key=${p.klub} klub=${p.klub} /><//>`;
     case "biz-dashboard": return html`<${SamoUredniki} klub=${p.klub}><${NadzornaPlosca} key=${p.klub} klub=${p.klub} /><//>`;
     case "biz-staff": return html`<${SamoUredniki} klub=${p.klub}><${SkeniranjaClana} key=${p.klub + "/" + p.clan} klub=${p.klub} clan=${p.clan} /><//>`;
@@ -203,9 +199,9 @@ function Zaslon({ pot }) {
     case "biz-bar-prices": return html`<${SamoUredniki} klub=${p.klub}><${UrejanjeCenika} key=${p.klub} klub=${p.klub} /><//>`;
     case "biz-event-vip": return html`<${SamoUredniki} klub=${p.klub}><${UrejevalnikVip} key=${p.klub + "/" + p.dogodek} klub=${p.klub} dogodek=${p.dogodek} /><//>`;
     case "biz-vip": return html`<${SamoUredniki} klub=${p.klub}><${UrejevalnikVip} key=${p.klub} klub=${p.klub} /><//>`;
-    // Rezervacije miz: owner in manager (SamoUredniki; strežnik uveljavi tudi sam).
-    case "biz-reservations": return html`<${SamoUredniki} klub=${p.klub}><${RezervacijeDogodkov} key=${p.klub} klub=${p.klub} /><//>`;
-    case "biz-reservation-event": return html`<${SamoUredniki} klub=${p.klub}><${RezervacijeDogodka} key=${p.klub + "/" + p.dogodek} klub=${p.klub} dogodek=${p.dogodek} /><//>`;
+    // Rezervacije miz: owner, manager in vratar (vratar samo ogled; gumbe za dodajanje/sprostitev skrijemo v pogledu, strežnik uveljavi 403).
+    case "biz-reservations": return html`<${SamoUredniki} klub=${p.klub} tudiVratar=${true}><${RezervacijeDogodkov} key=${p.klub} klub=${p.klub} /><//>`;
+    case "biz-reservation-event": return html`<${SamoUredniki} klub=${p.klub} tudiVratar=${true}><${RezervacijeDogodka} key=${p.klub + "/" + p.dogodek} klub=${p.klub} dogodek=${p.dogodek} /><//>`;
     default: return html`<div class="zaslon"><${GlavaNazaj} />
       <div class="prazno"><strong>${t("Page not found")}</strong><a class="gumb-siv" href="/app">${t("Go to Home")}</a></div></div>`;
   }
@@ -304,7 +300,7 @@ function naslovPoti(ime) {
     "my-clubs": "My clubs", invites: "Notifications", biz: "My clubs", "biz-settings": "Settings", "biz-dashboard": "Dashboard",
     "biz-staff": "Staff activity", "biz-events": "Events", "biz-event-new": "New event", "biz-event-edit": "Edit event",
     "biz-event-tickets": "Tickets", "biz-team": "Team", "biz-info": "Club info", "biz-location": "Location on the map",
-    "biz-bar-prices": "Bar prices", "biz-scan": "Scan tickets", "biz-service": "Table service", "biz-vip": "VIP tables", "biz-event-vip": "VIP tables", "biz-reservations": "Reservations", "biz-reservation-event": "Reservations" })[ime] || "Outly";
+    "biz-bar-prices": "Bar prices", "biz-scan": "Scan tickets", "biz-vip": "VIP tables", "biz-event-vip": "VIP tables", "biz-reservations": "Reservations", "biz-reservation-event": "Reservations" })[ime] || "Outly";
 }
 
 zacniSejo();
