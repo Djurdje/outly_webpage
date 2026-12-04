@@ -9,8 +9,9 @@ import { useSeja, naloziMe } from "../seja.js";
 import { GlavaNazaj, Ikona, Slika, Nalaganje, Napaka, List } from "../ui.js";
 import { imeVloge } from "../posel.js";
 
+// bartender (ukinjena vloga, backend #451): brez opisa strezbe, nevtralno "the club" (obstojec kljuc).
 const opisVloge = v => (v === "manager" ? t("event management, sales and ticket scanning")
-  : v === "bartender" ? t("serving VIP tables") : t("ticket scanning at the door"));
+  : v === "bartender" ? t("the club") : t("ticket scanning at the door and viewing table reservations"));
 
 export function MojiKlubi() {
   const me = useSeja(s => s.me);

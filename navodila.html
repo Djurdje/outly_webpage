@@ -42,7 +42,7 @@
   <thead><tr><th>Kdo</th><th>Kaj dela v aplikaciji</th></tr></thead>
   <tbody>
     <tr><td>Obiskovalec</td><td>Išče dogodke in klube, kupi vstopnico in z njo vstopi.</td></tr>
-    <tr><td>Zaposleni v klubu</td><td>Dela za klub: upravitelj ureja dogodke in ekipo, vratar skenira vstopnice, natakar streže VIP mize.</td></tr>
+    <tr><td>Zaposleni v klubu</td><td>Dela za klub: upravitelj ureja dogodke in ekipo, vratar skenira vstopnice in vidi rezervacije miz.</td></tr>
     <tr><td>Klub (lastnik)</td><td>Ureja stran kluba, dogodke, cenik in ekipo, spremlja prodajo in prejema denar od vstopnic.</td></tr>
   </tbody>
 </table></div>
@@ -161,9 +161,8 @@
 <h3>Kaj ima posamezna vloga</h3>
 
 <ul>
-  <li><b>Upravitelj</b> <span class="en">Manager</span>: skenira vstopnice, streže VIP mize, ureja dogodke in stran kluba, vidi Pregled in sestavlja ekipo vratarjev in natakarjev. Ne more dodati drugega upravitelja, ne vidi podatkov prodajalca in ne povezuje Stripa.</li>
-  <li><b>Vratar</b> <span class="en">Door staff</span>: samo skenira vstopnice na vhodu.</li>
-  <li><b>Natakar</b> <span class="en">Bartender</span>: samo streže VIP mize. Podatkov o gostih ne vidi.</li>
+  <li><b>Upravitelj</b> <span class="en">Manager</span>: skenira vstopnice, ureja dogodke, VIP mize in rezervacije, ureja stran kluba, vidi Pregled in sestavlja ekipo vratarjev. Ne more dodati drugega upravitelja, ne vidi podatkov prodajalca in ne povezuje Stripa.</li>
+  <li><b>Vratar</b> <span class="en">Door staff</span>: skenira vstopnice na vhodu in vidi rezervacije miz (samo ogled, rezervacij ne dodaja in ne sprošča).</li>
 </ul>
 
 <p>Vsak lahko ekipo kadarkoli zapusti. Kar zmore upravitelj, je podrobno opisano v razdelku <i>Za klube</i>.</p>
@@ -210,16 +209,14 @@
   <li><b>Konflikti</b> (oranžna številka zgoraj): gostje, ki si jih spustil, a jih Outly pozneje ni potrdil. Preglej jih in pritisni <b>Potrdi</b> <span class="en">Dismiss</span>.</li>
 </ul>
 
-<h3>Streži VIP mize (natakar, upravitelj)</h3>
+<h3>Poglej rezervacije miz (vratar, upravitelj)</h3>
 
 <ol>
-  <li>Ko vratar skenira VIP vstopnico, dobiš obvestilo <b>VIP miza</b> <span class="en">VIP table</span>, tudi na zaklenjenem telefonu.</li>
-  <li>Pritisni obvestilo. Odpre se <b>Strežba miz</b> <span class="en">Table service</span> za dogodek, ki teče.</li>
-  <li>Vidiš mizo, paket in število mest.</li>
-  <li>Ko postrežeš, pritisni <b>Dostavljeno</b> <span class="en">Delivered</span>. Napaka? <b>Razveljavi</b> <span class="en">Undo</span>.</li>
+  <li><b>Moji klubi</b> → klub → <b>Rezervacije</b> <span class="en">Reservations</span>.</li>
+  <li>Izberi dogodek. Vidiš mize, ki so rezervirane ali kupljene, ime gosta, paket in koliko gostov je že vstopilo.</li>
 </ol>
 
-<p>Obvestila moraš ob prvem zagonu aplikacije dovoliti. Strežbo miz odpreš tudi ročno: <b>Moji klubi</b> → klub → <b>Strežba miz</b>.</p>
+<p>Vratar rezervacije samo pregleduje: gumbov za dodajanje in sproščanje ne vidi. E-naslovov gostov vratar ne vidi.</p>
 
 <h3>Zapusti ekipo</h3>
 
@@ -338,14 +335,14 @@
 
 <p><b>Vstop brez kamere:</b> <b>Pregled</b> → dogodek → <b>Vstop pri vratih</b> <span class="en">Door check-in</span> → ob gostu <b>Prijavi vstop</b> <span class="en">Check in</span>.</p>
 
-<h3>Skener in strežba miz za lastnika</h3>
+<h3>Skener za lastnika</h3>
 
 <ul>
-  <li><b>V aplikaciji:</b> <b>Nastavitve</b> → <b>Switch to personal account</b> → <b>Moji klubi</b> → klub → <b>Skeniraj vstopnico</b> ali <b>Strežba miz</b>. Nazaj na profil kluba preklopiš v <b>Moj račun</b>.</li>
-  <li><b>Na spletu (outly.si/app):</b> oboje je neposredno v profilu kluba.</li>
+  <li><b>V aplikaciji:</b> <b>Nastavitve</b> → <b>Switch to personal account</b> → <b>Moji klubi</b> → klub → <b>Skeniraj vstopnico</b>. Nazaj na profil kluba preklopiš v <b>Moj račun</b>.</li>
+  <li><b>Na spletu (outly.si/app):</b> skener je neposredno v profilu kluba.</li>
 </ul>
 
-<p>Kako delata, piše v razdelku <i>Za zaposlene v klubu</i>.</p>
+<p>Kako deluje, piše v razdelku <i>Za zaposlene v klubu</i>.</p>
 
 <h3>Geslo</h3>
 
