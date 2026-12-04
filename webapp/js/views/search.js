@@ -1,6 +1,6 @@
 /* Iskanje (SearchView.swift): GET /search?q= od 2 znakov, 350 ms zamika; prazno stanje = zanri + klubi. */
 import { html, useEffect, useRef, useState } from "../lib.js";
-import { t } from "../i18n.js";
+import { t, tn } from "../i18n.js";
 import { send } from "../api.js";
 import { sporocilo } from "../napake.js";
 import { usePot, navigiraj } from "../usmerjanje.js";
@@ -48,7 +48,7 @@ export function Iskanje() {
   const steviloPoZanru = g => brskanje.dogodki.filter(e => e.genres.some(x => x.toLowerCase() === g.toLowerCase())).length;
   const podnaslovKluba = k => {
     const n = brskanje.dogodki.filter(e => e.club_id === k.id).length;
-    return [k.city, n > 0 ? t("{n} upcoming events", { n }) : ""].filter(Boolean).join(" · ");
+    return [k.city, n > 0 ? tn("1 upcoming event", "{n} upcoming events", n) : ""].filter(Boolean).join(" · ");
   };
 
   return html`<div class="zaslon iskanje">

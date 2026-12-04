@@ -146,7 +146,7 @@ h1,h2,h3,p{ margin:0; }
 .glava-nazaj.prosojna .krog-gumb, .krog-gumb.deli{ width:44px; height:44px; }   /* iOS: sistemski okrogli gumb ~44 pt */
 .glava-nazaj.prosojna{ position:absolute; top:calc(10px + env(safe-area-inset-top)); left:var(--odmik); z-index:3; }
 .glava-naslov{ font-size:20px; font-weight:700; letter-spacing:-.02em; }
-.velik-naslov{ font-size:32px; font-weight:700; line-height:1.12; letter-spacing:-.02em; padding-top:6px; overflow-wrap:anywhere; }   /* iOS: 34 SF bold; Inter je ~18 % sirsi (izmerjeno: 'Search' 97,5 pt SF vs 116,8 Inter), zato 32 + tesnejsi razmik */
+.velik-naslov{ font-size:32px; font-weight:700; line-height:1.12; letter-spacing:-.025em; text-wrap:balance; padding-top:6px; overflow-wrap:anywhere; }   /* iOS: 34 SF bold; Inter je ~18 % sirsi (izmerjeno: 'Search' 97,5 pt SF vs 116,8 Inter), zato 32 + tesnejsi razmik */
 .sekcija{ display:flex; flex-direction:column; gap:12px; }
 .sekcija-glava{ display:flex; align-items:baseline; justify-content:space-between; gap:12px; }
 .sekcija-glava h2{ font-size:20px; font-weight:700; letter-spacing:-.02em; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
@@ -330,7 +330,7 @@ h1,h2,h3,p{ margin:0; }
   box-shadow:0 0 12px rgba(76,118,255,.7), 0 0 28px rgba(76,118,255,.45); transition:transform .15s var(--ease); }
 .pas-vstopnic.aktiven:active{ transform:translateX(-50%) scale(.97); }
 .dogodek-naslov{ display:flex; align-items:flex-start; justify-content:space-between; gap:12px; }
-.dogodek-naslov h1{ font-size:30px; font-weight:700; line-height:1.15; letter-spacing:-.02em; overflow-wrap:anywhere; }
+.dogodek-naslov h1{ font-size:30px; font-weight:700; line-height:1.15; letter-spacing:-.025em; text-wrap:balance; overflow-wrap:anywhere; }
 .gumb-plan{ flex:none; height:40px; padding:0 14px; border-radius:999px; border:1.5px solid rgba(255,255,255,.6); font-size:14px; font-weight:700; display:inline-flex; align-items:center; gap:6px; white-space:nowrap; }
 .gumb-plan.zanima{ background:#fff; color:#3B63E6; border-color:#fff; } /* modra na beli: #4C76FF ima 3,9 < 4,5 (AA) */
 .gumb-plan.gre{ background:var(--modra); border-color:var(--modra); color:#fff; }
@@ -345,6 +345,7 @@ h1,h2,h3,p{ margin:0; }
 .kartica-kdaj{ display:flex; align-items:center; gap:14px; padding:14px; border-radius:20px; background:#1C1C1C; border:1px solid var(--b10); }
 .kartica-kdaj .kv-besedilo{ gap:3px; }
 .kartica-kdaj .kv-besedilo span{ font-size:14px; color:rgba(255,255,255,.65); }
+.kartica-kdaj .kv-besedilo strong{ white-space:normal; text-wrap:balance; overflow:visible; }   /* datum se prelomi v drugo vrstico, ko je ob njem znacka (TOMORROW ...): brez tri pike */
 .koledar{ width:56px; height:56px; border-radius:14px; background:var(--b08); display:flex; flex-direction:column; align-items:center; justify-content:center; flex:none; }
 .koledar small{ font-size:10px; font-weight:700; letter-spacing:.1em; color:rgba(255,255,255,.6); }
 .koledar strong{ font-size:22px; font-weight:700; line-height:1.1; }
@@ -405,7 +406,7 @@ h1,h2,h3,p{ margin:0; }
 .klub .blok-besedila{ gap:12px; }
 .klub .podnaslov.mali{ font-size:17px; font-weight:600; }
 .klub .mini-karta{ height:200px; border-color:transparent; }
-.klub-ime{ position:absolute; z-index:2; left:var(--odmik); right:var(--odmik); bottom:14px; font-size:40px; font-weight:700; line-height:1.05;
+.klub-ime{ position:absolute; z-index:2; left:var(--odmik); right:var(--odmik); bottom:14px; font-size:40px; font-weight:700; line-height:1.05; letter-spacing:-.025em; text-wrap:balance;
   display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; overflow-wrap:anywhere; }
 .diaprojekcija{ position:absolute; inset:0; overflow:hidden; background:var(--b08); }
 .dia-trak{ display:flex; height:100%; transition:transform .6s ease-in-out; }
@@ -1195,3 +1196,41 @@ a.profil-ime{ white-space:normal; }
   .nakup-kartica .nakup-skupaj strong{ font-size:22px; }
   .nakup-kartica .stevec output{ font-size:22px; }
 }
+
+/* ---------- odziv ob pritisku (W1): takojsen, ob pritisku, ne ob spustu; samo scale (se sestavi s transform), barva, opacity ---------- */
+/* Individualna lastnost `scale` se mnozi s `transform`, zato elementi z lastnim transformom (zavihki, dia-puscica) ostanejo, kjer so.
+   :where() = specifichost 0, da lastni `transition` posameznih komponent (pas-vstopnic) ostane. Brez backdrop-filter. */
+:where(.gumb-glavni,.gumb-bel,.gumb-siv,.gumb-obrobljen,.gumb-oauth,.gumb-rdec,.gumb-majhen,button.gumb-plan,.gumb-sledi,.gumb-vstopa,.prijava-cip,.jezik-gumb,
+  .cip,.cip-filtra,.cip-zanra,.obdobje,.vip-hold-gumb,.zavihek,.krog-gumb,.krog-povezava,.zvonec,.dia-puscica,.krog-prijatelja,.povabi-krog,.avatar-gumb,
+  .pocisti,.polje-oko,.kartica-dogodka,.kartica-hit,.kartica-velika,.kartica-predloga,.kartica-logo,.kartica-kmalu,.kartica-vip,.vrstica-zanra,.logo-gumb,.stevec button){
+  transition:scale .1s ease-out, opacity .1s ease-out; }
+:is(.gumb-glavni,.gumb-bel,.gumb-siv,.gumb-obrobljen,.gumb-oauth,.gumb-rdec,.gumb-majhen,button.gumb-plan,.gumb-sledi,.gumb-vstopa,.prijava-cip,.jezik-gumb,
+  .cip,.cip-filtra,.cip-zanra,.obdobje,.vip-hold-gumb,.zavihek,.stevec button):active:not(:disabled){ scale:.97; }
+:is(.krog-gumb,.krog-povezava,.zvonec,.dia-puscica,.krog-prijatelja,.povabi-krog,.avatar-gumb,.pocisti,.polje-oko):active:not(:disabled){ scale:.92; }
+:is(.kartica-dogodka,.kartica-hit,.kartica-velika,.kartica-predloga,.kartica-logo,.kartica-kmalu,.kartica-vip,.vrstica-zanra,.logo-gumb):active{ scale:.98; }
+/* vrstice (polna sirina): posvetlitev namesto pomanjsave; inset senca ne spremeni postavitve in sledi zaobljenim robovom */
+:is(a,button):is(.kartica-vrstica,.menijska-vrstica,.vrstica-obvestila,.vrstica-dogodka,.vrstica-dogodka-kluba,.vrstica-uspesnosti,.skupina-vrstica,
+  .vstopnica-glava-gumb,.izbira-vloge,.kam-iskanje,.kam-filtri,.kartica-clanka,.kartica-nacrta,.kartica-podatka,.kontakt-vrstica,.ke-vrstica):active:not(:disabled){
+  box-shadow:inset 0 0 0 100vmax rgba(255,255,255,.07); }
+/* besedilne povezave: pritisk se pozna kot rahlo zatemnitev */
+:is(.povezava-modra,.povezava-gumb,.povezava-desno,.vec,.povezava-zemljevid,.povabi):active:not(:disabled){ opacity:.6; }
+@media (prefers-reduced-motion: reduce){
+  /* brez pomanjsave in brez prehoda: samo zatemnitev/posvetlitev */
+  :is(.gumb-glavni,.gumb-bel,.gumb-siv,.gumb-obrobljen,.gumb-oauth,.gumb-rdec,.gumb-majhen,button.gumb-plan,.gumb-sledi,.gumb-vstopa,.prijava-cip,.jezik-gumb,
+    .cip,.cip-filtra,.cip-zanra,.obdobje,.vip-hold-gumb,.zavihek,.stevec button,.krog-gumb,.krog-povezava,.zvonec,.dia-puscica,.krog-prijatelja,.povabi-krog,
+    .avatar-gumb,.pocisti,.polje-oko,.kartica-dogodka,.kartica-hit,.kartica-velika,.kartica-predloga,.kartica-logo,.kartica-kmalu,.kartica-vip,.vrstica-zanra,.logo-gumb):active:not(:disabled){
+    scale:none; opacity:.75; }
+  :where(.gumb-glavni,.gumb-bel,.gumb-siv,.gumb-obrobljen,.gumb-oauth,.gumb-rdec,.gumb-majhen,button.gumb-plan,.gumb-sledi,.gumb-vstopa,.prijava-cip,.jezik-gumb,
+    .cip,.cip-filtra,.cip-zanra,.obdobje,.vip-hold-gumb,.zavihek,.krog-gumb,.krog-povezava,.zvonec,.dia-puscica,.krog-prijatelja,.povabi-krog,.avatar-gumb,
+    .pocisti,.polje-oko,.kartica-dogodka,.kartica-hit,.kartica-velika,.kartica-predloga,.kartica-logo,.kartica-kmalu,.kartica-vip,.vrstica-zanra,.logo-gumb,.stevec button){
+    transition:none; }
+}
+
+/* ---------- tarca dotika vsaj 44 x 44 px brez spremembe videza (W7): nevidna plast okoli elementa ---------- */
+.krog-povezava,.zvonec,.gumb-sledi,button.gumb-plan,.povezava-zemljevid,.povezava-modra{ position:relative; }
+:is(.krog-povezava,.zvonec,.gumb-sledi,button.gumb-plan,.dia-puscica,.povezava-zemljevid,.povezava-modra)::before{
+  content:""; position:absolute; left:50%; top:50%; width:max(100%,44px); height:max(100%,44px); transform:translate(-50%,-50%); }
+
+/* ---------- stevke enake sirine (W12): kolicine, cene in stevci se ne premikajo ---------- */
+.stevec output,.nakup-cena,.nakup-skupaj,.nakup-dogodek,.kartica-stevilke,.vu-meta,.vu-desno,.vip-rez-vstop,.skener-stevci,.an-vrstica,
+.vdk-meta,.gp-glava,.gp-os,.ke-vrstica strong,.rez-vrstica,.vip-rez,.nakup-promo,.pas-cena,.znacka-stanja{ font-variant-numeric:tabular-nums; }
