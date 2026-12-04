@@ -10,7 +10,7 @@ import { sporocilo } from "../napake.js";
 import { navigiraj } from "../usmerjanje.js";
 import * as P from "../podatki.js";
 import {
-  denar, cena, jeRazprodan, jeMaloVstopnic, preostanek, seJeKoncal, danDolg, ura, mesecKratko, relativno, varenUrl,
+  denar, cena, jeRazprodan, jeMaloVstopnic, preostanek, seJeKoncal, danDolg, danKratek, ura, mesecKratko, relativno, varenUrl,
   prizorisce, koordinata, prodajaZaprta, prodajaUstavljena, odprtjeProdaje, danInUra
 } from "../oblika.js";
 import { Ikona, Slika, Plakat, Avatar, GlavaNazaj, Nalaganje, Napaka, List } from "../ui.js";
@@ -301,7 +301,7 @@ function KarticaKdaj({ e }) {
   const cas = !d ? "" : e._konec ? `${ura(d)} – ${ura(e._konec)}` : t("Starts at {t}", { t: ura(d) });
   return html`<div class="kartica-kdaj">
     <span class="koledar"><small>${mesecKratko(d).toUpperCase()}</small><strong>${d ? d.getDate() : "–"}</strong></span>
-    <span class="kv-besedilo"><strong>${d ? danDolg(d) : e.start_at}</strong><span>${cas}</span></span>
+    <span class="kv-besedilo"><strong>${d ? (r ? danKratek(d) : danDolg(d)) : e.start_at}</strong><span>${cas}</span></span>
     ${r ? html`<span class=${"cip-rel" + (r.nocoj ? " nocoj" : "")}>${r.napis}</span>` : null}
   </div>`;
 }
