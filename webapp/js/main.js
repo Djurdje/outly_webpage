@@ -305,6 +305,7 @@ function naslovPoti(ime) {
 
 zacniSejo();
 registrirajSW();
+document.addEventListener("touchstart", () => {}, { passive: true });   // iOS Safari brez poslusalca touchstart ne uporabi :active (odziv ob pritisku, app.css)
 window.addEventListener("load", () => setTimeout(prednaloziVMiru, 2500));
 pripraviJezik().then(() => {
   const koren = document.getElementById("aplikacija");

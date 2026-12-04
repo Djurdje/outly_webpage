@@ -1200,11 +1200,11 @@ a.profil-ime{ white-space:normal; }
 /* ---------- odziv ob pritisku (W1): takojsen, ob pritisku, ne ob spustu; samo scale (se sestavi s transform), barva, opacity ---------- */
 /* Individualna lastnost `scale` se mnozi s `transform`, zato elementi z lastnim transformom (zavihki, dia-puscica) ostanejo, kjer so.
    :where() = specifichost 0, da lastni `transition` posameznih komponent (pas-vstopnic) ostane. Brez backdrop-filter. */
-:where(.gumb-glavni,.gumb-bel,.gumb-siv,.gumb-obrobljen,.gumb-oauth,.gumb-rdec,.gumb-majhen,.gumb-plan,.gumb-sledi,.gumb-vstopa,.prijava-cip,.jezik-gumb,
+:where(.gumb-glavni,.gumb-bel,.gumb-siv,.gumb-obrobljen,.gumb-oauth,.gumb-rdec,.gumb-majhen,button.gumb-plan,.gumb-sledi,.gumb-vstopa,.prijava-cip,.jezik-gumb,
   .cip,.cip-filtra,.cip-zanra,.obdobje,.vip-hold-gumb,.zavihek,.krog-gumb,.krog-povezava,.zvonec,.dia-puscica,.krog-prijatelja,.povabi-krog,.avatar-gumb,
   .pocisti,.polje-oko,.kartica-dogodka,.kartica-hit,.kartica-velika,.kartica-predloga,.kartica-logo,.kartica-kmalu,.kartica-vip,.vrstica-zanra,.logo-gumb,.stevec button){
-  transition:scale .1s ease-out, box-shadow .1s ease-out, opacity .1s ease-out; }
-:is(.gumb-glavni,.gumb-bel,.gumb-siv,.gumb-obrobljen,.gumb-oauth,.gumb-rdec,.gumb-majhen,.gumb-plan,.gumb-sledi,.gumb-vstopa,.prijava-cip,.jezik-gumb,
+  transition:scale .1s ease-out, opacity .1s ease-out; }
+:is(.gumb-glavni,.gumb-bel,.gumb-siv,.gumb-obrobljen,.gumb-oauth,.gumb-rdec,.gumb-majhen,button.gumb-plan,.gumb-sledi,.gumb-vstopa,.prijava-cip,.jezik-gumb,
   .cip,.cip-filtra,.cip-zanra,.obdobje,.vip-hold-gumb,.zavihek,.stevec button):active:not(:disabled){ scale:.97; }
 :is(.krog-gumb,.krog-povezava,.zvonec,.dia-puscica,.krog-prijatelja,.povabi-krog,.avatar-gumb,.pocisti,.polje-oko):active:not(:disabled){ scale:.92; }
 :is(.kartica-dogodka,.kartica-hit,.kartica-velika,.kartica-predloga,.kartica-logo,.kartica-kmalu,.kartica-vip,.vrstica-zanra,.logo-gumb):active{ scale:.98; }
@@ -1216,19 +1216,19 @@ a.profil-ime{ white-space:normal; }
 :is(.povezava-modra,.povezava-gumb,.povezava-desno,.vec,.povezava-zemljevid,.povabi):active:not(:disabled){ opacity:.6; }
 @media (prefers-reduced-motion: reduce){
   /* brez pomanjsave in brez prehoda: samo zatemnitev/posvetlitev */
-  :is(.gumb-glavni,.gumb-bel,.gumb-siv,.gumb-obrobljen,.gumb-oauth,.gumb-rdec,.gumb-majhen,.gumb-plan,.gumb-sledi,.gumb-vstopa,.prijava-cip,.jezik-gumb,
+  :is(.gumb-glavni,.gumb-bel,.gumb-siv,.gumb-obrobljen,.gumb-oauth,.gumb-rdec,.gumb-majhen,button.gumb-plan,.gumb-sledi,.gumb-vstopa,.prijava-cip,.jezik-gumb,
     .cip,.cip-filtra,.cip-zanra,.obdobje,.vip-hold-gumb,.zavihek,.stevec button,.krog-gumb,.krog-povezava,.zvonec,.dia-puscica,.krog-prijatelja,.povabi-krog,
     .avatar-gumb,.pocisti,.polje-oko,.kartica-dogodka,.kartica-hit,.kartica-velika,.kartica-predloga,.kartica-logo,.kartica-kmalu,.kartica-vip,.vrstica-zanra,.logo-gumb):active:not(:disabled){
     scale:none; opacity:.75; }
-  :where(.gumb-glavni,.gumb-bel,.gumb-siv,.gumb-obrobljen,.gumb-oauth,.gumb-rdec,.gumb-majhen,.gumb-plan,.gumb-sledi,.gumb-vstopa,.prijava-cip,.jezik-gumb,
+  :where(.gumb-glavni,.gumb-bel,.gumb-siv,.gumb-obrobljen,.gumb-oauth,.gumb-rdec,.gumb-majhen,button.gumb-plan,.gumb-sledi,.gumb-vstopa,.prijava-cip,.jezik-gumb,
     .cip,.cip-filtra,.cip-zanra,.obdobje,.vip-hold-gumb,.zavihek,.krog-gumb,.krog-povezava,.zvonec,.dia-puscica,.krog-prijatelja,.povabi-krog,.avatar-gumb,
     .pocisti,.polje-oko,.kartica-dogodka,.kartica-hit,.kartica-velika,.kartica-predloga,.kartica-logo,.kartica-kmalu,.kartica-vip,.vrstica-zanra,.logo-gumb,.stevec button){
     transition:none; }
 }
 
 /* ---------- tarca dotika vsaj 44 x 44 px brez spremembe videza (W7): nevidna plast okoli elementa ---------- */
-.krog-povezava,.zvonec,.gumb-sledi,.gumb-plan,.povezava-zemljevid,.povezava-modra{ position:relative; }
-:is(.krog-povezava,.zvonec,.gumb-sledi,.gumb-plan,.dia-puscica,.povezava-zemljevid,.povezava-modra)::before{
+.krog-povezava,.zvonec,.gumb-sledi,button.gumb-plan,.povezava-zemljevid,.povezava-modra{ position:relative; }
+:is(.krog-povezava,.zvonec,.gumb-sledi,button.gumb-plan,.dia-puscica,.povezava-zemljevid,.povezava-modra)::before{
   content:""; position:absolute; left:50%; top:50%; width:max(100%,44px); height:max(100%,44px); transform:translate(-50%,-50%); }
 
 /* ---------- stevke enake sirine (W12): kolicine, cene in stevci se ne premikajo ---------- */
