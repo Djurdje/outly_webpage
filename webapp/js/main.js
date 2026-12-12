@@ -38,6 +38,8 @@ const NALAGALNIKI = {
   "./views/posel-skener.js": () => import("./views/posel-skener.js"),
   "./views/posel-vip.js": () => import("./views/posel-vip.js"),
   "./views/posel-rezervacije.js": () => import("./views/posel-rezervacije.js"),
+  "./views/workspace.js": () => import("./views/workspace.js"),
+  "./views/workspace-naloga.js": () => import("./views/workspace-naloga.js"),
 };
 const KmaluKlub = leno("./views/kmalu-klub.js", "KmaluKlub");
 const Vstopnice = leno("./views/vstopnice.js", "Vstopnice");
@@ -84,11 +86,16 @@ const Skener = leno("./views/posel-skener.js", "Skener");
 const UrejevalnikVip = leno("./views/posel-vip.js", "UrejevalnikVip");
 const RezervacijeDogodkov = leno("./views/posel-rezervacije.js", "RezervacijeDogodkov");
 const RezervacijeDogodka = leno("./views/posel-rezervacije.js", "RezervacijeDogodka");
+const Workspace = leno("./views/workspace.js", "Workspace");
+const MojeNaloge = leno("./views/workspace.js", "MojeNaloge");
+const RazdelekProstora = leno("./views/workspace.js", "RazdelekProstora");
+const NalogaProstora = leno("./views/workspace-naloga.js", "NalogaProstora");
 
 const AVT = new Set(["login", "register", "verify", "forgot"]);
 const SAMO_PRIJAVLJENI = new Set(["tickets", "guest-list", "interested", "onboarding", "account", "personal", "security", "preferences",
   "delete", "creator", "blocked", "friends", "friends-plans", "my-clubs", "invites", "biz", "biz-settings", "biz-dashboard", "biz-staff",
-  "biz-events", "biz-event-new", "biz-event-edit", "biz-event-tickets", "biz-event-vip", "biz-team", "biz-info", "biz-location", "biz-bar-prices", "biz-scan", "biz-vip", "biz-reservations", "biz-reservation-event"]);
+  "biz-events", "biz-event-new", "biz-event-edit", "biz-event-tickets", "biz-event-vip", "biz-team", "biz-info", "biz-location", "biz-bar-prices", "biz-scan", "biz-vip", "biz-reservations", "biz-reservation-event",
+  "workspace", "workspace-mine", "workspace-section", "workspace-task"]);
 const ZAVIHKI = [
   { ime: "home", href: "/app", ikona: "house-fill", napis: "Home" },
   { ime: "search", href: "/app/search", ikona: "search", napis: "Search" },
@@ -97,7 +104,7 @@ const ZAVIHKI = [
 ];
 /* Kateri zavihek je aktiven na potisnjenem zaslonu (dogodek, klub ...): kar je bilo zadnje izbrano. */
 const PODZASLONI_PROFILA = new Set(["account", "personal", "security", "preferences", "my-preferences", "blocked", "delete", "creator", "payment", "help", "article",
-  "about", "language", "friends", "friends-plans", "my-clubs", "invites", "tickets", "interested"]);
+  "about", "language", "friends", "friends-plans", "my-clubs", "invites", "tickets", "interested", "workspace", "workspace-mine", "workspace-section", "workspace-task"]);
 let zadnjiZavihek = null;   // dokler uporabnik ni na zavihku (prvi izris): izpelje se iz poti
 let rodPlasti = 0;   // dvigne se ob zavrzenem posnetku: plast se vgradi znova (prazna)
 let zadnjiUporabnik = null;   // kljuc prijavljenega uporabnika (zamegljen posnetek Home ni prenosljiv med uporabniki)
@@ -183,6 +190,10 @@ function Zaslon({ pot }) {
     case "friends-plans": return html`<${NacrtiPrijateljev} />`;
     case "my-clubs": return html`<${MojiKlubi} />`;
     case "invites": return html`<${VabilaKlubov} />`;
+    case "workspace": return html`<${Workspace} />`;
+    case "workspace-mine": return html`<${MojeNaloge} />`;
+    case "workspace-section": return html`<${RazdelekProstora} key=${p.id} id=${p.id} />`;
+    case "workspace-task": return html`<${NalogaProstora} key=${p.id} id=${p.id} />`;
     case "biz": return html`<${SredisceKluba} key=${p.klub} klub=${p.klub} />`;
     // Skener: vse vloge v klubu (tudi vratar) - brez SamoUredniki.
     case "biz-scan": return html`<${Skener} key=${p.klub} klub=${p.klub} />`;
@@ -300,7 +311,8 @@ function naslovPoti(ime) {
     "my-clubs": "My clubs", invites: "Notifications", biz: "My clubs", "biz-settings": "Settings", "biz-dashboard": "Dashboard",
     "biz-staff": "Staff activity", "biz-events": "Events", "biz-event-new": "New event", "biz-event-edit": "Edit event",
     "biz-event-tickets": "Tickets", "biz-team": "Team", "biz-info": "Club info", "biz-location": "Location on the map",
-    "biz-bar-prices": "Bar prices", "biz-scan": "Scan tickets", "biz-vip": "VIP tables", "biz-event-vip": "VIP tables", "biz-reservations": "Reservations", "biz-reservation-event": "Reservations" })[ime] || "Outly";
+    "biz-bar-prices": "Bar prices", "biz-scan": "Scan tickets", "biz-vip": "VIP tables", "biz-event-vip": "VIP tables", "biz-reservations": "Reservations", "biz-reservation-event": "Reservations",
+    workspace: "Workspace", "workspace-mine": "My tasks", "workspace-section": "Workspace section", "workspace-task": "Task" })[ime] || "Outly";
 }
 
 zacniSejo();

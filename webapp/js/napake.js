@@ -374,6 +374,29 @@ export function sporocilo(e) {
   return t("Something went wrong. Please try again.");
 }
 
+/** Sporocilo za Delovni prostor (outly-backend#455): napake so JSON { error, field? }; kode imajo svoje besedilo, vse drugo gre
+    skozi sporocilo(). Posebej, da splosna 404 "not_found" in 403 "forbidden" ne spremenita sporocil drugih zaslonov. */
+export function prostorSporocilo(e) {
+  if (e instanceof ApiError) {
+    const koda = kodaNapake(e);
+    if (e.status === 403 && koda === "lead_only") return t("Only the section lead can do that.");
+    if (e.status === 403 && koda === "forbidden") return t("Only the author or the section lead can do that.");
+    if (e.status === 400 && koda === "assignee_no_access") return t("That person doesn't have access to this section.");
+    if (e.status === 404 && koda === "not_found") return t("This is no longer available.");
+    if (e.status === 400 && koda === "invalid_input") {
+      let polje = "";
+      try { polje = String(JSON.parse(e.raw).field || ""); } catch { /* brez */ }
+      if (polje === "title") return t("Enter a title of up to 200 characters.");
+      if (polje === "body") return t("The text can have at most 5000 characters.");
+      if (polje === "links") return t("Check the links: up to 5, each starting with http:// or https://.");
+      if (polje === "images") return t("Check the images: up to 4 photos.");
+      if (polje === "due_date") return t("Enter a valid date.");
+      return t("Please check what you entered and try again.");
+    }
+  }
+  return sporocilo(e);
+}
+
 /** Sporocilo za Report / Block (backend #189): 404 s kodo not_found = cilj ni vec javen; 404 brez kode = star backend brez poti
     ("Cannot POST /reports"); 429 = omejitev prijav. Ostalo kot sporocilo(). */
 export function zlorabaSporocilo(e) {

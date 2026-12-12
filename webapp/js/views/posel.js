@@ -82,6 +82,7 @@ export function LastnikProfil({ me }) {
         <${MenijskaVrstica} href=${baza + "/settings"} ikona="settings" naslov=${t("Settings")} />
       </div>
       <${VrsticaNamestitve} />` : null}`}
+    ${me.workspace_access === true ? html`<div class="seznam-kartica"><${MenijskaVrstica} href="/app/workspace" ikona="file-text" naslov=${t("Workspace")} /></div>` : null}
     <button type="button" class="povezava-gumb rdeca" onClick=${async () => { await odjava(); navigiraj("/app", { zamenjaj: true }); }}>${t("Log out")}</button>
   </div>`;
 }

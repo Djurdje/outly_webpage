@@ -51,6 +51,7 @@ export function Profil() {
       <${MenijskaVrstica} href="/app/friends" ikona="users" naslov=${t("My Friends")} znacka=${me.pending_friend_requests || 0} />
       <${MenijskaVrstica} href="/app/tickets" ikona="ticket" naslov=${t("Tickets")} />
       <${MenijskaVrstica} href="/app/interested" ikona="thumbs-up" naslov=${t("Interested events")} />
+      ${me.workspace_access === true ? html`<${MenijskaVrstica} href="/app/workspace" ikona="file-text" naslov=${t("Workspace")} />` : null}
       <${MenijskaVrstica} href="/app/payment" ikona="credit-card" naslov=${t("Payment")} />
       <${MenijskaVrstica} href="/app/help" ikona="circle-question-mark" naslov=${t("Support")} />
       <${MenijskaVrstica} href="/app/about" ikona="info" naslov=${t("About")} />
