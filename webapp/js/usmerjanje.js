@@ -41,10 +41,6 @@ const POTI = [
   ["/app/friends-plans", "friends-plans"],
   ["/app/my-clubs", "my-clubs"],
   ["/app/invites", "invites"],
-  ["/app/workspace", "workspace"],   // Delovni prostor ekipe Outly (outly-backend#455): razdelki
-  ["/app/workspace/mine", "workspace-mine"],
-  ["/app/workspace/section/:id", "workspace-section"],
-  ["/app/workspace/task/:id", "workspace-task"],
   // Poslovni del (faza 4): klub je v poti, vsak klic ga poslje v glavi X-Outly-Club.
   ["/app/business/:klub", "biz"],
   ["/app/business/:klub/settings", "biz-settings"],
