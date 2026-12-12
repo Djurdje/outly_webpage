@@ -12,3 +12,8 @@
 # POZOR (29. 9. 2026): Cloudflare tega pravila v produkciji ni uporabil - globoke povezave zato
 # resuje webapp/vstop.js v index.html (preusmeritev na /app/?pot=...). Pravilo ostane, ker ne skodi.
 /app/*              /app/index.html  200
+
+# Delovni prostor ekipe je locena stran (Pages projekt outly-ekipa, mapa ekipa/) na ekipa.outly.si s svojim CSP;
+# mapa ekipa/ se na outly.si ne sme streci brez njega.
+/ekipa        https://ekipa.outly.si/         301
+/ekipa/*      https://ekipa.outly.si/:splat   301

@@ -138,7 +138,7 @@ dialog.list::backdrop{ background:rgba(0,0,0,.6); }
 .dp-objava-glava{ display:flex; align-items:center; gap:10px; flex-wrap:wrap; } .dp-objava-glava time{ color:var(--utisano); font-size:12px; margin-right:auto; }
 .dp-opomba{ background:rgba(255,162,76,.12); border-left:5px solid var(--oranzna); }
 .dp-oddaja{ border-left:4px solid var(--zelena); }
-.dp-oznaka-objave{ display:flex; align-items:center; gap:6px; font-size:13px; font-weight:800; letter-spacing:.02em; text-transform:uppercase; }
+.dp-oznaka-objave{ display:flex; align-items:center; gap:6px; font-size:13px; font-weight:800; }
 .dp-opomba .dp-oznaka-objave{ color:var(--oranzna); } .dp-oddaja .dp-oznaka-objave{ color:var(--zelena); }
 .dp-sistem{ display:flex; align-items:center; gap:8px; flex-wrap:wrap; font-size:13px; color:var(--utisano); padding:0 4px; } .dp-sistem time{ margin-left:auto; font-size:12px; }
 .dp-brisi{ width:44px; height:44px; display:grid; place-items:center; border-radius:50%; color:var(--b70); flex:none; }
