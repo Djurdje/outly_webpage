@@ -71,7 +71,7 @@ export function Naloga({ id, osvezi }) {
 
     <h2 class="dp-h2">Dejavnost</h2>
     ${objave.length ? html`<ul class="dp-casovnica">${objave.map(p => html`<li key=${p.id}>
-      <${Objava} objava=${p} lahkoBrise=${p.kind !== "status" && (jeMoja(p) || can.note === true)} brisi=${() => setBrisemObjavo(p)} /></li>`)}</ul>`
+      <${Objava} objava=${p} lahkoBrise=${p.kind === "status" ? can.note === true : (jeMoja(p) || can.note === true)} brisi=${() => setBrisemObjavo(p)} /></li>`)}</ul>`
       : html`<p class="utisano">Dejavnosti še ni.</p>`}
     <${Sestavljalnik} idNaloge=${id} lahkoOpomba=${can.note === true} ob=${p => {
       if (p && p.id != null) { nastavi({ ...d, task: { ...naloga, posts_count: (Number(naloga.posts_count) || 0) + 1, has_note: naloga.has_note || p.kind === "note" }, posts: [...objave, p] }); osvezi(); }
@@ -136,14 +136,14 @@ function Objava({ objava: p, lahkoBrise, brisi }) {
   const avtor = ime(p.author);
   const cas = napisCasa(p.created_at);
   if (p.kind === "status") {
+    // Pogodba (outly-backend#456): meta = { field:"status", from, to } ali { field:"assignee", from, to (uporabnisko ime | null), from_user_id, to_user_id }.
     const m = p.meta || {};
     let vrstica;
-    if (STATUSI.includes(m.to)) vrstica = `${avtor} je premaknil(-a) nalogo v: ${imeStatusa(m.to)}`;
-    else if (Object.prototype.hasOwnProperty.call(m, "assignee") || m.assignee_username !== undefined || m.assignee_user_id !== undefined) {
-      const komu = m.assignee && typeof m.assignee === "object" ? ime(m.assignee) : m.assignee_username ? "@" + m.assignee_username : "";
-      vrstica = komu ? `${avtor} je nalogo dodelil(-a): ${komu}` : `${avtor} je odstranil(-a) dodeljenega`;
-    } else vrstica = `${avtor} je posodobil(-a) nalogo`;
-    return html`<div class="dp-sistem"><${Ikona} ime="refresh-cw" velikost=${13} /><span>${vrstica}</span><time dateTime=${p.created_at}>${cas}</time></div>`;
+    if (m.field === "status" && STATUSI.includes(m.to)) vrstica = `${avtor} je premaknil(-a) nalogo v: ${imeStatusa(m.to)}`;
+    else if (m.field === "assignee") vrstica = m.to ? `${avtor} je nalogo dodelil(-a): @${m.to}` : `${avtor} je odstranil(-a) dodeljenega`;
+    else vrstica = `${avtor} je posodobil(-a) nalogo`;
+    return html`<div class="dp-sistem"><${Ikona} ime="refresh-cw" velikost=${13} /><span>${vrstica}</span><time dateTime=${p.created_at}>${cas}</time>
+      ${lahkoBrise ? html`<button type="button" class="dp-brisi" onClick=${brisi} aria-label="Izbriši sistemsko objavo"><${Ikona} ime="trash" velikost=${16} /></button>` : null}</div>`;
   }
   const vrsta = p.kind === "note" ? "opomba" : p.kind === "submission" ? "oddaja" : "komentar";
   return html`<article class=${"dp-objava dp-" + vrsta}>

@@ -5,7 +5,8 @@ export const STATUSI = ["todo", "doing", "review", "done"];
 const IMENA = { todo: "Za narediti", doing: "V delu", review: "V pregledu", done: "Narejeno" };
 export const imeStatusa = s => IMENA[s] || "";
 
-export const ime = u => (u && u.username ? "@" + u.username : "");
+/* Uporabnik brez imena (izbrisan racun: { user_id: null, username: "" }) ali manjkajoc objekt -> "Izbrisan uporabnik". */
+export const ime = u => (u && u.username ? "@" + u.username : "Izbrisan uporabnik");
 export const idPoti = id => encodeURIComponent(String(id));
 
 /* Povezave iz podatkov: samo http(s) (nikoli javascript:, data: ...). Neveljavno -> null. */
