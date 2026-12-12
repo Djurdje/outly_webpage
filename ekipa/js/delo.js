@@ -15,9 +15,16 @@ export function varnaPovezava(v) {
   if (!s) return null;
   try { const u = new URL(s); return u.protocol === "https:" || u.protocol === "http:" ? u.href : null; } catch { return null; }
 }
-/* Slike samo z Cloudinaryja nase domene (https://res.cloudinary.com/). */
+/* Slike samo z Cloudinaryja: https, gostitelj res.cloudinary.com, privzeta vrata, brez uporabnika/gesla, pot /<cloud>/image/upload/...
+   (ime racuna "cloud" v repu ni potrjeno, zato ga ne preverjamo - ce nastavis window.OUTLY_CLOUDINARY_CLOUD v config.js, se preveri tudi ta del poti). */
 export function varnaSlika(v) {
-  try { const u = new URL(String(v || "")); return u.protocol === "https:" && u.hostname === "res.cloudinary.com" ? u.href : null; } catch { return null; }
+  try {
+    const u = new URL(String(v || ""));
+    if (u.protocol !== "https:" || u.hostname !== "res.cloudinary.com" || u.port !== "" || u.username || u.password) return null;
+    const cloud = window.OUTLY_CLOUDINARY_CLOUD;
+    const re = cloud ? new RegExp("^/" + String(cloud).replace(/[^\w-]/g, "") + "/image/upload/[^/]") : /^\/[\w-]+\/image\/upload\/[^/]/;
+    return re.test(u.pathname) ? u.href : null;
+  } catch { return null; }
 }
 export function domena(href) {
   try { return new URL(href).hostname.replace(/^www\./, ""); } catch { return href; }
@@ -40,7 +47,7 @@ export function napisCasa(iso) {
   return new Intl.DateTimeFormat("sl-SI", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(d);
 }
 
-/** { nalaga, napaka, podatki } + znova() (ohrani stare podatke) + nastavi(podatki). Zakasnel odgovor ne povozi novega. */
+/** { nalaga, napaka, podatki } + znova() (ohrani stare podatke) + nastavi(podatki | funkcija). Zakasnel odgovor ne povozi novega. */
 export function useKlic(klic, kljuci) {
   const [s, setS] = useState({ nalaga: true, napaka: null, podatki: null });
   const [stevec, setStevec] = useState(0);
@@ -51,7 +58,8 @@ export function useKlic(klic, kljuci) {
       .catch(e => { if (zivo) setS(x => ({ nalaga: false, napaka: e, podatki: x.podatki })); });
     return () => { zivo = false; };
   }, [...kljuci, stevec]);
-  return [s, () => setStevec(n => n + 1), podatki => setS(x => ({ ...x, podatki }))];
+  /* nastavi(podatki) ali nastavi(stari => novi): funkcija dobi VEDNO najnovejse podatke (hitri zaporedni klici ne povozijo drug drugega) */
+  return [s, () => setStevec(n => n + 1), p => setS(x => ({ ...x, podatki: typeof p === "function" ? p(x.podatki) : p }))];
 }
 
 /* Hash usmerjanje: #/  #/moje  #/razdelek/3  #/naloga/12 */

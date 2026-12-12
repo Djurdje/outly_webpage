@@ -10,8 +10,8 @@ export const supabase = window.supabase.createClient(cfg.url, cfg.anonKey, {
 export const KLJUC_SEJE = "sb-zbewqcxnvrwebxonvebx-auth-token";
 export const imaShranjenoSejo = () => { try { return !!localStorage.getItem(KLJUC_SEJE); } catch { return false; } };
 
-/* Majhna trgovina: { pripravljena, prijavljen, me, meNapaka } */
-let stanje = { pripravljena: false, prijavljen: false, me: null, meNapaka: null };
+/* Majhna trgovina: { pripravljena, prijavljen, me, meNapaka, odjavlja, sporocilo } */
+let stanje = { pripravljena: false, prijavljen: false, me: null, meNapaka: null, odjavlja: false, sporocilo: "" };
 const poslusalci = new Set();
 export const seja = { get: () => stanje, set: d => { stanje = { ...stanje, ...d }; poslusalci.forEach(f => f()); } };
 export function useSeja() {
@@ -20,9 +20,40 @@ export function useSeja() {
   return stanje;
 }
 
-export async function odjava() {
-  try { await supabase.auth.signOut(); } catch { /* lokalno je vseeno odjavljen */ }
-  seja.set({ prijavljen: false, me: null, meNapaka: null });
+/* Odjava samo na tej napravi (scope "local": globalna bi odjavila tudi iOS aplikacijo in /app). Kot webapp/js/seja.js:
+   signOut omejen na 3 s (ob potekli seji in nedosegljivem Supabase bi sicer trajal ~26 s), nato sejo pobrisemo sami iz
+   localStorage (sicer bi osvezitev uporabnika spet prijavila - skupen racunalnik), ostale zavihke obvestimo prek BroadcastChannel. */
+const CAKANJE_ODJAVE_MS = 3000;
+let odjavaVTeku = null;
+let izrecnaOdjava = false;          // pozni onAuthStateChange po odjavi uporabnika ne sme znova prijaviti
+export const jeIzrecnaOdjava = () => izrecnaOdjava;
+
+function pobrisiSejoIzShrambe() {
+  try { localStorage.removeItem(KLJUC_SEJE); localStorage.removeItem(KLJUC_SEJE + "-user"); } catch { /* shramba ni na voljo */ }
+}
+export function odjava(razlog) {
+  if (odjavaVTeku) return odjavaVTeku;
+  const sporocilo = typeof razlog === "string" ? razlog : "";
+  izrecnaOdjava = true;
+  seja.set({ odjavlja: true });
+  odjavaVTeku = (async () => {
+    let casovnik;
+    try {
+      await Promise.race([
+        supabase.auth.signOut({ scope: "local" }).catch(() => {}),
+        new Promise(r => { casovnik = setTimeout(r, CAKANJE_ODJAVE_MS); })
+      ]);
+    } catch { /* lokalno je vseeno odjavljen */ }
+    clearTimeout(casovnik);
+    pobrisiSejoIzShrambe();
+    try { const k = new BroadcastChannel(KLJUC_SEJE); k.postMessage({ event: "SIGNED_OUT", session: null }); k.close(); } catch { /* ni podprto */ }
+    seja.set({ prijavljen: false, me: null, meNapaka: null, odjavlja: false, sporocilo });
+  })().finally(() => {
+    odjavaVTeku = null;
+    // zakasnela osvezitev bi lahko sejo znova zapisala: po kratkem casu se enkrat pocistimo, ce uporabnik ni v vmesnem casu prijavljen
+    setTimeout(() => { izrecnaOdjava = false; if (!seja.get().prijavljen) pobrisiSejoIzShrambe(); }, 5000);
+  });
+  return odjavaVTeku;
 }
 
 /* Slovenska sporocila prijave (surovega besedila Supabase uporabnik ne vidi). */

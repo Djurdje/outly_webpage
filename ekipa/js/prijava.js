@@ -1,7 +1,7 @@
 /* Prijava: e-naslov + geslo ali koda iz maila (6-10 stevk; racun mora ze obstajati - brez ustvarjanja). Napaka je v aria-live,
    fokus gre na polje. Brez registracije in brez Google/Apple prijave. */
 import { html, useRef, useState } from "./lib.js";
-import { supabase, sporociloPrijave } from "./seja.js";
+import { supabase, seja, sporociloPrijave } from "./seja.js";
 
 export function Prijava() {
   const [nacin, setNacin] = useState("geslo");   // geslo | koda
@@ -12,6 +12,7 @@ export function Prijava() {
   const [tece, setTece] = useState(false);
   const [napaka, setNapaka] = useState("");
   const [info, setInfo] = useState("");
+  const [sejaSporocilo] = useState(() => seja.get().sporocilo || "");   // npr. "Seja je potekla" po prisilni odjavi
   const poljeEmail = useRef(null), poljeGeslo = useRef(null), poljeKoda = useRef(null);
 
   const napakaNa = (besedilo, polje) => { setNapaka(besedilo); setTece(false); setTimeout(() => polje.current && polje.current.focus(), 0); };
@@ -54,6 +55,7 @@ export function Prijava() {
         <button type="button" class="dp-izbira" aria-pressed=${nacin === "geslo"} onClick=${() => preklopi("geslo")}>Geslo</button>
         <button type="button" class="dp-izbira" aria-pressed=${nacin === "koda"} onClick=${() => preklopi("koda")}>Koda iz maila</button>
       </div>
+      ${sejaSporocilo ? html`<p class="opomba" role="alert">${sejaSporocilo}</p>` : null}
       ${nacin === "geslo" ? html`<form class="obrazec" onSubmit=${prijaviGeslo} noValidate>
         <label class="polje-oznaceno">E-naslov
           <input type="email" autocomplete="username" inputmode="email" autocapitalize="off" spellcheck="false" value=${email} ref=${poljeEmail} onInput=${e => setEmail(e.target.value)} /></label>

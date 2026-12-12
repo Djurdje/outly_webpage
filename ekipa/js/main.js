@@ -1,13 +1,19 @@
 /* ekipa.outly.si - delovni prostor ekipe Outly (outly-backend#455). Samozadostna stran: brez uvozov iz /webapp ali korena.
    Hash usmerjanje (#/razdelek/3, #/naloga/12, #/moje). Po prijavi GET /me; brez workspace_access = zaslon brez dostopa. */
 import { html, render, useEffect } from "./lib.js";
-import { supabase, seja, useSeja, odjava } from "./seja.js";
+import { supabase, seja, useSeja, odjava, jeIzrecnaOdjava } from "./seja.js";
 import { send, sporocilo } from "./api.js";
 import { Nalaganje, Napaka, Ikona } from "./ui.js";
 import { Prijava } from "./prijava.js";
 import { Domov, MojeNaloge, Razdelek, SeznamRazdelkov } from "./razdelek.js";
 import { Naloga } from "./naloga.js";
 import { useRoute, useSirok, useKlic } from "./delo.js";
+
+/* Gumb Odjava: med odjavo onemogocen (odjava lahko traja do 3 s); onClick ne sme podati dogodka kot razloga. */
+function GumbOdjava({ razred = "povezava-gumb", ikona = false }) {
+  const { odjavlja } = useSeja();
+  return html`<button type="button" class=${razred} disabled=${odjavlja} aria-busy=${odjavlja ? "true" : null} onClick=${() => { odjava(); }}>${ikona ? html`<${Ikona} ime="log-out" velikost=${16} /> ` : null}${odjavlja ? "Odjavljam …" : "Odjava"}</button>`;
+}
 
 async function naloziMe() {
   try { seja.set({ me: await send("/me"), meNapaka: null }); }
@@ -23,7 +29,10 @@ async function zacni() {
     // Ne klicemo Supabase znotraj poslusalca (zaklep): odlozeno.
     setTimeout(() => {
       const s = seja.get();
-      if (sejaS && !s.prijavljen) { seja.set({ prijavljen: true, me: null, meNapaka: null }); naloziMe(); }
+      if (sejaS && !s.prijavljen) {
+        if (jeIzrecnaOdjava() && _ev !== "SIGNED_IN") return;   // zakasnel dogodek osvezitve po odjavi (prava nova prijava je SIGNED_IN)
+        seja.set({ prijavljen: true, me: null, meNapaka: null, sporocilo: "" }); naloziMe();
+      }
       else if (!sejaS && s.prijavljen) seja.set({ prijavljen: false, me: null, meNapaka: null });
     }, 0);
   });
@@ -33,7 +42,7 @@ function BrezDostopa() {
   return html`<main class="prijava"><div class="prijava-kartica">
     <h1>Ekipa Outly</h1>
     <p class="prazno-sporocilo" role="alert">Nimaš dostopa do delovnega prostora. Dostop ureja administrator.</p>
-    <button type="button" class="gumb-siv" onClick=${odjava}>Odjava</button>
+    <${GumbOdjava} razred="gumb-siv" />
   </div></main>`;
 }
 
@@ -50,7 +59,7 @@ function Lupina({ me }) {
   if (s.nalaga && !s.podatki) return html`<main class="okvir"><${Nalaganje} /></main>`;
   if (s.podatki && s.podatki.nedostopno) return html`<${BrezDostopa} />`;
   if (!s.podatki) return html`<main class="okvir"><${Napaka} besedilo=${s.napaka ? sporocilo(s.napaka) : ""} znova=${osvezi} />
-    <button type="button" class="povezava-gumb" onClick=${odjava}>Odjava</button></main>`;
+    <${GumbOdjava} /></main>`;
 
   const aktivni = pot.ime === "razdelek" ? pot.id : "";
   const tiho = () => osvezi();
@@ -65,11 +74,11 @@ function Lupina({ me }) {
       <a class=${"stranska-moje" + (pot.ime === "moje" ? " aktiven" : "")} href="#/moje" aria-current=${pot.ime === "moje" ? "page" : null}><${Ikona} ime="circle-check" velikost=${18} /> Moje naloge</a>
       <${SeznamRazdelkov} razdelki=${razdelki} aktivni=${aktivni} />
       <div class="stranska-noga"><span class="utisano">${me && me.username ? "@" + me.username : ""}</span>
-        <button type="button" class="povezava-gumb" onClick=${odjava}><${Ikona} ime="log-out" velikost=${16} /> Odjava</button></div>
+        <${GumbOdjava} ikona=${true} /></div>
     </nav>` : null}
     <main id="vsebina" class="okvir">${vsebina}
       ${sirok ? null : html`<div class="noga-telefon"><span class="utisano">${me && me.username ? "@" + me.username : ""}</span>
-        <button type="button" class="povezava-gumb" onClick=${odjava}>Odjava</button></div>`}</main>
+        <${GumbOdjava} /></div>`}</main>
   </div>`;
 }
 
@@ -80,7 +89,7 @@ function App() {
   if (!prijavljen) return html`<${Prijava} />`;
   if (!me) return meNapaka
     ? html`<main class="okvir"><${Napaka} besedilo=${sporocilo(meNapaka)} znova=${() => { seja.set({ meNapaka: null }); naloziMe(); }} />
-        <button type="button" class="povezava-gumb" onClick=${odjava}>Odjava</button></main>`
+        <${GumbOdjava} /></main>`
     : html`<main class="okvir"><${Nalaganje} /></main>`;
   if (me.workspace_access !== true) return html`<${BrezDostopa} />`;
   return html`<${Lupina} me=${me} />`;
@@ -90,3 +99,4 @@ const koren = document.getElementById("aplikacija");
 koren.textContent = "";   // zacetna vrtavka iz index.html
 render(html`<${App} />`, koren);
 zacni();
+if (typeof window.ekipaZagnano === "function") window.ekipaZagnano();

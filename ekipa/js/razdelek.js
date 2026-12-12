@@ -102,7 +102,7 @@ export function Razdelek({ id, sirok, osvezi }) {
     setNapakaStatusa("");
     try {
       await send(`/workspace/tasks/${idPoti(n.id)}`, { method: "PATCH", body: { status } });
-      nastavi({ ...d, tasks: naloge.map(x => (x.id === n.id ? { ...x, status } : x)) });
+      nastavi(z => z && ({ ...z, tasks: (Array.isArray(z.tasks) ? z.tasks : []).map(x => (x.id === n.id ? { ...x, status } : x)) }));
       osvezi();
     } catch (e) { setNapakaStatusa(sporocilo(e)); znova(); }
   }
@@ -139,7 +139,7 @@ export function Razdelek({ id, sirok, osvezi }) {
       : prikaz.length ? html`<ul class="dp-seznam">${prikaz.map(n => html`<li key=${n.id}><${KarticaNaloge} naloga=${n} /></li>`)}</ul>`
         : html`<div class="prazno"><strong>${naloge.length ? "Ni nalog s tem statusom." : "Nalog še ni."}</strong>${naloge.length ? null : html`<span>Ustvari prvo nalogo za ta razdelek.</span>`}</div>`}
     <${ObrazecNaloge} odprt=${nova} zapri=${() => setNova(false)} nacin="nova" razdelek=${razdelek.id} clani=${clani}
-      ob=${n => { setNova(false); osvezi(); if (n && n.id != null) nastavi({ ...d, tasks: [n, ...naloge] }); else znova(); }} />
+      ob=${n => { setNova(false); osvezi(); if (n && n.id != null) nastavi(z => z && ({ ...z, tasks: [n, ...(Array.isArray(z.tasks) ? z.tasks : [])] })); else znova(); }} />
   </div>`;
 }
 

@@ -36,7 +36,7 @@ export function Naloga({ id, osvezi }) {
   const izbrisiObjavo = p => ukrep(async () => {
     await send(`/workspace/posts/${idPoti(p.id)}`, { method: "DELETE" });
     setBrisemObjavo(null);
-    nastavi({ ...d, posts: objave.filter(x => x.id !== p.id) });
+    nastavi(z => z && ({ ...z, posts: (Array.isArray(z.posts) ? z.posts : []).filter(x => x.id !== p.id) }));
   });
   const jeMoja = p => !!me && !!p.author && String(p.author.user_id) === String(me.id);
 
@@ -74,7 +74,7 @@ export function Naloga({ id, osvezi }) {
       <${Objava} objava=${p} lahkoBrise=${p.kind === "status" ? can.note === true : (jeMoja(p) || can.note === true)} brisi=${() => setBrisemObjavo(p)} /></li>`)}</ul>`
       : html`<p class="utisano">Dejavnosti še ni.</p>`}
     <${Sestavljalnik} idNaloge=${id} lahkoOpomba=${can.note === true} ob=${p => {
-      if (p && p.id != null) { nastavi({ ...d, task: { ...naloga, posts_count: (Number(naloga.posts_count) || 0) + 1, has_note: naloga.has_note || p.kind === "note" }, posts: [...objave, p] }); osvezi(); }
+      if (p && p.id != null) { nastavi(z => z && ({ ...z, task: { ...z.task, posts_count: (Number(z.task && z.task.posts_count) || 0) + 1, has_note: (z.task && z.task.has_note) || p.kind === "note" }, posts: [...(Array.isArray(z.posts) ? z.posts : []), p] })); osvezi(); }
       else znova();
     }} />
 

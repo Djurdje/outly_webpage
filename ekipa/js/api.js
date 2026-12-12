@@ -4,6 +4,7 @@ import { supabase, imaShranjenoSejo, odjava } from "./seja.js";
 
 export const API_URL = "https://outly-backend-roy3.onrender.com";
 const CAKANJE_MS = 30000;
+export const SEJA_POTEKLA = "Seja je potekla. Prijavi se znova.";
 
 export class ApiError extends Error {
   constructor(status, raw) { super(`API ${status}: ${raw}`); this.status = status; this.raw = raw || ""; }
@@ -56,15 +57,21 @@ async function klic(pot, { method, body, z }) {
 
 export async function send(pot, { method = "GET", body } = {}) {
   const z = await zeton();
-  if (!z) { await odjava(); throw new ApiError(401, "Missing token."); }
+  if (!z) { await odjava(SEJA_POTEKLA); throw new ApiError(401, "Missing token."); }
   let odg = await klic(pot, { method, body, z });
   if (odg.status === 401) {
     const t = await odg.clone().text();
     if (/token/i.test(t)) {
       const nov = await osveziSejo();
       if (nov === null) throw new ApiError(-1, "No session.");
-      if (nov === "") { await odjava(); throw new ApiError(401, t); }
+      if (nov === "") { await odjava(SEJA_POTEKLA); throw new ApiError(401, t); }
       odg = await klic(pot, { method, body, z: nov });
+    }
+    // 401 tudi po osvezitvi (ali 401 brez "token"): seja ni veljavna - nazaj na prijavo, ne v neskoncno vrtavko
+    if (odg.status === 401) {
+      const t2 = await odg.clone().text();
+      await odjava(SEJA_POTEKLA);
+      throw new ApiError(401, t2);
     }
   }
   const besedilo = await odg.text();
