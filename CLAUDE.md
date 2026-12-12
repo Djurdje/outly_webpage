@@ -52,6 +52,9 @@ webapp/app.css, webapp/js/            koda aplikacije (Preact + htm, ES moduli, 
   pwa.js, views/namestitev.js         PWA (faza 5): registracija service workerja, "Add Outly to Home Screen"
 webapp/sw.js, webapp/manifest.webmanifest   service worker (velja za /app/ prek glave Service-Worker-Allowed) in manifest
 webapp/orodja/predhodno-nalaganje.mjs       generira <link rel="modulepreload"> v app/index.html (staticni uvozi main.js)
+
+ekipa/                                DELOVNI PROSTOR EKIPE (ekipa.outly.si): samozadostna stran, svoj index.html, js/, css/, vendor/, fonts/,
+                                      config.js, _headers (strogi CSP); ne uporablja kode iz webapp/ ali korena
 ```
 
 ## Spletna aplikacija (/app) - posebna pravila
@@ -103,6 +106,21 @@ webapp/orodja/predhodno-nalaganje.mjs       generira <link rel="modulepreload"> 
   ali strategije dvigni `RAZLICICA`.
 - Preverjanje: headless Chromium s stubom backenda in Supabase (`page.route`), lokalni streznik, ki posnema `_redirects`
   in `_headers`; sirine 393, 360, 1280; neprijavljen + prijavljen; konzola brez napak (tudi CSP).
+
+## Delovni prostor ekipe (ekipa.outly.si) - posebna pravila
+
+- Odlocitev (Martin, 12. 12. 2026): **locena stran**, ne del /app. Mapa `ekipa/` je svoj Cloudflare **Pages** projekt `outly-ekipa`
+  (Build output directory `ekipa`, brez builda, domena `ekipa.outly.si`; predogled veje na `<veja>.outly-ekipa.pages.dev`).
+  Korenski `_redirects` preusmeri `/ekipa` in `/ekipa/*` (301) na poddomeno, da mapa na outly.si ni dosegljiva brez svojega CSP.
+- `ekipa/` je samozadostna: **nobenega uvoza iz `webapp/` ali korena**, svoj `vendor/` (preact, htm, supabase-js, Lucide) in `fonts/`.
+  Brez `404.html` (hash usmerjanje `#/razdelek/3`, `#/naloga/12`, `#/moje`).
+- Backend pogodba: Djurdje/outly-backend#455 (GET /me `workspace_access`, `/workspace/...`). Vsi klici samo prek `ekipa/js/api.js` `send()`.
+- XSS enako kot /app: podatki v DOM samo prek htm predloge ali `textContent`, nikoli `innerHTML`; povezave samo `http(s)`,
+  slike samo `https://res.cloudinary.com/` (`varnaSlika`).
+- Odjava je vedno `signOut({ scope: "local" })` (globalna bi odjavila tudi iOS in /app); 503 in omrezne napake uporabnika NE odjavijo.
+- `ekipa/js/zagon.js` mora ostati navaden skript **pred** moduli v `ekipa/index.html` (ujame mesanico starih/novih modulov zaradi
+  Cloudflare Browser Cache TTL in ponudi »Osvezi«); brez service workerja.
+- `ekipa/_headers` (CSP) je pod oznako `odobril-martin` (workflow `Zascita` ujame `_headers` tudi v podmapah).
 
 ## Trda pravila
 
