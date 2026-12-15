@@ -5,7 +5,8 @@
 # Workflow pade, ce PR spremeni katero od teh poti in nima oznake:
 #   .github/workflows/**        ta preverba sama
 #   CLAUDE.md, .claude/**       navodila in agenti
-#   _headers, _redirects        varnostne glave (CSP) in skrivanje interne dokumentacije
+#   _headers, _redirects        varnostne glave (CSP) in skrivanje interne dokumentacije,
+#                               tudi v podmapah (npr. ekipa/_headers: CSP ekipa.outly.si)
 #   terms.html, privacy*.html   pravni dokumenti (objava samo po Martinovem DA)
 #
 # Sprozilec je namenoma "pull_request_target": izvede se razlicica z veje main, ne iz PR-ja,
@@ -49,7 +50,7 @@ jobs:
             case "$p" in
               .github/workflows/*)            dodaj "$p (preverbe in avtomatizacija)" ;;
               CLAUDE.md|.claude/*)            dodaj "$p (navodila agentom)" ;;
-              _headers|_redirects)            dodaj "$p (varnostne glave / preusmeritve)" ;;
+              _headers|_redirects|*/_headers|*/_redirects) dodaj "$p (varnostne glave / preusmeritve)" ;;
               terms.html|privacy*.html)       dodaj "$p (pravni dokument)" ;;
             esac
           done <<< "$POTI"

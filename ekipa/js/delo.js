@@ -1,0 +1,87 @@
+/* Pomocniki delovnega prostora (pogodba outly-backend#455). Samo slovenscina. */
+import { useEffect, useState } from "./lib.js";
+
+export const STATUSI = ["todo", "doing", "review", "done"];
+const IMENA = { todo: "Za narediti", doing: "V delu", review: "V pregledu", done: "Narejeno" };
+export const imeStatusa = s => IMENA[s] || "";
+
+/* Uporabnik brez imena (izbrisan racun: { user_id: null, username: "" }) ali manjkajoc objekt -> "Izbrisan uporabnik". */
+export const ime = u => (u && u.username ? "@" + u.username : "Izbrisan uporabnik");
+export const idPoti = id => encodeURIComponent(String(id));
+
+/* Povezave iz podatkov: samo http(s) (nikoli javascript:, data: ...). Neveljavno -> null. */
+export function varnaPovezava(v) {
+  const s = String(v || "").trim();
+  if (!s) return null;
+  try { const u = new URL(s); return u.protocol === "https:" || u.protocol === "http:" ? u.href : null; } catch { return null; }
+}
+/* Slike samo z Cloudinaryja: https, gostitelj res.cloudinary.com, privzeta vrata, brez uporabnika/gesla, pot /<cloud>/image/upload/...
+   (ime racuna "cloud" v repu ni potrjeno, zato ga ne preverjamo - ce nastavis window.OUTLY_CLOUDINARY_CLOUD v config.js, se preveri tudi ta del poti). */
+export function varnaSlika(v) {
+  try {
+    const u = new URL(String(v || ""));
+    if (u.protocol !== "https:" || u.hostname !== "res.cloudinary.com" || u.port !== "" || u.username || u.password) return null;
+    const cloud = window.OUTLY_CLOUDINARY_CLOUD;
+    const re = cloud ? new RegExp("^/" + String(cloud).replace(/[^\w-]/g, "") + "/image/upload/[^/]") : /^\/[\w-]+\/image\/upload\/[^/]/;
+    return re.test(u.pathname) ? u.href : null;
+  } catch { return null; }
+}
+export function domena(href) {
+  try { return new URL(href).hostname.replace(/^www\./, ""); } catch { return href; }
+}
+/* Cloudinary: manjsa slika (f_auto,q_auto,c_limit,w_N). */
+export const manjsa = (url, sirina) => (url.includes("/upload/") ? url.replace("/upload/", `/upload/f_auto,q_auto,c_limit,w_${sirina}/`) : url);
+
+const danes = () => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), d.getDate()); };
+const razcleni = v => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(v || "")); return m ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])) : null; };
+
+export function napisRoka(v) {
+  const d = razcleni(v);
+  if (!d) return "";
+  return new Intl.DateTimeFormat("sl-SI", { day: "numeric", month: "short", year: d.getFullYear() === new Date().getFullYear() ? undefined : "numeric" }).format(d);
+}
+export const jePretecen = (rok, status) => { const d = razcleni(rok); return !!d && status !== "done" && d.getTime() < danes().getTime(); };
+export function napisCasa(iso) {
+  const d = new Date(iso);
+  if (!iso || Number.isNaN(d.getTime())) return "";
+  return new Intl.DateTimeFormat("sl-SI", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(d);
+}
+
+/** { nalaga, napaka, podatki } + znova() (ohrani stare podatke) + nastavi(podatki | funkcija). Zakasnel odgovor ne povozi novega. */
+export function useKlic(klic, kljuci) {
+  const [s, setS] = useState({ nalaga: true, napaka: null, podatki: null });
+  const [stevec, setStevec] = useState(0);
+  useEffect(() => {
+    let zivo = true;
+    setS(x => ({ ...x, nalaga: true, napaka: null }));
+    klic().then(p => { if (zivo) setS({ nalaga: false, napaka: null, podatki: p }); })
+      .catch(e => { if (zivo) setS(x => ({ nalaga: false, napaka: e, podatki: x.podatki })); });
+    return () => { zivo = false; };
+  }, [...kljuci, stevec]);
+  /* nastavi(podatki) ali nastavi(stari => novi): funkcija dobi VEDNO najnovejse podatke (hitri zaporedni klici ne povozijo drug drugega) */
+  return [s, () => setStevec(n => n + 1), p => setS(x => ({ ...x, podatki: typeof p === "function" ? p(x.podatki) : p }))];
+}
+
+/* Hash usmerjanje: #/  #/moje  #/razdelek/3  #/naloga/12 */
+export function razcleniHash(h) {
+  const m = /^#\/([a-z]+)(?:\/([0-9A-Za-z_-]{1,40}))?\/?$/.exec(h || "");
+  if (!m) return { ime: "domov" };
+  if (m[1] === "moje" && !m[2]) return { ime: "moje" };
+  if ((m[1] === "razdelek" || m[1] === "naloga") && m[2]) return { ime: m[1], id: m[2] };
+  return { ime: "domov" };
+}
+export function useRoute() {
+  const [r, setR] = useState(() => razcleniHash(location.hash));
+  useEffect(() => {
+    const f = () => setR(razcleniHash(location.hash));
+    window.addEventListener("hashchange", f);
+    return () => window.removeEventListener("hashchange", f);
+  }, []);
+  return r;
+}
+export function useSirok() {
+  const mq = window.matchMedia("(min-width: 1024px)");
+  const [s, setS] = useState(mq.matches);
+  useEffect(() => { const f = e => setS(e.matches); mq.addEventListener("change", f); return () => mq.removeEventListener("change", f); }, []);
+  return s;
+}
