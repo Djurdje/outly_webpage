@@ -10,7 +10,7 @@ import { Naloga } from "./naloga.js";
 import { useRoute, useSirok, useKlic } from "./delo.js";
 
 /* Gumb Odjava: med odjavo onemogocen (odjava lahko traja do 3 s); onClick ne sme podati dogodka kot razloga. */
-function GumbOdjava({ razred = "povezava-gumb", ikona = false }) {
+function GumbOdjava({ razred = "gumb gumb-tih", ikona = false }) {
   const { odjavlja } = useSeja();
   return html`<button type="button" class=${razred} disabled=${odjavlja} aria-busy=${odjavlja ? "true" : null} onClick=${() => { odjava(); }}>${ikona ? html`<${Ikona} ime="log-out" velikost=${16} /> ` : null}${odjavlja ? "Odjavljam …" : "Odjava"}</button>`;
 }
@@ -42,7 +42,7 @@ function BrezDostopa() {
   return html`<main class="prijava"><div class="prijava-kartica">
     <h1>Ekipa Outly</h1>
     <p class="prazno-sporocilo" role="alert">Nimaš dostopa do delovnega prostora. Dostop ureja administrator.</p>
-    <${GumbOdjava} razred="gumb-siv" />
+    <${GumbOdjava} razred="gumb gumb-sekundarni polna" />
   </div></main>`;
 }
 
@@ -72,6 +72,7 @@ function Lupina({ me }) {
     ${sirok ? html`<nav class="stranska" aria-label="Razdelki">
       <a class="stranska-ime" href="#/">Ekipa Outly</a>
       <a class=${"stranska-moje" + (pot.ime === "moje" ? " aktiven" : "")} href="#/moje" aria-current=${pot.ime === "moje" ? "page" : null}><${Ikona} ime="circle-check" velikost=${18} /> Moje naloge</a>
+      <p class="stranska-naslov">Razdelki</p>
       <${SeznamRazdelkov} razdelki=${razdelki} aktivni=${aktivni} />
       <div class="stranska-noga"><span class="utisano">${me && me.username ? "@" + me.username : ""}</span>
         <${GumbOdjava} ikona=${true} /></div>

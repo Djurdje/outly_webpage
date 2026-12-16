@@ -5,6 +5,22 @@ export const STATUSI = ["todo", "doing", "review", "done"];
 const IMENA = { todo: "Za narediti", doing: "V delu", review: "V pregledu", done: "Narejeno" };
 export const imeStatusa = s => IMENA[s] || "";
 
+/* Prioriteta (pogodba outly-backend#461): low | normal | high | urgent; manjkajoce ali neznano (star backend) = normal. */
+export const PRIORITETE = ["urgent", "high", "normal", "low"];
+const IMENA_PRIORITET = { low: "Nizka", normal: "Normalna", high: "Visoka", urgent: "Nujno" };
+export const prioriteta = n => { const p = n && n.priority; return Object.prototype.hasOwnProperty.call(IMENA_PRIORITET, p) ? p : "normal"; };
+export const imePrioritete = p => IMENA_PRIORITET[p] || IMENA_PRIORITET.normal;
+const utezPrioritete = n => PRIORITETE.indexOf(prioriteta(n));
+/* Stabilno razvrscanje: nujno najprej (ostalo ohrani vrstni red backenda). */
+export const poPrioriteti = naloge => naloge.map((n, i) => [n, i]).sort((a, b) => utezPrioritete(a[0]) - utezPrioritete(b[0]) || a[1] - b[1]).map(x => x[0]);
+/* Napredek glavne naloge: { skupaj, narejeno }; manjkajoca polja (star backend) = 0/0. */
+export function napredek(n) {
+  const skupaj = Math.max(0, Number(n && n.subtasks_total) || 0);
+  return { skupaj, narejeno: Math.min(skupaj, Math.max(0, Number(n && n.subtasks_done) || 0)) };
+}
+/* Nadrejena naloga podnaloge ({ id, title }) ali null (glavna naloga, star backend). */
+export const nadrejena = n => { const p = n && n.parent; return p && p.id != null && p.title ? p : null; };
+
 /* Uporabnik brez imena (izbrisan racun: { user_id: null, username: "" }) ali manjkajoc objekt -> "Izbrisan uporabnik". */
 export const ime = u => (u && u.username ? "@" + u.username : "Izbrisan uporabnik");
 export const idPoti = id => encodeURIComponent(String(id));

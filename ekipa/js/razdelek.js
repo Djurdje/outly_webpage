@@ -2,8 +2,8 @@
    Besedilo iz podatkov je vedno besedilo/atribut v htm predlogi; white-space: pre-wrap (brez markdowna). */
 import { html, useEffect, useRef, useState } from "./lib.js";
 import { send, sporocilo, polje as poljeNapake } from "./api.js";
-import { Ikona, Nalaganje, Napaka, List } from "./ui.js";
-import { STATUSI, imeStatusa, ime, idPoti, napisRoka, jePretecen, useKlic } from "./delo.js";
+import { Ikona, Nalaganje, Napaka, List, Prazno, ZnackaPrioritete, Napredek, PoljePrioritete } from "./ui.js";
+import { STATUSI, imeStatusa, ime, idPoti, napisRoka, jePretecen, useKlic, prioriteta, poPrioriteti, napredek, nadrejena } from "./delo.js";
 
 export const mnozina = (n, ena, dve, vec) => (n % 100 === 1 ? ena : n % 100 === 2 ? dve : n % 100 === 3 || n % 100 === 4 ? vec[0] : vec[1]);
 
@@ -14,20 +14,25 @@ export function Glava({ naslov, nazaj, desno }) {
   </header>`;
 }
 
-/** Vrstica naloge (telefon) / kartica (kanban, s izbiro statusa). */
+/** Vrstica naloge (telefon) / kartica (kanban, s izbiro statusa): prioriteta, napredek podnalog, rok, dodeljeni.
+    Podnaloga (Moje naloge) ima nad naslovom ime glavne naloge. Star backend brez polj: prioriteta Normalna, brez napredka. */
 export function KarticaNaloge({ naloga: n, razdelek, spremeniStatus, kanban = false }) {
   const pretecen = jePretecen(n.due_date, n.status);
   const objav = Number(n.posts_count) || 0;
   const [tece, setTece] = useState(false);
-  return html`<div class=${"dp-naloga" + (n.has_note ? " ima-opombo" : "")}>
+  const glavna = nadrejena(n);
+  const { skupaj, narejeno } = napredek(n);
+  return html`<div class=${"dp-naloga" + (n.has_note ? " ima-opombo" : "") + (prioriteta(n) === "urgent" ? " je-nujno" : "")}>
     <a class="dp-naloga-povezava" href=${"#/naloga/" + idPoti(n.id)}>
-      <strong class="dp-naslov-naloge">${n.title}</strong>
+      ${glavna ? html`<span class="dp-nadrejena"><${Ikona} ime="corner-down-right" velikost=${14} /><span class="skrito">Podnaloga naloge: </span><span class="dp-nadrejena-ime">${glavna.title}</span></span>` : null}
+      <span class="dp-naloga-vrh"><strong class="dp-naslov-naloge">${n.title}</strong><${ZnackaPrioritete} naloga=${n} /></span>
+      <${Napredek} skupaj=${skupaj} narejeno=${narejeno} />
       <span class="dp-meta">
         ${kanban ? null : html`<span class=${"dp-status dp-status-" + n.status}>${imeStatusa(n.status)}</span>`}
         ${n.has_note ? html`<span class="dp-znacka-opombe"><${Ikona} ime="flag" velikost=${12} />Opomba vodje</span>` : null}
         ${razdelek ? html`<span>${razdelek}</span>` : null}
-        <span>${n.assignee ? ime(n.assignee) : "Nedodeljeno"}</span>
-        ${n.due_date ? html`<span class=${pretecen ? "dp-pretecen" : ""}>${pretecen ? "Zamuja · " : "Rok "}${napisRoka(n.due_date)}</span>` : null}
+        <span class="dp-meta-vrstica"><${Ikona} ime="user" velikost=${13} />${n.assignee ? ime(n.assignee) : "Nedodeljeno"}</span>
+        ${n.due_date ? html`<span class=${"dp-meta-vrstica" + (pretecen ? " dp-pretecen" : "")}><${Ikona} ime="calendar" velikost=${13} />${pretecen ? "Zamuja · " : "Rok "}${napisRoka(n.due_date)}</span>` : null}
         ${objav ? html`<span>${objav} ${mnozina(objav, "objava", "objavi", ["objave", "objav"])}</span>` : null}
       </span>
     </a>
@@ -60,29 +65,31 @@ export function Domov({ razdelki, sirok }) {
   return html`<div class="zaslon">
     <${Glava} naslov="Delovni prostor" />
     ${razdelki.length ? html`<a class="dp-moje" href="#/moje">
-      <${Ikona} ime="circle-check" velikost=${20} />
-      <span class="kv-besedilo"><strong>Moje naloge</strong><span>${n ? `Odprtih nalog, dodeljenih tebi: ${n}` : "Trenutno ti ni dodeljeno nič."}</span></span>
+      <span class="ikona-krog"><${Ikona} ime="circle-check" velikost=${20} /></span>
+      <span class="kv-besedilo"><strong>Moje naloge</strong><span>${n ? `Odprtih nalog in podnalog, dodeljenih tebi: ${n}` : "Trenutno ti ni dodeljeno nič."}</span></span>
       <${Ikona} ime="chevron-right" velikost=${16} razred="utisano" />
     </a>` : null}
     <${SeznamRazdelkov} razdelki=${razdelki} />
-    ${!razdelki.length ? html`<div class="prazno"><strong>Do nobenega razdelka še nimaš dostopa.</strong><span>Dostop ureja administrator.</span></div>` : null}
+    ${!razdelki.length ? html`<${Prazno} ikona="list-checks" naslov="Do nobenega razdelka še nimaš dostopa." besedilo="Dostop do razdelkov ti nastavi administrator. Ko ga dobiš, se tu pokažejo razdelki in njihove naloge." />` : null}
   </div>`;
 }
 
 /* ---------- moje naloge ---------- */
 export function MojeNaloge() {
   const [s, znova] = useKlic(() => send("/workspace/mine"), []);
-  const naloge = s.podatki && Array.isArray(s.podatki.tasks) ? s.podatki.tasks : [];
+  const naloge = s.podatki && Array.isArray(s.podatki.tasks) ? poPrioriteti(s.podatki.tasks) : [];
   return html`<div class="zaslon">
     <${Glava} naslov="Moje naloge" nazaj="#/" />
     ${s.nalaga && !s.podatki ? html`<${Nalaganje} />` : null}
     ${s.napaka && !s.podatki ? html`<${Napaka} besedilo=${sporocilo(s.napaka)} znova=${znova} />` : null}
-    ${s.podatki ? (naloge.length ? html`<ul class="dp-seznam">${naloge.map(n => html`<li key=${n.id}><${KarticaNaloge} naloga=${n} razdelek=${n.section_name} /></li>`)}</ul>`
-      : html`<div class="prazno"><strong>Trenutno ti ni dodeljeno nič.</strong><span>Tu se bodo pokazale odprte naloge, dodeljene tebi.</span></div>`) : null}
+    ${s.podatki ? (naloge.length ? html`<p class="opomba">Odprte naloge in podnaloge, dodeljene tebi. Najprej tiste z višjo prioriteto.</p>
+        <ul class="dp-seznam">${naloge.map(n => html`<li key=${n.id}><${KarticaNaloge} naloga=${n} razdelek=${n.section_name} /></li>`)}</ul>`
+      : html`<${Prazno} ikona="circle-check" naslov="Trenutno ti ni dodeljeno nič." besedilo="Ko ti vodja ali sodelavec dodeli nalogo ali podnalogo, se pokaže tukaj. Lahko pa sam ustvariš nalogo v enem od razdelkov.">
+          <a class="gumb gumb-sekundarni" href="#/">Odpri razdelke</a><//>`) : null}
   </div>`;
 }
 
-/* ---------- razdelek ---------- */
+/* ---------- razdelek: GLAVNE naloge (podnaloge so v podrobnosti glavne) ---------- */
 export function Razdelek({ id, sirok, osvezi }) {
   const [s, znova, nastavi] = useKlic(() => send(`/workspace/sections/${idPoti(id)}`), [id]);
   const [filter, setFilter] = useState("all");
@@ -91,7 +98,8 @@ export function Razdelek({ id, sirok, osvezi }) {
   const [napakaStatusa, setNapakaStatusa] = useState("");
   const d = s.podatki;
   const razdelek = d && d.section;
-  const naloge = d && Array.isArray(d.tasks) ? d.tasks : [];
+  /* Pogodba #461: GET sections vrne samo glavne naloge. Star backend lahko vrne tudi podnaloge - te tu ne kazemo. */
+  const naloge = d && Array.isArray(d.tasks) ? d.tasks.filter(n => n.parent_task_id == null) : [];
   const clani = d && Array.isArray(d.members) ? d.members : [];
   const stevila = Object.fromEntries(STATUSI.map(k => [k, naloge.filter(n => n.status === k).length]));
   const nacela = razdelek && razdelek.principles ? String(razdelek.principles).split(/\r?\n/).map(x => x.trim()).filter(Boolean) : [];
@@ -109,11 +117,14 @@ export function Razdelek({ id, sirok, osvezi }) {
 
   if (s.nalaga && !d) return html`<div class="zaslon"><${Glava} nazaj="#/" /><${Nalaganje} /></div>`;
   if (!d) return html`<div class="zaslon"><${Glava} nazaj="#/" />${s.napaka && s.napaka.status === 404
-    ? html`<div class="prazno"><strong>To ni več na voljo.</strong><a class="gumb-siv" href="#/">Nazaj</a></div>`
+    ? html`<${Prazno} naslov="To ni več na voljo." besedilo="Razdelek je bil odstranjen ali nimaš več dostopa."><a class="gumb gumb-sekundarni" href="#/">Nazaj</a><//>`
     : html`<${Napaka} besedilo=${s.napaka ? sporocilo(s.napaka) : ""} znova=${znova} />`}</div>`;
 
+  const gumbNova = html`<button type="button" class=${"gumb gumb-glavni" + (sirok ? "" : " polna")} onClick=${() => setNova(true)}><${Ikona} ime="plus" velikost=${18} /> Nova naloga</button>`;
+  const lead = razdelek.level === "lead" ? html`<span class="oznaka-vloge-cip lastnik">Vodja</span>` : null;
+
   return html`<div class=${"zaslon" + (sirok ? " siroko" : "")}>
-    <${Glava} nazaj=${sirok ? null : "#/"} naslov=${razdelek.name} desno=${razdelek.level === "lead" ? html`<span class="oznaka-vloge-cip lastnik">Vodja</span>` : null} />
+    <${Glava} nazaj=${sirok ? null : "#/"} naslov=${razdelek.name} desno=${html`${lead}${sirok ? gumbNova : null}`} />
     <section class="dp-o-razdelku">
       <button type="button" class="dp-zlozi" aria-expanded=${odprto} aria-controls="dp-o-razdelku" onClick=${() => setOdprto(!odprto)}>
         <span>O tem razdelku</span><${Ikona} ime=${odprto ? "chevron-down" : "chevron-right"} velikost=${18} razred="utisano" /></button>
@@ -123,41 +134,46 @@ export function Razdelek({ id, sirok, osvezi }) {
         ${!razdelek.description && !nacela.length ? html`<p class="utisano">Opisa še ni.</p>` : null}
       </div>
     </section>
-    <div class="dp-vrstica-ukrepov">
-      <button type="button" class="gumb-glavni" onClick=${() => setNova(true)}><${Ikona} ime="plus" velikost=${18} /> Nova naloga</button>
-    </div>
+    ${sirok ? null : html`<div class="dp-vrstica-ukrepov">${gumbNova}</div>`}
     ${sirok ? null : html`<div class="dp-filtri" role="group" aria-label="Filter po statusu">
       <button type="button" class="dp-filter" aria-pressed=${filter === "all"} onClick=${() => setFilter("all")}>Vse <b>${naloge.length}</b></button>
       ${STATUSI.map(k => html`<button type="button" key=${k} class="dp-filter" aria-pressed=${filter === k} onClick=${() => setFilter(k)}>${imeStatusa(k)} <b>${stevila[k]}</b></button>`)}
     </div>`}
     ${s.napaka || napakaStatusa ? html`<p class="napaka-besedilo" role="alert">${napakaStatusa || sporocilo(s.napaka)}</p>` : null}
-    ${sirok
+    ${!naloge.length ? html`<${Prazno} ikona="list-checks" naslov="V tem razdelku še ni nalog."
+        besedilo="Ustvari glavno nalogo, na primer dogodek ali projekt. V njej jo razdeliš na podnaloge, vsaki določiš nosilca, rok in prioriteto, glavna naloga pa kaže napredek.">
+        <button type="button" class="gumb gumb-sekundarni" onClick=${() => setNova(true)}><${Ikona} ime="plus" velikost=${18} /> Ustvari prvo nalogo</button><//>`
+      : sirok
       ? html`<div class="dp-kanban">${STATUSI.map(k => html`<section key=${k} class="dp-stolpec" aria-label=${imeStatusa(k)}>
           <h2>${imeStatusa(k)} <b>${stevila[k]}</b></h2>
-          <ul class="dp-seznam">${naloge.filter(n => n.status === k).map(n => html`<li key=${n.id}><${KarticaNaloge} kanban naloga=${n} spremeniStatus=${spremeniStatus} /></li>`)}</ul>
+          ${stevila[k] ? html`<ul class="dp-seznam">${naloge.filter(n => n.status === k).map(n => html`<li key=${n.id}><${KarticaNaloge} kanban naloga=${n} spremeniStatus=${spremeniStatus} /></li>`)}</ul>`
+            : html`<p class="dp-stolpec-prazen">Ni nalog</p>`}
         </section>`)}</div>`
       : prikaz.length ? html`<ul class="dp-seznam">${prikaz.map(n => html`<li key=${n.id}><${KarticaNaloge} naloga=${n} /></li>`)}</ul>`
-        : html`<div class="prazno"><strong>${naloge.length ? "Ni nalog s tem statusom." : "Nalog še ni."}</strong>${naloge.length ? null : html`<span>Ustvari prvo nalogo za ta razdelek.</span>`}</div>`}
+        : html`<${Prazno} ikona="inbox" naslov="Ni nalog s tem statusom." besedilo="Izberi drug status ali pokaži vse naloge v razdelku.">
+            <button type="button" class="gumb gumb-sekundarni" onClick=${() => setFilter("all")}>Pokaži vse</button><//>`}
     <${ObrazecNaloge} odprt=${nova} zapri=${() => setNova(false)} nacin="nova" razdelek=${razdelek.id} clani=${clani}
       ob=${n => { setNova(false); osvezi(); if (n && n.id != null) nastavi(z => z && ({ ...z, tasks: [n, ...(Array.isArray(z.tasks) ? z.tasks : [])] })); else znova(); }} />
   </div>`;
 }
 
-/* ---------- obrazec naloge (nova: naslov, opis, dodeli, rok, status; urejanje: naslov, opis, rok) ---------- */
+/* ---------- obrazec naloge (nova: naslov, opis, prioriteta, dodeli, rok, status; urejanje: naslov, opis, rok) ---------- */
 export function ObrazecNaloge({ odprt, zapri, nacin, razdelek, clani = [], naloga, ob }) {
   const uredi = nacin === "uredi";
+  const podnaloga = uredi && !!naloga && naloga.parent_task_id != null;
   const [naslov, setNaslov] = useState("");
   const [opis, setOpis] = useState("");
   const [dodeljen, setDodeljen] = useState("");
   const [rok, setRok] = useState("");
   const [status, setStatus] = useState("todo");
+  const [prio, setPrio] = useState("normal");
   const [tece, setTece] = useState(false);
   const [napaka, setNapaka] = useState("");
   const polja = useRef({});
   useEffect(() => {
     if (!odprt) return;
     setNaslov(uredi ? naloga.title || "" : ""); setOpis(uredi ? naloga.body || "" : "");
-    setRok(uredi ? String(naloga.due_date || "").slice(0, 10) : ""); setDodeljen(""); setStatus("todo"); setNapaka(""); setTece(false);
+    setRok(uredi ? String(naloga.due_date || "").slice(0, 10) : ""); setDodeljen(""); setStatus("todo"); setPrio("normal"); setNapaka(""); setTece(false);
   }, [odprt]);
   const fokus = k => { const el = polja.current[k]; if (el) el.focus(); };
   async function poslji(ev) {
@@ -175,20 +191,22 @@ export function ObrazecNaloge({ odprt, zapri, nacin, razdelek, clani = [], nalog
         if (opis.trim()) body.body = opis.trim();
         if (dodeljen) body.assignee_user_id = Number(dodeljen);
         if (rok) body.due_date = rok;
+        if (prio !== "normal") body.priority = prio;   // privzeto je normal: star backend ne dobi neznanega polja po nepotrebnem
         const r = await send(`/workspace/sections/${idPoti(razdelek)}/tasks`, { method: "POST", body });
-        ob(r && r.task ? { assignee: null, posts_count: 0, has_note: false, ...r.task } : null);
+        ob(r && r.task ? { assignee: null, posts_count: 0, has_note: false, priority: "normal", parent_task_id: null, ...r.task } : null);
       }
     } catch (e) {
       setNapaka(sporocilo(e)); setTece(false);
-      fokus(({ title: "title", body: "body", due_date: "rok", assignee_user_id: "dodeljen", status: "status" })[poljeNapake(e)] || "title");
+      fokus(({ title: "title", body: "body", due_date: "rok", assignee_user_id: "dodeljen", status: "status", priority: "prioriteta" })[poljeNapake(e)] || "title");
     }
   }
-  return html`<${List} odprt=${odprt} zapri=${zapri} naslov=${uredi ? "Uredi nalogo" : "Nova naloga"}>
+  return html`<${List} odprt=${odprt} zapri=${zapri} naslov=${uredi ? (podnaloga ? "Uredi podnalogo" : "Uredi nalogo") : "Nova naloga"}>
     <form class="obrazec" onSubmit=${poslji} noValidate>
       <label class="polje-oznaceno">Naslov
         <input type="text" maxlength="200" value=${naslov} ref=${el => { polja.current.title = el; }} onInput=${e => setNaslov(e.target.value)} autocomplete="off" /></label>
       <label class="polje-oznaceno">Opis
         <textarea maxlength="5000" value=${opis} ref=${el => { polja.current.body = el; }} onInput=${e => setOpis(e.target.value)}></textarea></label>
+      ${uredi ? null : html`<${PoljePrioritete} vrednost=${prio} ob=${setPrio} refFn=${el => { polja.current.prioriteta = el; }} />`}
       ${uredi ? null : html`<label class="polje-oznaceno">Dodeli
         <select value=${dodeljen} ref=${el => { polja.current.dodeljen = el; }} onChange=${e => setDodeljen(e.target.value)}>
           <option value="">Nedodeljeno</option>
@@ -201,7 +219,7 @@ export function ObrazecNaloge({ odprt, zapri, nacin, razdelek, clani = [], nalog
           ${STATUSI.map(k => html`<option key=${k} value=${k}>${imeStatusa(k)}</option>`)}
         </select></label>`}
       <p class="napaka-besedilo" role="alert">${napaka}</p>
-      <button type="submit" class="gumb-glavni" disabled=${tece}>${tece ? "Shranjujem …" : uredi ? "Shrani" : "Ustvari nalogo"}</button>
+      <button type="submit" class="gumb gumb-glavni polna" disabled=${tece}>${tece ? "Shranjujem …" : uredi ? "Shrani" : "Ustvari nalogo"}</button>
     </form>
   <//>`;
 }

@@ -145,6 +145,8 @@ export function sporocilo(e) {
         case "links": return "Preveri povezave: največ 5, vsaka se začne s http:// ali https://.";
         case "images": return "Preveri slike: največ 4.";
         case "due_date": return "Vnesi veljaven datum.";
+        case "priority": return "Izberi prioriteto: Nizka, Normalna, Visoka ali Nujno.";
+        case "parent_task_id": return "Podnaloge ni mogoče dodati: glavna naloga ni več na voljo ali ima že največ 100 podnalog.";
         default: return "Preveri vnos in poskusi znova.";
       }
     }
