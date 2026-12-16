@@ -1,14 +1,15 @@
 /* Ena naloga: status, dodeljeni, rok, casovnica objav (opomba vodje / oddano delo / status / komentar) in sestavljalnik.
    Podatki gredo v DOM samo prek htm predloge; povezave samo http(s), slike samo https://res.cloudinary.com. */
 import { html, useEffect, useRef, useState } from "./lib.js";
-import { send, sporocilo, naloziNaCloudinary, pomanjsajSliko } from "./api.js";
+import { send, sporocilo, polje as poljeNapake, naloziNaCloudinary, pomanjsajSliko } from "./api.js";
 import { useSeja } from "./seja.js";
-import { Ikona, Nalaganje, Napaka, List } from "./ui.js";
-import { Glava, ObrazecNaloge } from "./razdelek.js";
-import { STATUSI, imeStatusa, ime, idPoti, napisRoka, napisCasa, jePretecen, varnaPovezava, varnaSlika, domena, manjsa, useKlic } from "./delo.js";
+import { Ikona, Nalaganje, Napaka, List, Prazno, ZnackaPrioritete, Napredek, PoljePrioritete } from "./ui.js";
+import { Glava, ObrazecNaloge, mnozina } from "./razdelek.js";
+import { STATUSI, PRIORITETE, imeStatusa, imePrioritete, prioriteta, napredek, nadrejena, ime, idPoti, napisRoka, napisCasa, jePretecen, varnaPovezava, varnaSlika, domena, manjsa, useKlic } from "./delo.js";
 
 const NAJVEC_POVEZAV = 5;
 const NAJVEC_SLIK = 4;
+const OPISI_PRIORITET = { urgent: "Zdaj, pred vsem drugim.", high: "Pred navadnimi nalogami.", normal: "Običajen vrstni red.", low: "Ko je čas." };
 
 export function Naloga({ id, osvezi }) {
   const { me } = useSeja();
@@ -16,14 +17,19 @@ export function Naloga({ id, osvezi }) {
   const d = s.podatki;
   const naloga = d && d.task;
   const objave = d && Array.isArray(d.posts) ? d.posts : [];
+  const podnaloge = d && Array.isArray(d.subtasks) ? d.subtasks : [];
   const can = (d && d.can) || {};
   const [tece, setTece] = useState(false);
   const [napaka, setNapaka] = useState("");
   const [urejam, setUrejam] = useState(false);
   const [dodeljujem, setDodeljujem] = useState(false);
+  const [prioritetaOdprta, setPrioritetaOdprta] = useState(false);
   const [brisem, setBrisem] = useState(false);
   const [brisemObjavo, setBrisemObjavo] = useState(null);
-  const nazaj = naloga && naloga.section_id != null ? "#/razdelek/" + idPoti(naloga.section_id) : "#/";
+  /* Podnaloga ima nadrejeno (parent: { id, title }); glavna (ali star backend brez polj) je glavna. */
+  const jePodnaloga = !!naloga && naloga.parent_task_id != null;
+  const glavna = naloga ? (nadrejena(d) || nadrejena(naloga) || (jePodnaloga ? { id: naloga.parent_task_id, title: "Glavna naloga" } : null)) : null;
+  const nazaj = glavna ? "#/naloga/" + idPoti(glavna.id) : naloga && naloga.section_id != null ? "#/razdelek/" + idPoti(naloga.section_id) : "#/";
 
   async function ukrep(klic) {
     setTece(true); setNapaka("");
@@ -32,6 +38,7 @@ export function Naloga({ id, osvezi }) {
   }
   const spremeniStatus = status => ukrep(async () => { await send(`/workspace/tasks/${idPoti(id)}`, { method: "PATCH", body: { status } }); znova(); osvezi(); });
   const dodeli = uid => ukrep(async () => { await send(`/workspace/tasks/${idPoti(id)}`, { method: "PATCH", body: { assignee_user_id: uid } }); setDodeljujem(false); znova(); osvezi(); });
+  const spremeniPrioriteto = async p => { await send(`/workspace/tasks/${idPoti(id)}`, { method: "PATCH", body: { priority: p } }); setPrioritetaOdprta(false); znova(); osvezi(); };
   const izbrisi = () => ukrep(async () => { await send(`/workspace/tasks/${idPoti(id)}`, { method: "DELETE" }); setBrisem(false); osvezi(); location.hash = nazaj; });
   const izbrisiObjavo = p => ukrep(async () => {
     await send(`/workspace/posts/${idPoti(p.id)}`, { method: "DELETE" });
@@ -42,14 +49,17 @@ export function Naloga({ id, osvezi }) {
 
   if (s.nalaga && !d) return html`<div class="zaslon"><${Glava} nazaj="#/" /><${Nalaganje} /></div>`;
   if (!d) return html`<div class="zaslon"><${Glava} nazaj="#/" />${s.napaka && s.napaka.status === 404
-    ? html`<div class="prazno"><strong>To ni več na voljo.</strong><a class="gumb-siv" href="#/">Nazaj</a></div>`
+    ? html`<${Prazno} naslov="To ni več na voljo." besedilo="Naloga je bila izbrisana ali nimaš več dostopa."><a class="gumb gumb-sekundarni" href="#/">Nazaj</a><//>`
     : html`<${Napaka} besedilo=${s.napaka ? sporocilo(s.napaka) : ""} znova=${znova} />`}</div>`;
   const pretecen = jePretecen(naloga.due_date, naloga.status);
+  const vrsta = jePodnaloga ? "podnalogo" : "nalogo";
 
   return html`<div class="zaslon naloga">
     <${Glava} nazaj=${nazaj} />
-    ${naloga.section_name ? html`<a class="povezava-modra" href=${nazaj}>${naloga.section_name}</a>` : null}
+    ${glavna ? html`<a class="povezava-modra drobtinica" href=${nazaj}><${Ikona} ime="arrow-left" velikost=${16} /><span>${glavna.title}</span></a>`
+      : naloga.section_name ? html`<a class="povezava-modra drobtinica" href=${nazaj}>${naloga.section_name}</a>` : null}
     <h1 class="dp-h1">${naloga.title}</h1>
+    <p class="dp-vrsta-naloge">${jePodnaloga ? "Podnaloga" : "Glavna naloga"}${jePodnaloga && naloga.section_name ? " · " + naloga.section_name : ""}</p>
 
     <div class="dp-vrste dp-statusi" role="group" aria-label="Status">
       ${STATUSI.map(k => html`<button type="button" key=${k} class="dp-izbira" aria-pressed=${naloga.status === k}
@@ -57,17 +67,21 @@ export function Naloga({ id, osvezi }) {
     </div>
 
     <dl class="dp-podatki">
+      <div><dt>Prioriteta</dt><dd><${ZnackaPrioritete} naloga=${naloga} />
+        ${can.edit && naloga.priority !== undefined ? html`<button type="button" class="gumb gumb-tih majhen modro" aria-label="Spremeni prioriteto" onClick=${() => setPrioritetaOdprta(true)}>Spremeni</button>` : null}</dd></div>
       <div><dt>Dodeljeno</dt><dd>${naloga.assignee ? ime(naloga.assignee) : "Nedodeljeno"}
-        <button type="button" class="dp-uredi" onClick=${() => setDodeljujem(true)}>Spremeni</button></dd></div>
+        <button type="button" class="gumb gumb-tih majhen modro" aria-label="Spremeni dodeljenega" onClick=${() => setDodeljujem(true)}>Spremeni</button></dd></div>
       <div><dt>Rok</dt><dd class=${pretecen ? "dp-pretecen" : ""}>${naloga.due_date ? napisRoka(naloga.due_date) + (pretecen ? " · Zamuja" : "") : "Brez roka"}</dd></div>
       ${naloga.created_by ? html`<div><dt>Ustvaril(-a)</dt><dd>${ime(naloga.created_by)}${naloga.created_at ? " · " + napisCasa(naloga.created_at) : ""}</dd></div>` : null}
     </dl>
     ${naloga.body ? html`<p class="dp-besedilo">${naloga.body}</p>` : null}
     ${napaka ? html`<p class="napaka-besedilo" role="alert">${napaka}</p>` : null}
     ${can.edit || can.delete ? html`<div class="dp-ukrepi">
-      ${can.edit ? html`<button type="button" class="gumb-siv majhen" onClick=${() => setUrejam(true)}><${Ikona} ime="pencil" velikost=${16} /> Uredi</button>` : null}
-      ${can.delete ? html`<button type="button" class="gumb-siv majhen dp-rdec" onClick=${() => setBrisem(true)}><${Ikona} ime="trash" velikost=${16} /> Izbriši nalogo</button>` : null}
+      ${can.edit ? html`<button type="button" class="gumb gumb-sekundarni majhen" onClick=${() => setUrejam(true)}><${Ikona} ime="pencil" velikost=${16} /> Uredi</button>` : null}
+      ${can.delete ? html`<button type="button" class="gumb gumb-tih majhen dp-rdec" onClick=${() => setBrisem(true)}><${Ikona} ime="trash" velikost=${16} /> Izbriši ${vrsta}</button>` : null}
     </div>` : null}
+
+    ${jePodnaloga || !(Array.isArray(d.subtasks) || naloga.subtasks_total !== undefined) ? null : html`<${Podnaloge} glavna=${naloga} podnaloge=${podnaloge} nastavi=${nastavi} znova=${znova} osvezi=${osvezi} />`}
 
     <h2 class="dp-h2">Dejavnost</h2>
     ${objave.length ? html`<ul class="dp-casovnica">${objave.map(p => html`<li key=${p.id}>
@@ -78,19 +92,159 @@ export function Naloga({ id, osvezi }) {
       else znova();
     }} />
 
-    <${ObrazecNaloge} odprt=${urejam} zapri=${() => setUrejam(false)} nacin="uredi" naloga=${naloga} ob=${() => { setUrejam(false); znova(); }} />
+    <${ObrazecNaloge} odprt=${urejam} zapri=${() => setUrejam(false)} nacin="uredi" naloga=${naloga} ob=${() => { setUrejam(false); znova(); osvezi(); }} />
     <${IzbiraDodeljenega} odprt=${dodeljujem} zapri=${() => setDodeljujem(false)} razdelek=${naloga.section_id}
       trenutni=${naloga.assignee ? String(naloga.assignee.user_id) : ""} izberi=${dodeli} zaseden=${tece} />
-    <${List} odprt=${brisem} zapri=${() => setBrisem(false)} naslov="Izbrišem to nalogo?">
-      <p class="besedilo-opis">Naloga in njene objave bodo odstranjene za vse.</p>
-      <button type="button" class="gumb-rdec" disabled=${tece} onClick=${izbrisi}>Izbriši nalogo</button>
-      <button type="button" class="gumb-siv" onClick=${() => setBrisem(false)}>Prekliči</button>
+    <${IzbiraPrioritete} odprt=${prioritetaOdprta} zapri=${() => setPrioritetaOdprta(false)} trenutna=${prioriteta(naloga)} izberi=${spremeniPrioriteto} />
+    <${List} odprt=${brisem} zapri=${() => setBrisem(false)} naslov=${jePodnaloga ? "Izbrišem to podnalogo?" : "Izbrišem to nalogo?"}>
+      <p class="besedilo-opis">${jePodnaloga ? "Podnaloga in njene objave bodo odstranjene za vse."
+        : podnaloge.length ? `Naloga, njene podnaloge (${podnaloge.length}) in vse objave bodo odstranjene za vse.` : "Naloga in njene objave bodo odstranjene za vse."}</p>
+      <button type="button" class="gumb gumb-nevaren polna" disabled=${tece} onClick=${izbrisi}>Izbriši ${vrsta}</button>
+      <button type="button" class="gumb gumb-sekundarni polna" onClick=${() => setBrisem(false)}>Prekliči</button>
     <//>
     <${List} odprt=${!!brisemObjavo} zapri=${() => setBrisemObjavo(null)} naslov="Izbrišem to objavo?">
-      <button type="button" class="gumb-rdec" disabled=${tece} onClick=${() => brisemObjavo && izbrisiObjavo(brisemObjavo)}>Izbriši objavo</button>
-      <button type="button" class="gumb-siv" onClick=${() => setBrisemObjavo(null)}>Prekliči</button>
+      <button type="button" class="gumb gumb-nevaren polna" disabled=${tece} onClick=${() => brisemObjavo && izbrisiObjavo(brisemObjavo)}>Izbriši objavo</button>
+      <button type="button" class="gumb gumb-sekundarni polna" onClick=${() => setBrisemObjavo(null)}>Prekliči</button>
     <//>
   </div>`;
+}
+
+/* ---------- podnaloge glavne naloge: seznam, hiter preklop done <-> todo, dodajanje na mestu ---------- */
+function Podnaloge({ glavna, podnaloge, nastavi, znova, osvezi }) {
+  const [zasedene, setZasedene] = useState([]);
+  const [napaka, setNapaka] = useState("");
+  const [dodajam, setDodajam] = useState(false);
+  /* Seznam je vir resnice (preklop se pokaze takoj); ce ga ni (star backend), se uporabijo stevci iz glavne naloge. */
+  const iz = napredek(glavna);
+  const skupaj = podnaloge.length || iz.skupaj;
+  const narejeno = podnaloge.length ? podnaloge.filter(p => p.status === "done").length : iz.narejeno;
+
+  async function preklopi(p) {
+    if (zasedene.includes(p.id)) return;
+    const nov = p.status === "done" ? "todo" : "done";
+    setNapaka(""); setZasedene(z => [...z, p.id]);
+    nastavi(z => z && ({ ...z, subtasks: (Array.isArray(z.subtasks) ? z.subtasks : []).map(x => (x.id === p.id ? { ...x, status: nov } : x)) }));
+    try { await send(`/workspace/tasks/${idPoti(p.id)}`, { method: "PATCH", body: { status: nov } }); osvezi(); }
+    catch (e) { setNapaka(sporocilo(e)); znova(); }
+    setZasedene(z => z.filter(x => x !== p.id));
+  }
+
+  return html`<section class="dp-podnaloge" aria-labelledby="dp-podnaloge-naslov">
+    <div class="dp-podnaloge-glava">
+      <h2 class="dp-h2" id="dp-podnaloge-naslov">Podnaloge</h2>
+      ${skupaj ? html`<span class="dp-podnaloge-stevilo">${narejeno} od ${skupaj} narejenih</span>` : null}
+    </div>
+    <${Napredek} skupaj=${skupaj} narejeno=${narejeno} razred="velik" />
+    ${napaka ? html`<p class="napaka-besedilo" role="alert">${napaka}</p>` : null}
+    ${podnaloge.length ? html`<ul class="dp-podnaloge-seznam">${podnaloge.map(p => {
+      const gotova = p.status === "done";
+      const pretecena = jePretecen(p.due_date, p.status);
+      const objav = Number(p.posts_count) || 0;
+      return html`<li key=${p.id} class=${"dp-podnaloga" + (gotova ? " gotova" : "")}>
+        <button type="button" role="checkbox" aria-checked=${gotova} class="kljukica" disabled=${zasedene.includes(p.id)}
+          aria-label=${(gotova ? "Vrni med nedokončane: " : "Označi kot narejeno: ") + p.title} onClick=${() => preklopi(p)}><span class="kljukica-polje"><${Ikona} ime="check" velikost=${16} /></span></button>
+        <a class="dp-podnaloga-povezava" href=${"#/naloga/" + idPoti(p.id)}>
+          <span class="dp-podnaloga-naslov">${p.title}</span>
+          <span class="dp-meta">
+            <${ZnackaPrioritete} naloga=${p} />
+            ${gotova ? null : html`<span class=${"dp-status dp-status-" + p.status}>${imeStatusa(p.status)}</span>`}
+            <span class="dp-meta-vrstica"><${Ikona} ime="user" velikost=${13} />${p.assignee ? ime(p.assignee) : "Nedodeljeno"}</span>
+            ${p.due_date ? html`<span class=${"dp-meta-vrstica" + (pretecena ? " dp-pretecen" : "")}><${Ikona} ime="calendar" velikost=${13} />${pretecena ? "Zamuja · " : "Rok "}${napisRoka(p.due_date)}</span>` : null}
+            ${objav ? html`<span>${objav} ${mnozina(objav, "objava", "objavi", ["objave", "objav"])}</span>` : null}
+          </span>
+        </a>
+      </li>`; })}</ul>` : null}
+    ${!podnaloge.length && !dodajam ? html`<${Prazno} ikona="list-checks" naslov="Ta naloga še nima podnalog."
+        besedilo="Razdeli jo na manjše korake. Vsaka podnaloga ima svojega nosilca, rok, prioriteto in objave, glavna naloga pa kaže napredek.">
+        <button type="button" class="gumb gumb-sekundarni" onClick=${() => setDodajam(true)}><${Ikona} ime="plus" velikost=${16} /> Dodaj podnalogo</button><//>` : null}
+    ${dodajam ? html`<${DodajPodnalogo} glavna=${glavna} zapri=${() => setDodajam(false)}
+      ob=${p => { if (p && p.id != null) nastavi(z => z && ({ ...z, subtasks: [...(Array.isArray(z.subtasks) ? z.subtasks : []), p] })); osvezi(); znova(); }} />`
+      : podnaloge.length ? html`<button type="button" class="gumb gumb-sekundarni dp-dodaj-podnalogo" onClick=${() => setDodajam(true)}><${Ikona} ime="plus" velikost=${16} /> Dodaj podnalogo</button>` : null}
+  </section>`;
+}
+
+/* Obrazec na mestu: naslov, dodeljeni, prioriteta, rok. Clani razdelka se nalozijo sele ob odprtju. Ostane odprt za hitro dodajanje vec podnalog. */
+function DodajPodnalogo({ glavna, zapri, ob }) {
+  const [naslov, setNaslov] = useState("");
+  const [dodeljen, setDodeljen] = useState("");
+  const [prio, setPrio] = useState("normal");
+  const [rok, setRok] = useState("");
+  const [clani, setClani] = useState({ nalaga: true, napaka: false, seznam: [] });
+  const [tece, setTece] = useState(false);
+  const [napaka, setNapaka] = useState("");
+  const [dodano, setDodano] = useState("");
+  const polja = useRef({});
+  useEffect(() => {
+    let zivo = true;
+    send(`/workspace/sections/${idPoti(glavna.section_id)}`)
+      .then(r => { if (zivo) setClani({ nalaga: false, napaka: false, seznam: Array.isArray(r && r.members) ? r.members : [] }); })
+      .catch(() => { if (zivo) setClani({ nalaga: false, napaka: true, seznam: [] }); });
+    if (polja.current.naslov) polja.current.naslov.focus();
+    return () => { zivo = false; };
+  }, [glavna.id]);
+  const fokus = k => { const el = polja.current[k]; if (el) el.focus(); };
+  async function poslji(ev) {
+    ev.preventDefault();
+    if (tece) return;
+    const n = naslov.trim();
+    setDodano("");
+    if (!n) { setNapaka("Vnesi naslov podnaloge (največ 200 znakov)."); return fokus("naslov"); }
+    setTece(true); setNapaka("");
+    const body = { title: n, parent_task_id: glavna.id };
+    if (dodeljen) body.assignee_user_id = Number(dodeljen);
+    if (prio !== "normal") body.priority = prio;
+    if (rok) body.due_date = rok;
+    try {
+      const r = await send(`/workspace/sections/${idPoti(glavna.section_id)}/tasks`, { method: "POST", body });
+      setNaslov(""); setDodano(`Podnaloga »${n}« je dodana.`);
+      ob(r && r.task ? { assignee: null, posts_count: 0, has_note: false, status: "todo", priority: "normal", ...r.task } : null);
+      fokus("naslov");
+    } catch (e) {
+      setNapaka(sporocilo(e));
+      fokus(({ title: "naslov", due_date: "rok", assignee_user_id: "dodeljen", priority: "prioriteta" })[poljeNapake(e)] || "naslov");
+    }
+    setTece(false);
+  }
+  return html`<form class="dp-nova-podnaloga" onSubmit=${poslji} noValidate aria-label="Nova podnaloga">
+    <label class="polje-oznaceno">Naslov podnaloge
+      <input type="text" maxlength="200" autocomplete="off" value=${naslov} ref=${el => { polja.current.naslov = el; }} onInput=${e => setNaslov(e.target.value)} /></label>
+    <div class="polji-vrsta">
+      <label class="polje-oznaceno">Dodeljeno
+        <select value=${dodeljen} disabled=${clani.nalaga} ref=${el => { polja.current.dodeljen = el; }} onChange=${e => setDodeljen(e.target.value)}>
+          <option value="">Nedodeljeno</option>
+          ${clani.seznam.map(c => html`<option key=${c.user_id} value=${String(c.user_id)}>${ime(c)}</option>`)}
+        </select></label>
+      <${PoljePrioritete} vrednost=${prio} ob=${setPrio} refFn=${el => { polja.current.prioriteta = el; }} />
+      <label class="polje-oznaceno">Rok
+        <input type="date" value=${rok} ref=${el => { polja.current.rok = el; }} onInput=${e => setRok(e.target.value)} /></label>
+    </div>
+    ${clani.napaka ? html`<p class="opomba">Članov razdelka ni bilo mogoče naložiti. Podnalogo lahko dodaš brez nosilca.</p>` : null}
+    <p class="napaka-besedilo" role="alert">${napaka}</p>
+    <p class="opomba dp-dodano-sporocilo" role="status">${dodano}</p>
+    <div class="dp-ukrepi">
+      <button type="submit" class="gumb gumb-sekundarni" disabled=${tece}>${tece ? "Dodajam …" : "Dodaj podnalogo"}</button>
+      <button type="button" class="gumb gumb-tih" onClick=${zapri}>Zapri</button>
+    </div>
+  </form>`;
+}
+
+/* ---------- izbira prioritete (avtor ali vodja): napaka ostane v listu ---------- */
+function IzbiraPrioritete({ odprt, zapri, trenutna, izberi }) {
+  const [tece, setTece] = useState(false);
+  const [napaka, setNapaka] = useState("");
+  useEffect(() => { if (odprt) { setNapaka(""); setTece(false); } }, [odprt]);
+  async function izberiP(p) {
+    if (p === trenutna) return zapri();
+    setTece(true); setNapaka("");
+    try { await izberi(p); } catch (e) { setNapaka(sporocilo(e)); }
+    setTece(false);
+  }
+  return html`<${List} odprt=${odprt} zapri=${zapri} naslov="Prioriteta">
+    ${PRIORITETE.map(p => html`<button type="button" key=${p} class=${"izbira-vloge" + (p === trenutna ? " izbrana" : "")} aria-pressed=${p === trenutna} disabled=${tece} onClick=${() => izberiP(p)}>
+      <span class="kv-besedilo"><strong>${imePrioritete(p)}</strong><span>${OPISI_PRIORITET[p]}</span></span>
+      <${Ikona} ime=${p === trenutna ? "circle-check" : "circle"} velikost=${20} razred=${p === trenutna ? "modra" : "utisano"} /></button>`)}
+    <p class="napaka-besedilo" role="alert">${napaka}</p>
+  <//>`;
 }
 
 /* ---------- izbira dodeljenega: clani razdelka se nalozijo sele ob odprtju ---------- */
@@ -140,6 +294,7 @@ function Objava({ objava: p, lahkoBrise, brisi }) {
     const m = p.meta || {};
     let vrstica;
     if (m.field === "status" && STATUSI.includes(m.to)) vrstica = `${avtor} je premaknil(-a) nalogo v: ${imeStatusa(m.to)}`;
+    else if (m.field === "priority" && PRIORITETE.includes(m.from) && PRIORITETE.includes(m.to)) vrstica = `Prioriteta: ${imePrioritete(m.from)} → ${imePrioritete(m.to)} · ${avtor}`;
     else if (m.field === "assignee") vrstica = m.to ? `${avtor} je nalogo dodelil(-a): @${m.to}` : `${avtor} je odstranil(-a) dodeljenega`;
     else vrstica = `${avtor} je posodobil(-a) nalogo`;
     return html`<div class="dp-sistem"><${Ikona} ime="refresh-cw" velikost=${13} /><span>${vrstica}</span><time dateTime=${p.created_at}>${cas}</time>
@@ -237,7 +392,7 @@ function Sestavljalnik({ idNaloge, lahkoOpomba, ob }) {
           <input type="url" inputmode="url" autocapitalize="off" autocomplete="off" spellcheck="false" value=${novaPovezava} maxlength="500"
             ref=${el => { polja.current.povezava = el; }} onInput=${e => setNovaPovezava(e.target.value)}
             onKeyDown=${e => { if (e.key === "Enter") { e.preventDefault(); dodajPovezavo(); } }} />
-          <button type="button" class="gumb-siv majhen" onClick=${dodajPovezavo} disabled=${povezave.length >= NAJVEC_POVEZAV}>Dodaj</button>
+          <button type="button" class="gumb gumb-sekundarni majhen" onClick=${dodajPovezavo} disabled=${povezave.length >= NAJVEC_POVEZAV}>Dodaj</button>
         </span></label>
       ${povezave.length ? html`<ul class="dp-dodano">${povezave.map(h => html`<li key=${h}>
         <span class="dp-dodano-besedilo">${domena(h)}</span>
@@ -246,7 +401,7 @@ function Sestavljalnik({ idNaloge, lahkoOpomba, ob }) {
 
     <div class="dp-skupina">
       <input type="file" accept="image/*" multiple hidden ref=${vnosSlike} onChange=${izberiSliko} />
-      <button type="button" class="gumb-siv majhen dp-gumb-slika" disabled=${nalagam || slike.length >= NAJVEC_SLIK} onClick=${() => vnosSlike.current && vnosSlike.current.click()}>
+      <button type="button" class="gumb gumb-sekundarni majhen dp-gumb-slika" disabled=${nalagam || slike.length >= NAJVEC_SLIK} onClick=${() => vnosSlike.current && vnosSlike.current.click()}>
         ${nalagam ? html`<span class="vrtavka majhna"></span>` : html`<${Ikona} ime="image" velikost=${16} />`} ${nalagam ? "Nalagam …" : "Dodaj sliko"}</button>
       ${slike.length ? html`<ul class="dp-slike dp-slike-dodane">${slike.map((h, i) => html`<li key=${h}>
         <img src=${manjsa(h, 300)} alt=${"Priložena slika " + (i + 1)} />
@@ -254,6 +409,6 @@ function Sestavljalnik({ idNaloge, lahkoOpomba, ob }) {
     </div>
 
     <p class="napaka-besedilo" role="alert">${napaka}</p>
-    <button type="submit" class="gumb-glavni" disabled=${tece || nalagam}>${tece ? "Pošiljam …" : "Objavi"}</button>
+    <button type="submit" class="gumb gumb-glavni polna" disabled=${tece || nalagam}>${tece ? "Pošiljam …" : "Objavi"}</button>
   </form>`;
 }

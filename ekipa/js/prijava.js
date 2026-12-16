@@ -51,9 +51,9 @@ export function Prijava() {
     <div class="prijava-kartica">
       <h1>Ekipa Outly</h1>
       <p class="utisano">Delovni prostor ekipe. Prijavi se z računom Outly.</p>
-      <div class="dp-vrste" role="group" aria-label="Način prijave">
-        <button type="button" class="dp-izbira" aria-pressed=${nacin === "geslo"} onClick=${() => preklopi("geslo")}>Geslo</button>
-        <button type="button" class="dp-izbira" aria-pressed=${nacin === "koda"} onClick=${() => preklopi("koda")}>Koda iz maila</button>
+      <div class="segmenti" role="group" aria-label="Način prijave">
+        <button type="button" class="segment" aria-pressed=${nacin === "geslo"} onClick=${() => preklopi("geslo")}>Geslo</button>
+        <button type="button" class="segment" aria-pressed=${nacin === "koda"} onClick=${() => preklopi("koda")}>Koda iz maila</button>
       </div>
       ${sejaSporocilo ? html`<p class="opomba" role="alert">${sejaSporocilo}</p>` : null}
       ${nacin === "geslo" ? html`<form class="obrazec" onSubmit=${prijaviGeslo} noValidate>
@@ -62,20 +62,20 @@ export function Prijava() {
         <label class="polje-oznaceno">Geslo
           <input type="password" autocomplete="current-password" value=${geslo} ref=${poljeGeslo} onInput=${e => setGeslo(e.target.value)} /></label>
         <p class="napaka-besedilo" role="alert">${napaka}</p>
-        <button type="submit" class="gumb-glavni" disabled=${tece}>${tece ? "Prijavljam …" : "Prijava"}</button>
+        <button type="submit" class="gumb gumb-glavni polna" disabled=${tece}>${tece ? "Prijavljam …" : "Prijava"}</button>
       </form>` : korak === "mail" ? html`<form class="obrazec" onSubmit=${posljiKodo} noValidate>
         <label class="polje-oznaceno">E-naslov
           <input type="email" autocomplete="email" inputmode="email" autocapitalize="off" spellcheck="false" value=${email} ref=${poljeEmail} onInput=${e => setEmail(e.target.value)} /></label>
         <p class="opomba">Za prijavo brez gesla (tudi če imaš račun prek Googla ali Appla) ti pošljemo kodo.</p>
         <p class="napaka-besedilo" role="alert">${napaka}</p>
-        <button type="submit" class="gumb-glavni" disabled=${tece}>${tece ? "Pošiljam …" : "Pošlji kodo"}</button>
+        <button type="submit" class="gumb gumb-glavni polna" disabled=${tece}>${tece ? "Pošiljam …" : "Pošlji kodo"}</button>
       </form>` : html`<form class="obrazec" onSubmit=${potrdiKodo} noValidate>
         <p class="opomba" role="status">${info}</p>
         <label class="polje-oznaceno">Koda iz maila
           <input type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="12" class="koda" value=${koda} ref=${poljeKoda} onInput=${e => setKoda(e.target.value)} /></label>
         <p class="napaka-besedilo" role="alert">${napaka}</p>
-        <button type="submit" class="gumb-glavni" disabled=${tece}>${tece ? "Preverjam …" : "Prijava"}</button>
-        <button type="button" class="povezava-gumb" onClick=${() => { setKorak("mail"); setKoda(""); setNapaka(""); }}>Drug e-naslov ali nova koda</button>
+        <button type="submit" class="gumb gumb-glavni polna" disabled=${tece}>${tece ? "Preverjam …" : "Prijava"}</button>
+        <button type="button" class="gumb gumb-tih polna" onClick=${() => { setKorak("mail"); setKoda(""); setNapaka(""); }}>Drug e-naslov ali nova koda</button>
       </form>`}
       <p class="opomba">Računa tu ni mogoče ustvariti. Ustvari ga v aplikaciji Outly, dostop do razdelkov pa ti nastavi administrator.</p>
     </div>

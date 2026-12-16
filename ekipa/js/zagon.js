@@ -34,7 +34,7 @@
     var kartica = document.createElement("div"); kartica.className = "prazno"; kartica.setAttribute("role", "alert");
     var naslov = document.createElement("strong"); naslov.textContent = "Strani ni bilo mogoče naložiti.";
     var besedilo = document.createElement("span"); besedilo.textContent = "Po posodobitvi se je morda pomešala stara in nova koda. Osveži stran.";
-    var gumb = document.createElement("button"); gumb.type = "button"; gumb.className = "gumb-siv"; gumb.textContent = "Osveži";
+    var gumb = document.createElement("button"); gumb.type = "button"; gumb.className = "gumb gumb-sekundarni"; gumb.textContent = "Osveži";
     gumb.addEventListener("click", function () {
       gumb.disabled = true; gumb.textContent = "Osvežujem …";
       prenesiVse().then(function () { location.reload(); }, function () { location.reload(); });
