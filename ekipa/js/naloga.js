@@ -5,6 +5,7 @@ import { send, sporocilo, polje as poljeNapake, naloziNaCloudinary, pomanjsajSli
 import { useSeja } from "./seja.js";
 import { Ikona, Nalaganje, Napaka, List, Prazno, ZnackaPrioritete, Napredek, PoljePrioritete } from "./ui.js";
 import { Glava, ObrazecNaloge, mnozina } from "./razdelek.js";
+import { preberiNalogo, useObvestila } from "./obvestila.js";
 import { STATUSI, PRIORITETE, imeStatusa, imePrioritete, prioriteta, napredek, nadrejena, ime, idPoti, napisRoka, napisCasa, jePretecen, varnaPovezava, varnaSlika, domena, manjsa, useKlic } from "./delo.js";
 
 const NAJVEC_POVEZAV = 5;
@@ -19,6 +20,15 @@ export function Naloga({ id, osvezi }) {
   const objave = d && Array.isArray(d.posts) ? d.posts : [];
   const podnaloge = d && Array.isArray(d.subtasks) ? d.subtasks : [];
   const can = (d && d.can) || {};
+  /* Odprta naloga = njena obvestila so prebrana. Ob novem obvestilu za to nalogo (sodelavec je pravkar kaj dodal) se vsebina osvezi. */
+  const { seznam } = useObvestila();
+  const novo = (seznam || []).find(n => !n.read && String(n.task.id) === String(id));
+  const gledam = useRef(null);   // id naloge, katere vsebina je ze na zaslonu (obvestilo ob odprtju je ze v njej)
+  useEffect(() => {
+    if (!d) return;
+    if (novo && document.visibilityState === "visible") { preberiNalogo(id); if (gledam.current === id) znova(); }
+    gledam.current = id;
+  }, [!!d, id, novo && novo.id]);
   const [tece, setTece] = useState(false);
   const [napaka, setNapaka] = useState("");
   const [urejam, setUrejam] = useState(false);

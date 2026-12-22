@@ -78,11 +78,11 @@ export function useKlic(klic, kljuci) {
   return [s, () => setStevec(n => n + 1), p => setS(x => ({ ...x, podatki: typeof p === "function" ? p(x.podatki) : p }))];
 }
 
-/* Hash usmerjanje: #/  #/moje  #/razdelek/3  #/naloga/12 */
+/* Hash usmerjanje: #/  #/moje  #/obvestila  #/razdelek/3  #/naloga/12 */
 export function razcleniHash(h) {
   const m = /^#\/([a-z]+)(?:\/([0-9A-Za-z_-]{1,40}))?\/?$/.exec(h || "");
   if (!m) return { ime: "domov" };
-  if (m[1] === "moje" && !m[2]) return { ime: "moje" };
+  if ((m[1] === "moje" || m[1] === "obvestila") && !m[2]) return { ime: m[1] };
   if ((m[1] === "razdelek" || m[1] === "naloga") && m[2]) return { ime: m[1], id: m[2] };
   return { ime: "domov" };
 }

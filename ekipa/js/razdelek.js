@@ -59,7 +59,7 @@ export function SeznamRazdelkov({ razdelki, aktivni }) {
   </ul>`;
 }
 
-export function Domov({ razdelki, sirok }) {
+export function Domov({ razdelki, sirok, obvestila }) {
   const n = razdelki.reduce((a, r) => a + (Number(r.my_open) || 0), 0);
   useEffect(() => { if (sirok && razdelki.length) location.replace("#/razdelek/" + idPoti(razdelki[0].id)); }, [sirok, razdelki.length]);
   return html`<div class="zaslon">
@@ -69,6 +69,7 @@ export function Domov({ razdelki, sirok }) {
       <span class="kv-besedilo"><strong>Moje naloge</strong><span>${n ? `Odprtih nalog in podnalog, dodeljenih tebi: ${n}` : "Trenutno ti ni dodeljeno nič."}</span></span>
       <${Ikona} ime="chevron-right" velikost=${16} razred="utisano" />
     </a>` : null}
+    ${obvestila || null}
     <${SeznamRazdelkov} razdelki=${razdelki} />
     ${!razdelki.length ? html`<${Prazno} ikona="list-checks" naslov="Do nobenega razdelka še nimaš dostopa." besedilo="Dostop do razdelkov ti nastavi administrator. Ko ga dobiš, se tu pokažejo razdelki in njihove naloge." />` : null}
   </div>`;

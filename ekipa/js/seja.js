@@ -46,6 +46,8 @@ export function odjava(razlog) {
     } catch { /* lokalno je vseeno odjavljen */ }
     clearTimeout(casovnik);
     pobrisiSejoIzShrambe();
+    // Potisna obvestila te naprave ugasnejo z vsako odjavo (tudi ob potekli seji): na skupni napravi naslednji ne sme brati obvestil prejsnjega. Brez cakanja; streznik dobi 410.
+    try { navigator.serviceWorker.getRegistration("/").then(r => r && r.pushManager && r.pushManager.getSubscription()).then(n => n && n.unsubscribe()).catch(() => {}); } catch { /* ni podprto */ }
     try { const k = new BroadcastChannel(KLJUC_SEJE); k.postMessage({ event: "SIGNED_OUT", session: null }); k.close(); } catch { /* ni podprto */ }
     seja.set({ prijavljen: false, me: null, meNapaka: null, odjavlja: false, sporocilo });
   })().finally(() => {
