@@ -1,7 +1,7 @@
 /* ekipa.outly.si - delovni prostor ekipe Outly (outly-backend#455). Samozadostna stran: brez uvozov iz /webapp ali korena.
    Hash usmerjanje (#/razdelek/3, #/naloga/12, #/moje). Po prijavi GET /me; brez workspace_access = zaslon brez dostopa. */
 import { html, render, useEffect } from "./lib.js";
-import { supabase, seja, useSeja, odjava, jeIzrecnaOdjava } from "./seja.js";
+import { supabase, seja, useSeja, odjava, jeIzrecnaOdjava, imaShranjenoSejo } from "./seja.js";
 import { send, sporocilo } from "./api.js";
 import { Nalaganje, Napaka, Ikona } from "./ui.js";
 import { Prijava } from "./prijava.js";
@@ -99,8 +99,9 @@ function Lupina({ me }) {
 function App() {
   const { pripravljena, prijavljen, me, meNapaka } = useSeja();
   useEffect(() => { if (!prijavljen) { document.title = "Prijava · Ekipa Outly"; pobrisiObvestila(); } }, [prijavljen]);
-  /* VSAK prehod v odjavljeno stanje (gumb, potekla ali preklicana seja, drug zavihek, zagon brez seje) ugasne potisna obvestila te naprave: naslednji ne sme brati obvestil prejsnjega. */
-  useEffect(() => { if (pripravljena && !prijavljen) ugasniNapravo(); }, [pripravljena, prijavljen]);
+  /* VSAK prehod v odjavljeno stanje (gumb, potekla ali preklicana seja, drug zavihek, zagon brez seje) ugasne potisna obvestila te naprave: naslednji ne sme brati obvestil prejsnjega.
+     Seja je se shranjena = samo izpad Supabase, ne odjava: obvestila ostanejo (tujo narocnino ob prijavi drugega ugasne `pripravi`). */
+  useEffect(() => { if (pripravljena && !prijavljen && !imaShranjenoSejo()) ugasniNapravo(); }, [pripravljena, prijavljen]);
   if (!pripravljena) return html`<main class="okvir"><${Nalaganje} /></main>`;
   if (!prijavljen) return html`<${Prijava} />`;
   if (!me) return meNapaka

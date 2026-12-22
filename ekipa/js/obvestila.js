@@ -19,7 +19,7 @@ const namescena = () => navigator.standalone === true || window.matchMedia("(dis
 const podprto = () => "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
 
 /* ---------- trgovina ---------- */
-const ZACETEK = { naVoljo: false, seznam: null, neprebranih: 0, napaka: null, kljuc: null, vklopljena: false, tece: false, napakaPush: "", najava: "", namestitev: null };
+const ZACETEK = { naVoljo: false, seznam: null, neprebranih: 0, napaka: null, kljuc: undefined, vklopljena: false, tece: false, napakaPush: "", najava: "", namestitev: null };
 let st = ZACETEK;
 const poslusalci = new Set();
 const nastavi = d => { st = { ...st, ...d }; poslusalci.forEach(f => f()); };
@@ -54,17 +54,17 @@ export async function osveziObvestila() {
 }
 async function preberi(body, ujema) {
   const prej = st.seznam || [];
-  zaporedje++;
+  const z = ++zaporedje;   // vmes odjava ali novejsi seznam: ta odgovor (tudi napaka) ne sme vec nastaviti nicesar
   nastavi({ seznam: prej.map(n => (ujema(n) ? { ...n, read: true } : n)) });
-  try { const r = await send("/workspace/notifications/read", { method: "POST", body }); nastavi({ neprebranih: Number(r.unread) || 0 }); znackaAplikacije(st.neprebranih); }
-  catch { nastavi({ seznam: prej }); }   // brez takojsnjega klica: osvezi se ob vrnitvi na stran ali v minuti
+  try { const r = await send("/workspace/notifications/read", { method: "POST", body }); if (z !== zaporedje) return false; nastavi({ neprebranih: Number(r.unread) || 0 }); znackaAplikacije(st.neprebranih); return true; }
+  catch { if (z === zaporedje) nastavi({ seznam: prej }); return false; }   // brez takojsnjega klica: osvezi se ob vrnitvi na stran ali v minuti
 }
 /** Naloga je odprta: njena obvestila so prebrana. */
 export function preberiNalogo(id) {
   const ujema = n => !n.read && String(n.task.id) === String(id);
   if ((st.seznam || []).some(ujema)) preberi({ task_id: Number(id) }, ujema);
 }
-const preberiVse = () => { const n = st.seznam && st.seznam[0]; if (n) preberi({ up_to_id: n.id }, () => true); };
+const preberiVse = async () => { const n = st.seznam && st.seznam[0]; if (n && await preberi({ up_to_id: n.id }, () => true)) nastavi({ najava: "Vsa obvestila so prebrana." }); };
 
 /* ---------- potisna obvestila na tej napravi ---------- */
 const vBajte = b => Uint8Array.from(atob(b.replace(/-/g, "+").replace(/_/g, "/")), c => c.charCodeAt(0));
@@ -106,7 +106,7 @@ async function prijaviNapravo(kljuc) {
 async function pripravi() {
   if (zelja.beri() !== mojId()) await ugasniNapravo();   // narocnina drugega uporabnika (npr. seja je potekla, ko stran ni bila odprta)
   let kljuc = null;
-  try { kljuc = (await send("/workspace/push")).public_key || null; } catch { return; }
+  try { kljuc = (await send("/workspace/push")).public_key || null; } catch { nastavi({ kljuc: null }); return; }
   nastavi({ kljuc });
   if (!kljuc || !podprto()) return;
   try {
@@ -117,12 +117,13 @@ async function pripravi() {
 }
 async function vklopi() {
   if (st.tece) return;
+  const uid = mojId();
   nastavi({ tece: true, napakaPush: "" });
   try {
     const d = await Notification.requestPermission();   // mora biti neposredno v kliku (iOS)
     if (d === "granted") { await prijaviNapravo(st.kljuc); nastavi({ vklopljena: true, najava: "Obvestila so vklopljena." }); }
     else if (d === "default") nastavi({ napakaPush: "Dovoljenje ni bilo potrjeno. Tapni znova in izberi »Dovoli«." });
-  } catch (e) { nastavi({ napakaPush: e && e.status ? sporocilo(e) : "Obvestil ni bilo mogoče vklopiti. Poskusi znova." }); }
+  } catch (e) { if (mojId() !== uid) return; nastavi({ napakaPush: e && e.status ? sporocilo(e) : "Obvestil ni bilo mogoče vklopiti. Poskusi znova." }); }
   nastavi({ tece: false });
 }
 /** Izklop na tej napravi (gumb Izklopi in odjava). Najprej v brskalniku (deluje tudi brez streznika), nato vrstica na strezniku. */
@@ -172,14 +173,14 @@ export function PovezavaObvestil() {
 
 function KarticaPush({ fokus }) {
   const o = useObvestila();
-  if (!o.kljuc && !o.namestitev) return null;
-  const kartica = (naslov, vsebina) => html`<section class="ob-kartica" aria-label="Obvestila na tej napravi"><h2>${naslov}</h2>${vsebina}
+  if (o.kljuc === undefined || (!o.kljuc && !o.namestitev)) return null;   // undefined = streznik se ni odgovoril
+  const kartica = (naslov, vsebina) => html`<section class="ob-kartica" aria-label=${naslov}><h2>${naslov}</h2>${vsebina}
     ${o.napakaPush ? html`<p class="napaka-besedilo" role="alert">${o.napakaPush}</p>` : null}</section>`;
   if (o.kljuc && iOS && !namescena()) return kartica("Obvestila na iPhonu", html`<p class="utisano">iPhone pošilja obvestila samo strani, ki je na začetnem zaslonu. Naredi enkrat:</p>
     <ol class="ob-koraki"><li>To stran odpri v Safariju.</li><li>Tapni gumb za deljenje (kvadratek s puščico navzgor). Če ga ne vidiš, najprej tapni tri pikice.</li>
       <li>Izberi »Dodaj na začetni zaslon« (Add to Home Screen).</li><li>Odpri novo ikono »Ekipa« in se prijavi.</li><li>Tam odpri Obvestila in tapni »Vklopi obvestila«.</li></ol>`);
   if (o.kljuc && !podprto()) return kartica("Obvestila tukaj niso na voljo", html`<p class="utisano">${iOS ? "Posodobi iPhone na iOS 16.4 ali novejši." : "Ta brskalnik ne podpira obvestil. Uporabi Chrome, Edge, Firefox ali Safari."}</p>`);
-  const namesti = o.namestitev ? html`<button type="button" class="gumb gumb-sekundarni" onClick=${async () => { const n = o.namestitev; nastavi({ namestitev: null }); try { await n.prompt(); } catch { /* zavrnjeno */ } }}>Namesti kot aplikacijo</button>` : null;
+  const namesti = o.namestitev ? html`<button type="button" class="gumb gumb-sekundarni" onClick=${async () => { const n = o.namestitev; nastavi({ namestitev: null }); fokus(); try { await n.prompt(); } catch { /* zavrnjeno */ } }}>Namesti kot aplikacijo</button>` : null;
   if (!o.kljuc) return kartica("Ekipa kot aplikacija", html`<p class="utisano">Dobiš svojo ikono in cel zaslon.</p><div class="dp-ukrepi">${namesti}</div>`);
   if (o.vklopljena) return kartica("Obvestila so vklopljena", html`<p class="utisano">Na to napravo prihajajo, tudi ko stran ni odprta.</p>
     <div class="dp-ukrepi">${namesti}<button type="button" class="gumb gumb-tih" onClick=${() => { izklopi(); fokus(); }}>Izklopi na tej napravi</button></div>`);
@@ -200,7 +201,7 @@ export function Obvestila({ sirok }) {
     <${KarticaPush} fokus=${fokus} />
     ${o.napaka ? html`<${Napaka} besedilo=${sporocilo(o.napaka)} znova=${osveziObvestila} />` : null}
     ${!o.seznam && !o.napaka ? html`<${Nalaganje} />` : null}
-    ${o.neprebranih ? html`<div class="dp-ukrepi"><button type="button" class="gumb gumb-sekundarni majhen" onClick=${() => { preberiVse(); nastavi({ najava: "Vsa obvestila so prebrana." }); fokus(); }}><${Ikona} ime="check" velikost=${16} /> Označi vse kot prebrano</button></div>` : null}
+    ${o.neprebranih ? html`<div class="dp-ukrepi"><button type="button" class="gumb gumb-sekundarni majhen" onClick=${() => { preberiVse(); fokus(); }}><${Ikona} ime="check" velikost=${16} /> Označi vse kot prebrano</button></div>` : null}
     ${seznam.length ? html`<ul class="dp-seznam">${seznam.map(n => html`<li key=${n.id}><a class=${"ob-vrstica" + (n.read ? "" : " neprebrano")} href=${"#/naloga/" + idPoti(n.task.id)}>
         <span class="ikona-krog"><${Ikona} ime=${IKONE_VRST[n.kind] || "bell"} velikost=${18} /></span>
         <span class="ob-besedilo"><span class="ob-vrsta">${naslov(n)}${n.read ? null : html`<span class="ob-pika"></span><span class="skrito">Neprebrano</span>`}</span>
