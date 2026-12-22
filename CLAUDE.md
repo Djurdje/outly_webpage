@@ -131,7 +131,10 @@ ekipa/                                DELOVNI PROSTOR EKIPE (ekipa.outly.si): sa
   slike samo `https://res.cloudinary.com/` (`varnaSlika`).
 - Odjava je vedno `signOut({ scope: "local" })` (globalna bi odjavila tudi iOS in /app); 503 in omrezne napake uporabnika NE odjavijo.
 - `ekipa/js/zagon.js` mora ostati navaden skript **pred** moduli v `ekipa/index.html` (ujame mesanico starih/novih modulov zaradi
-  Cloudflare Browser Cache TTL in ponudi »Osvezi«); brez service workerja.
+  Cloudflare Browser Cache TTL in ponudi »Osvezi«).
+- **Obvestila (22. 12. 2026, backend I76):** `ekipa/js/obvestila.js` (zvonček, vklop na napravi) in `ekipa/sw.js`. Service worker je SAMO za potisna
+  obvestila: **ne dodajaj mu `fetch` ali predpomnilnika** (mešanica starih in novih modulov). Vsak `push` mora pokazati obvestilo (Safari sicer odvzame
+  dovoljenje). iPhone: samo, če je stran na začetnem zaslonu (iOS 16.4+). Dovoljenje se zahteva neposredno v kliku. Odjava ugasne obvestila na napravi.
 - `ekipa/_headers` (CSP) je pod oznako `odobril-martin` (workflow `Zascita` ujame `_headers` tudi v podmapah).
 
 ## Trda pravila

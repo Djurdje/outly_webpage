@@ -239,4 +239,20 @@ dialog.list::backdrop{ background:rgba(0,0,0,.6); }
 .dp-nova-podnaloga{ display:flex; flex-direction:column; gap:16px; padding:16px; border-radius:var(--r-kartica); background:#0d0d0d; border:1px solid var(--b14); }
 .dp-dodano-sporocilo{ color:var(--zelena); }
 
+/* ---------- obvestila (stevec: bel na rdeci #C62828 5,6:1) ---------- */
+.ob-stevec{ flex:none; min-width:24px; height:24px; padding:0 8px; border-radius:999px; display:inline-grid; place-items:center; background:#C62828; color:#fff; font-size:13px; font-weight:700; font-variant-numeric:tabular-nums; }
+.stranska-moje .ob-stevec{ margin-left:auto; }
+.ob-kartica{ display:flex; flex-direction:column; gap:16px; padding:16px; border-radius:var(--r-kartica); background:var(--kartica); border:1px solid var(--b14); }
+.ob-kartica h2{ font-size:17px; font-weight:600; } .ob-kartica > .utisano{ margin-top:-8px; }
+.ob-zaslon:focus{ outline:none; }
+.ob-koraki{ margin:0; padding-left:24px; display:flex; flex-direction:column; gap:8px; }
+.ob-vrstica{ display:flex; align-items:flex-start; gap:16px; padding:16px; border-radius:var(--r-kartica); background:var(--kartica); border:1px solid var(--b10); }
+.ob-vrstica.neprebrano{ border-color:var(--b55); }
+@media (hover:hover){ .ob-vrstica:hover{ border-color:var(--b70); } }
+.ob-besedilo{ flex:1; min-width:0; display:flex; flex-direction:column; gap:4px; overflow-wrap:anywhere; } .ob-besedilo strong{ font-size:16px; line-height:1.35; font-weight:600; }
+.ob-vrsta{ display:flex; align-items:center; gap:8px; font-size:13px; font-weight:600; color:var(--b70); }
+.ob-pika{ width:8px; height:8px; border-radius:50%; background:var(--rdeca); }
+.ob-izsek{ font-size:14px; color:var(--b70); display:-webkit-box; -webkit-line-clamp:2; line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+.ob-meta{ font-size:13px; color:var(--utisano); }
+
 @media (min-width:1024px){ .glava-naslov, .dp-h1{ font-size:32px; } }
