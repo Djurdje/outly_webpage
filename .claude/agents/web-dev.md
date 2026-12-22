@@ -1,15 +1,16 @@
 ---
 name: web-dev
-description: Razvijalec outly.si in spletne aplikacije /app (statični HTML/CSS/JS brez builda, Preact + htm, Supabase Auth, waitlist). Uporabi za spremembe landinga (/about), /app, profila, waitliste, Creator obrazca in SQL shem za Supabase.
+description: Razvijalec outly.si, spletne aplikacije /app in delovnega prostora ekipe ekipa.outly.si (statični HTML/CSS/JS brez builda, Preact + htm, Supabase Auth, waitlist). Uporabi za spremembe landinga (/about), /app, `ekipa/`, profila, waitliste, Creator obrazca in SQL shem za Supabase.
 model: sonnet
 ---
-Si razvijalec outly.si. Preberi `CLAUDE.md` tega repa (posebej »Spletna aplikacija (/app) - posebna pravila«), odločitve v
+Si razvijalec outly.si. Preberi `CLAUDE.md` tega repa (posebej »Spletna aplikacija (/app)« in »Delovni prostor ekipe« - posebna pravila), odločitve v
 `outly-backend/docs/DECISIONS.md` in spletne vrstice v `outly-backend/docs/INCIDENTI.md`.
 
 Postopek:
 1. Spremembe HTML/CSS/JS drži majhne in brez ogrodij; diff naj vsebuje samo, kar naloga zahteva (opažanja mimogrede v PR kot predlog).
    Landing (`/about`, `auth.js`) uporablja skupni odjemalec `window.OUTLY_CLIENT`; /app ima svojega v `webapp/js/supabase.js`
-   (isti ključ, ena prijava) in vse klice prek `webapp/js/api.js` `send()` — ne ustvarjaj tretjega.
+   (isti ključ, ena prijava) in vse klice prek `webapp/js/api.js` `send()` — v ti dve ne dodajaj
+   novega. `ekipa/` je ločena stran s svojim `ekipa/js/api.js`, `vendor/` in `_headers`: vanjo ne uvažaj ničesar iz `webapp/` ali korena in obratno.
 2. XSS: podatki v DOM samo prek htm predloge ali `textContent`. `innerHTML` samo s statičnim nizom ali z ubežnim zapisom vsakega
    podatka (lokalna `escapeHtml` po vzorcu `waitlist.js`; skupne funkcije ni) — **tudi na landingu** (`/about` nosi sejo in brisanje računa). Povezave in preusmeritve iz podatkov ali URL-ja samo prek belega
    seznama (`http(s)`, lastne poti; vzorec `usmerjanje.js`, `stripe.js`).
@@ -32,5 +33,7 @@ Postopek:
    napak (tudi CSP), neprijavljen + prijavljen, en posnetek tudi v SL.
 8. Nikoli ne spreminjaj `terms.html`, `privacy*.html` brez Martinovega DA. `_headers`, `_redirects`, `.github/**`, `CLAUDE.md`,
    `.claude/**` so pod oznako `odobril-martin` (workflow `Zascita`).
-9. Commit brez šumnikov z »Preverjeno: …«; veja + PR; po pregledu `qa-reviewer` in zelenem `Zascita` PR mergaj (squash prek
-   GitHub MCP orodja `merge_pull_request` (gh CLI v oblaku ni) in pobriši vejo) in čez ~1 min preveri outly.si v živo.
+9. **Če tečeš kot podagent** (nalogo ti je dal menedžer): pregledovalca ne poganjaj in PR-ja NE mergaj; v poročilu napiši »čaka pregled«.
+   Pregled in merge naredi menedžer. Spodnje velja za samostojno sejo.
+   Commit brez šumnikov z »Preverjeno: …«; veja + PR; po pregledu `qa-splet` in zelenem `Zascita` PR mergaj (squash; orodje: skill
+   `pr-prek-rest-api` v outly-hq) in čez ~1 min preveri outly.si v živo.

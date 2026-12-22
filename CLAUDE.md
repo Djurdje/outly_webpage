@@ -8,7 +8,7 @@ preberi jih (ali zahtevaj njihovo vsebino), preden spreminjaš karkoli, kar se d
 
 - Veja `main` = produkcija. **Cloudflare Pages objavi vsak merge v main v ~1 min** (projekt `outly-webpage`, brez builda,
   streže vse datoteke iz repozitorija; čisti URL-ji: `/Creator`, `/confirm`, `/terms`, `/privacy`, `/privacy-app`).
-- Zato: nikoli ne potiskaj v `main` — veja + PR, pregled (`qa-reviewer`), nato **PR sam mergaj** (PR mergaj s squash (GitHub MCP orodje merge_pull_request; gh CLI v oblaku ni) in pobrisi vejo;
+- Zato: nikoli ne potiskaj v `main` — veja + PR, pregled (`qa-splet`), nato **PR sam mergaj** (squash; orodje: skill `pr-prek-rest-api` v outly-hq;
   odločeno 16. 9. 2026, človeka vmes ni). Po objavi (~1 min) preveri `https://outly.si` (200) in spremenjene strani v brskalniku;
   CDN cache do 10 min. Če je kaj narobe, takoj revert PR + merge.
 - Izjema: pravni dokumenti (`terms.html`, `privacy*.html`) in Supabase SQL, ki briše podatke – to čaka Martinov DA.
@@ -20,14 +20,18 @@ preberi jih (ali zahtevaj njihovo vsebino), preden spreminjaš karkoli, kar se d
 ## Kaj je kje
 
 ```
-index.html / styles.css / script.js   landing + waitlist + "How it works" (User/Creator preklop)
+index.html                            koren outly.si: samo preusmeri na /app/ ali /about (webapp/koren.js); skripti v tem vrstnem redu:
+                                      webapp/apex.js (www -> brez www), webapp/vstop.js (globoke povezave /app/...), webapp/koren.js
+about.html / styles.css / script.js   landing (/about) + waitlist + "How it works" (User/Creator preklop); kmalu.js = klubi "Coming soon"
+navodila.html, support.html           navodila in podpora; placilo.html / placilo.js = povratek iz Stripe Checkouta
+seja-fetch.js                         varovalo seje Supabase pred napacno odjavo (skupno za /about in /app)
 waitlist.js                           prijava na waitlist (Supabase RPC join_waitlist, ?ref=KODA -> localStorage outly_ref)
 auth.js                               Supabase Auth (registracija, prijava, pozabljeno geslo, profil kot plosca), window.OUTLY_CLIENT
 confirm.html / confirm.js             potrditev prijave (token iz maila)
 Creator.html / creator.js / .css      prosnja ustvarjalca -> backend POST /creator-applications
 terms.html / privacy.html / privacy-app.html / pravno.css   pravni dokumenti (spremembe samo po Martinovem DA)
 supabase-config.js                    javni URL + publishable kljuc (javna, namenoma v kodi)
-supabase-schema*.sql                  zgodovina SQL shem (2..13) - dokumentacija; SQL v Supabase pozene Martin
+supabase-schema*.sql                  zgodovina SQL shem (2..18, naslednja je 19) - dokumentacija; SQL v Supabase pozene Martin
 assets/                               slike, ikone, points-coin.png
 assets/fonts/                         Inter (woff2, latin + latin-ext, SIL OFL) - gostimo sami, NE Google Fonts
 vendor/supabase-2.115.0.js            supabase-js UMD (iz npm) - gostimo sami, NE jsDelivr; nadgradnja = nova datoteka + 4 <script>
@@ -70,9 +74,9 @@ ekipa/                                DELOVNI PROSTOR EKIPE (ekipa.outly.si): sa
 - Datoteke aplikacije ne smejo biti pod `/app/` (pravilo 200 v `_redirects` bi jih prekrilo).
 - **Globoke povezave (`/app/event/12`) resuje `webapp/vstop.js`, ne `_redirects`**: Cloudflare pravila
   `/app/* /app/index.html 200` v produkciji ni uporabil (29. 9. 2026, Martinov posnetek: osvezitev `/app/map` = domaca stran).
-  Brez `404.html` Cloudflare za neznano pot vrne korensko `index.html`; ta ima kot PRVI skript `vstop.js`, ki preusmeri na
-  `/app/?pot=...`, `usmerjanje.js` pa pot obnovi. Zato: `index.html` naj ostane z absolutnimi potmi (`/styles.css`), `vstop.js`
-  naj ostane prvi skript in **ne dodajaj `404.html`** (pokvaril bi globoke povezave).
+  Brez `404.html` Cloudflare za neznano pot vrne korensko `index.html`; ta ima takoj za `apex.js` skript `vstop.js`, ki preusmeri na
+  `/app/?pot=...`, `usmerjanje.js` pa pot obnovi. Zato: `index.html` naj ostane z absolutnimi potmi (`/styles.css`), vrstni red
+  `apex.js`, `vstop.js`, `koren.js` naj ostane in **ne dodajaj `404.html`** (pokvaril bi globoke povezave).
 - Zemljevid (`webapp/js/karta.js`): brez tujih streznikov ploscic. **Cloudflare Pages ne podpira HTTP Range** (preverjeno
   29. 9. 2026: vrne 200 s celo datoteko), zato NE `.pmtiles` na Pages - samo staticne ploscice. Klub zunaj LJ/MB ima ulice
   sele z novim izrezom mesta (ploscice v `mesta/` + vnos v `MESTA`); Pages dovoli 20.000 datotek na objavo.
@@ -101,6 +105,14 @@ ekipa/                                DELOVNI PROSTOR EKIPE (ekipa.outly.si): sa
   loci od rocne (`outlyObnovi(true, true)` = samodejno) - casovna okna 30/60 s zanke NE ustavijo (pregled #104 jo je
   nasel dvakrat). **Ob vsaki spremembi `zagon.js`, `sw.js` ali `leno()` v `main.js` pozeni
   `node webapp/orodja/razlicice/test.mjs`** (~4 min; na `--ref` stare kode mora pasti tisto, kar popravljas).
+  **CSS (17. 11. 2026, pregled PR #118, Issue #119):** `app.css` ob osvezitvi pride iz HTTP predpomnilnika MIMO SW
+  (`workerStart:0`), moduli pa novi - do 4 h nov JS s starim CSS, brez napake (`zagon.js` ne ukrepa). Nova komponenta, ki
+  brez svojih slogov pokvari postavitev (fiksna plast, prekrivanje), mora prikaz pogojiti z racunskim slogom
+  (vzorec `ZamegljenoOzadje` v `views/home.js`: pokaze se samo, ce `getComputedStyle` potrdi nov CSS).
+- **Zamegljen Home (17. 11. 2026, DECISIONS):** zavihka Search in Profile (in zasloni, odprti iz njiju) imata za ozadje
+  zamrznjeno kopijo Home (`ZamegljenoOzadje`/`OzadjeHome` v `views/home.js`, staticen `filter:blur`, 80 % crnine, brez
+  `backdrop-filter`, `inert`). Ni je na prijavi, onboardingu, `biz*` (skener) in gostovih zaslonih - ne dodajaj je tja.
+  Prosojne kartice (`--povrsina`) nad njo izgubijo kontrast nad svetlimi deli Home: nov barvni par preveri tudi nad plastjo.
 - Service worker (`webapp/sw.js`): navigacija pod /app/ vedno dobi lupino /app/, koda /webapp/* omrezje najprej,
   vendor/pisave iz predpomnilnika. **API odgovorov, vstopnic in ploscic NE predpomni.** Ob spremembi seznama JEDRO
   ali strategije dvigni `RAZLICICA`.
@@ -114,7 +126,7 @@ ekipa/                                DELOVNI PROSTOR EKIPE (ekipa.outly.si): sa
   Korenski `_redirects` preusmeri `/ekipa` in `/ekipa/*` (301) na poddomeno, da mapa na outly.si ni dosegljiva brez svojega CSP.
 - `ekipa/` je samozadostna: **nobenega uvoza iz `webapp/` ali korena**, svoj `vendor/` (preact, htm, supabase-js, Lucide) in `fonts/`.
   Brez `404.html` (hash usmerjanje `#/razdelek/3`, `#/naloga/12`, `#/moje`).
-- Backend pogodba: Djurdje/outly-backend#455 (GET /me `workspace_access`, `/workspace/...`). Vsi klici samo prek `ekipa/js/api.js` `send()`.
+- Backend pogodba: Djurdje/outly-backend#455 in #461 (v2: podnaloge, prioriteta) (GET /me `workspace_access`, `/workspace/...`). Vsi klici samo prek `ekipa/js/api.js` `send()`.
 - XSS enako kot /app: podatki v DOM samo prek htm predloge ali `textContent`, nikoli `innerHTML`; povezave samo `http(s)`,
   slike samo `https://res.cloudinary.com/` (`varnaSlika`).
 - Odjava je vedno `signOut({ scope: "local" })` (globalna bi odjavila tudi iOS in /app); 503 in omrezne napake uporabnika NE odjavijo.
