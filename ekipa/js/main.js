@@ -7,17 +7,17 @@ import { Nalaganje, Napaka, Ikona } from "./ui.js";
 import { Prijava } from "./prijava.js";
 import { Domov, MojeNaloge, Razdelek, SeznamRazdelkov } from "./razdelek.js";
 import { Naloga } from "./naloga.js";
-import { Obvestila, PovezavaObvestil, Stevec, useObvestila, useZvoncek, izklopi, pobrisiObvestila } from "./obvestila.js";
+import { Obvestila, PovezavaObvestil, Stevec, useObvestila, useZvoncek, izklopi, ugasniNapravo, pobrisiObvestila } from "./obvestila.js";
 import { useRoute, useSirok, useKlic } from "./delo.js";
 
-/* Odjava z gumbom: naprava se najprej odjavi od obvestil (skupen racunalnik), najvec 2 s; nato seja. Zelja ostane, da se po prijavi ISTEGA uporabnika vklopijo sama. */
+/* Odjava z gumbom: naprava se najprej odjavi od obvestil (skupen racunalnik), najvec 2 s; nato seja (do 3 s). Zelja ostane, da se po prijavi ISTEGA uporabnika vklopijo sama. */
 async function odjavaZGumbom() {
   if (seja.get().odjavlja) return;
   seja.set({ odjavlja: true });
   await Promise.race([izklopi({ ohraniZeljo: true }), new Promise(r => setTimeout(r, 2000))]);
   await odjava();
 }
-/* Gumb Odjava: med odjavo onemogocen (odjava lahko traja do 3 s); onClick ne sme podati dogodka kot razloga. */
+/* Gumb Odjava: med odjavo onemogocen (odjava lahko traja do 5 s); onClick ne sme podati dogodka kot razloga. */
 function GumbOdjava({ razred = "gumb gumb-tih", ikona = false }) {
   const { odjavlja } = useSeja();
   return html`<button type="button" class=${razred} disabled=${odjavlja} aria-busy=${odjavlja ? "true" : null} onClick=${() => { odjavaZGumbom(); }}>${ikona ? html`<${Ikona} ime="log-out" velikost=${16} /> ` : null}${odjavlja ? "Odjavljam …" : "Odjava"}</button>`;
@@ -99,6 +99,8 @@ function Lupina({ me }) {
 function App() {
   const { pripravljena, prijavljen, me, meNapaka } = useSeja();
   useEffect(() => { if (!prijavljen) { document.title = "Prijava · Ekipa Outly"; pobrisiObvestila(); } }, [prijavljen]);
+  /* VSAK prehod v odjavljeno stanje (gumb, potekla ali preklicana seja, drug zavihek, zagon brez seje) ugasne potisna obvestila te naprave: naslednji ne sme brati obvestil prejsnjega. */
+  useEffect(() => { if (pripravljena && !prijavljen) ugasniNapravo(); }, [pripravljena, prijavljen]);
   if (!pripravljena) return html`<main class="okvir"><${Nalaganje} /></main>`;
   if (!prijavljen) return html`<${Prijava} />`;
   if (!me) return meNapaka

@@ -244,6 +244,7 @@ dialog.list::backdrop{ background:rgba(0,0,0,.6); }
 .stranska-moje .ob-stevec{ margin-left:auto; }
 .ob-kartica{ display:flex; flex-direction:column; gap:16px; padding:16px; border-radius:var(--r-kartica); background:var(--kartica); border:1px solid var(--b14); }
 .ob-kartica h2{ font-size:17px; font-weight:600; } .ob-kartica > .utisano{ margin-top:-8px; }
+.ob-zaslon:focus{ outline:none; }
 .ob-koraki{ margin:0; padding-left:24px; display:flex; flex-direction:column; gap:8px; }
 .ob-vrstica{ display:flex; align-items:flex-start; gap:16px; padding:16px; border-radius:var(--r-kartica); background:var(--kartica); border:1px solid var(--b10); }
 .ob-vrstica.neprebrano{ border-color:var(--b55); }
