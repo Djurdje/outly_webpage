@@ -256,3 +256,17 @@ dialog.list::backdrop{ background:rgba(0,0,0,.6); }
 .ob-meta{ font-size:13px; color:var(--utisano); }
 
 @media (min-width:1024px){ .glava-naslov, .dp-h1{ font-size:32px; } }
+
+/* ---------- izbira vec oseb (nosilci naloge, #466) ----------
+   Besedilo #EDEDED na #1C1C1E/#0d0d0d >= 15:1; napis skupine #FFFFFFB3 na #18181A 9,6:1; obroba kljukice (privzeta + accent-color) ob vrstici 1px #68686D 3,3:1. */
+.izbira-oseb{ margin:0; padding:0; border:0; min-width:0; display:flex; flex-direction:column; gap:8px; }
+.izbira-oseb legend{ padding:0; margin-bottom:8px; font-size:14px; font-weight:600; color:var(--b70); }
+.izbira-oseb-seznam{ display:flex; flex-direction:column; gap:4px; max-height:264px; overflow-y:auto; overscroll-behavior:contain; border:1px solid var(--obroba-polja); border-radius:var(--r-polje); background:var(--vnos); padding:4px; }
+.oseba-vrstica{ display:flex; align-items:center; gap:12px; min-height:44px; padding:4px 12px; border-radius:8px; cursor:pointer; min-width:0; }
+.oseba-vrstica input{ width:22px; height:22px; flex:none; margin:0; accent-color:var(--modra); }
+.oseba-vrstica input:disabled + .oseba-ime{ color:var(--utisano); }
+.oseba-ime{ flex:1; min-width:0; overflow-wrap:anywhere; font-size:16px; }
+.oseba-vloga{ flex:none; font-size:12px; font-weight:700; color:var(--modra-besedilo); }
+@media (hover:hover){ .oseba-vrstica:hover{ background:var(--povrsina); } }
+.dp-nosilci{ display:flex; flex-wrap:wrap; gap:4px 12px; min-width:0; } .dp-nosilci li{ overflow-wrap:anywhere; }
+.dp-meta-vrstica{ min-width:0; overflow-wrap:anywhere; }

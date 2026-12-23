@@ -2,8 +2,8 @@
    Besedilo iz podatkov je vedno besedilo/atribut v htm predlogi; white-space: pre-wrap (brez markdowna). */
 import { html, useEffect, useRef, useState } from "./lib.js";
 import { send, sporocilo, polje as poljeNapake } from "./api.js";
-import { Ikona, Nalaganje, Napaka, List, Prazno, ZnackaPrioritete, Napredek, PoljePrioritete } from "./ui.js";
-import { STATUSI, imeStatusa, ime, idPoti, napisRoka, jePretecen, useKlic, prioriteta, poPrioriteti, napredek, nadrejena } from "./delo.js";
+import { Ikona, Nalaganje, Napaka, List, Prazno, ZnackaPrioritete, Napredek, PoljePrioritete, ImenaNosilcev, IzbiraOseb } from "./ui.js";
+import { STATUSI, imeStatusa, idPoti, napisRoka, jePretecen, useKlic, prioriteta, poPrioriteti, napredek, nadrejena } from "./delo.js";
 
 export const mnozina = (n, ena, dve, vec) => (n % 100 === 1 ? ena : n % 100 === 2 ? dve : n % 100 === 3 || n % 100 === 4 ? vec[0] : vec[1]);
 
@@ -31,7 +31,7 @@ export function KarticaNaloge({ naloga: n, razdelek, spremeniStatus, kanban = fa
         ${kanban ? null : html`<span class=${"dp-status dp-status-" + n.status}>${imeStatusa(n.status)}</span>`}
         ${n.has_note ? html`<span class="dp-znacka-opombe"><${Ikona} ime="flag" velikost=${12} />Opomba vodje</span>` : null}
         ${razdelek ? html`<span>${razdelek}</span>` : null}
-        <span class="dp-meta-vrstica"><${Ikona} ime="user" velikost=${13} />${n.assignee ? ime(n.assignee) : "Nedodeljeno"}</span>
+        <span class="dp-meta-vrstica"><${Ikona} ime="user" velikost=${13} /><${ImenaNosilcev} naloga=${n} /></span>
         ${n.due_date ? html`<span class=${"dp-meta-vrstica" + (pretecen ? " dp-pretecen" : "")}><${Ikona} ime="calendar" velikost=${13} />${pretecen ? "Zamuja · " : "Rok "}${napisRoka(n.due_date)}</span>` : null}
         ${objav ? html`<span>${objav} ${mnozina(objav, "objava", "objavi", ["objave", "objav"])}</span>` : null}
       </span>
@@ -164,7 +164,7 @@ export function ObrazecNaloge({ odprt, zapri, nacin, razdelek, clani = [], nalog
   const podnaloga = uredi && !!naloga && naloga.parent_task_id != null;
   const [naslov, setNaslov] = useState("");
   const [opis, setOpis] = useState("");
-  const [dodeljen, setDodeljen] = useState("");
+  const [dodeljeni, setDodeljeni] = useState([]);
   const [rok, setRok] = useState("");
   const [status, setStatus] = useState("todo");
   const [prio, setPrio] = useState("normal");
@@ -174,7 +174,7 @@ export function ObrazecNaloge({ odprt, zapri, nacin, razdelek, clani = [], nalog
   useEffect(() => {
     if (!odprt) return;
     setNaslov(uredi ? naloga.title || "" : ""); setOpis(uredi ? naloga.body || "" : "");
-    setRok(uredi ? String(naloga.due_date || "").slice(0, 10) : ""); setDodeljen(""); setStatus("todo"); setPrio("normal"); setNapaka(""); setTece(false);
+    setRok(uredi ? String(naloga.due_date || "").slice(0, 10) : ""); setDodeljeni([]); setStatus("todo"); setPrio("normal"); setNapaka(""); setTece(false);
   }, [odprt]);
   const fokus = k => { const el = polja.current[k]; if (el) el.focus(); };
   async function poslji(ev) {
@@ -190,7 +190,7 @@ export function ObrazecNaloge({ odprt, zapri, nacin, razdelek, clani = [], nalog
       } else {
         const body = { title: n, status };
         if (opis.trim()) body.body = opis.trim();
-        if (dodeljen) body.assignee_user_id = Number(dodeljen);
+        if (dodeljeni.length) body.assignee_user_ids = dodeljeni.map(Number);
         if (rok) body.due_date = rok;
         if (prio !== "normal") body.priority = prio;   // privzeto je normal: star backend ne dobi neznanega polja po nepotrebnem
         const r = await send(`/workspace/sections/${idPoti(razdelek)}/tasks`, { method: "POST", body });
@@ -198,7 +198,7 @@ export function ObrazecNaloge({ odprt, zapri, nacin, razdelek, clani = [], nalog
       }
     } catch (e) {
       setNapaka(sporocilo(e)); setTece(false);
-      fokus(({ title: "title", body: "body", due_date: "rok", assignee_user_id: "dodeljen", status: "status", priority: "prioriteta" })[poljeNapake(e)] || "title");
+      fokus(({ title: "title", body: "body", due_date: "rok", assignee_user_ids: "dodeljen", assignee_user_id: "dodeljen", status: "status", priority: "prioriteta" })[poljeNapake(e)] || "title");
     }
   }
   return html`<${List} odprt=${odprt} zapri=${zapri} naslov=${uredi ? (podnaloga ? "Uredi podnalogo" : "Uredi nalogo") : "Nova naloga"}>
@@ -208,11 +208,7 @@ export function ObrazecNaloge({ odprt, zapri, nacin, razdelek, clani = [], nalog
       <label class="polje-oznaceno">Opis
         <textarea maxlength="5000" value=${opis} ref=${el => { polja.current.body = el; }} onInput=${e => setOpis(e.target.value)}></textarea></label>
       ${uredi ? null : html`<${PoljePrioritete} vrednost=${prio} ob=${setPrio} refFn=${el => { polja.current.prioriteta = el; }} />`}
-      ${uredi ? null : html`<label class="polje-oznaceno">Dodeli
-        <select value=${dodeljen} ref=${el => { polja.current.dodeljen = el; }} onChange=${e => setDodeljen(e.target.value)}>
-          <option value="">Nedodeljeno</option>
-          ${clani.map(c => html`<option key=${c.user_id} value=${String(c.user_id)}>${ime(c)}</option>`)}
-        </select></label>`}
+      ${uredi ? null : html`<${IzbiraOseb} clani=${clani} izbrani=${dodeljeni} ob=${setDodeljeni} refFn=${el => { polja.current.dodeljen = el; }} />`}
       <label class="polje-oznaceno">Rok
         <input type="date" value=${rok} ref=${el => { polja.current.rok = el; }} onInput=${e => setRok(e.target.value)} /></label>
       ${uredi ? null : html`<label class="polje-oznaceno">Status

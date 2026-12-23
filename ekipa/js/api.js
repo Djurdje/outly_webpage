@@ -136,7 +136,7 @@ export function sporocilo(e) {
     const k = koda(e);
     if (e.status === 403 && k === "lead_only") return "To lahko naredi samo vodja razdelka.";
     if (e.status === 403 && k === "forbidden") return "To lahko naredi samo avtor ali vodja razdelka.";
-    if (e.status === 400 && k === "assignee_no_access") return "Ta oseba nima dostopa do tega razdelka.";
+    if (e.status === 400 && k === "assignee_no_access") return "Ena od izbranih oseb nima dostopa do tega razdelka. Odznači jo in poskusi znova.";
     if (e.status === 404) return "To ni več na voljo.";
     if (e.status === 400 && k === "invalid_input") {
       switch (polje(e)) {
@@ -145,6 +145,7 @@ export function sporocilo(e) {
         case "links": return "Preveri povezave: največ 5, vsaka se začne s http:// ali https://.";
         case "images": return "Preveri slike: največ 4.";
         case "due_date": return "Vnesi veljaven datum.";
+        case "assignee_user_ids": return "Izberi lahko največ 10 različnih oseb.";
         case "priority": return "Izberi prioriteto: Nizka, Normalna, Visoka ali Nujno.";
         case "parent_task_id": return "Podnaloge ni mogoče dodati: glavna naloga ni več na voljo ali ima že največ 100 podnalog.";
         default: return "Preveri vnos in poskusi znova.";
