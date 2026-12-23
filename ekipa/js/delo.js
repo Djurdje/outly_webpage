@@ -25,6 +25,8 @@ export const nadrejena = n => { const p = n && n.parent; return p && p.id != nul
 /* Nosilci naloge (outly-backend#466): `assignees` [{ user_id, username }]; star backend ima samo `assignee` (objekt | null). */
 export const NAJVEC_NOSILCEV = 10;
 export const nosilci = n => (n && Array.isArray(n.assignees) ? n.assignees : n && n.assignee ? [n.assignee] : []);
+/* Id-ji za posiljanje: samo cela stevila (izbrisan nosilec ima user_id null, ne sme v seznam kot NaN/null). */
+export const idjiNosilcev = ids => ids.map(Number).filter(Number.isInteger);
 export const ime = u => (u && u.username ? "@" + u.username : "Izbrisan uporabnik");
 export const idPoti = id => encodeURIComponent(String(id));
 

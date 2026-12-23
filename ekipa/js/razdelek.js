@@ -3,7 +3,7 @@
 import { html, useEffect, useRef, useState } from "./lib.js";
 import { send, sporocilo, polje as poljeNapake } from "./api.js";
 import { Ikona, Nalaganje, Napaka, List, Prazno, ZnackaPrioritete, Napredek, PoljePrioritete, ImenaNosilcev, IzbiraOseb } from "./ui.js";
-import { STATUSI, imeStatusa, idPoti, napisRoka, jePretecen, useKlic, prioriteta, poPrioriteti, napredek, nadrejena } from "./delo.js";
+import { STATUSI, imeStatusa, idjiNosilcev, idPoti, napisRoka, jePretecen, useKlic, prioriteta, poPrioriteti, napredek, nadrejena } from "./delo.js";
 
 export const mnozina = (n, ena, dve, vec) => (n % 100 === 1 ? ena : n % 100 === 2 ? dve : n % 100 === 3 || n % 100 === 4 ? vec[0] : vec[1]);
 
@@ -190,7 +190,7 @@ export function ObrazecNaloge({ odprt, zapri, nacin, razdelek, clani = [], nalog
       } else {
         const body = { title: n, status };
         if (opis.trim()) body.body = opis.trim();
-        if (dodeljeni.length) body.assignee_user_ids = dodeljeni.map(Number);
+        if (idjiNosilcev(dodeljeni).length) body.assignee_user_ids = idjiNosilcev(dodeljeni);
         if (rok) body.due_date = rok;
         if (prio !== "normal") body.priority = prio;   // privzeto je normal: star backend ne dobi neznanega polja po nepotrebnem
         const r = await send(`/workspace/sections/${idPoti(razdelek)}/tasks`, { method: "POST", body });

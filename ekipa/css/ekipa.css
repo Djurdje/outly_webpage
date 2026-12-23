@@ -270,3 +270,4 @@ dialog.list::backdrop{ background:rgba(0,0,0,.6); }
 @media (hover:hover){ .oseba-vrstica:hover{ background:var(--povrsina); } }
 .dp-nosilci{ display:flex; flex-wrap:wrap; gap:4px 12px; min-width:0; } .dp-nosilci li{ overflow-wrap:anywhere; }
 .dp-meta-vrstica{ min-width:0; overflow-wrap:anywhere; }
+.oseba-vloga.utisana{ color:var(--utisano); font-weight:600; }

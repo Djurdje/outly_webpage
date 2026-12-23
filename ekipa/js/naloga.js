@@ -6,7 +6,7 @@ import { useSeja } from "./seja.js";
 import { Ikona, Nalaganje, Napaka, List, Prazno, ZnackaPrioritete, Napredek, PoljePrioritete, ImenaNosilcev, IzbiraOseb } from "./ui.js";
 import { Glava, ObrazecNaloge, mnozina } from "./razdelek.js";
 import { preberiNalogo, useObvestila, useVidna } from "./obvestila.js";
-import { STATUSI, PRIORITETE, imeStatusa, imePrioritete, prioriteta, napredek, nadrejena, nosilci, ime, idPoti, napisRoka, napisCasa, jePretecen, varnaPovezava, varnaSlika, domena, manjsa, useKlic } from "./delo.js";
+import { STATUSI, PRIORITETE, imeStatusa, imePrioritete, prioriteta, napredek, nadrejena, nosilci, idjiNosilcev, ime, idPoti, napisRoka, napisCasa, jePretecen, varnaPovezava, varnaSlika, domena, manjsa, useKlic } from "./delo.js";
 
 const NAJVEC_POVEZAV = 5;
 const NAJVEC_SLIK = 4;
@@ -49,7 +49,15 @@ export function Naloga({ id, osvezi }) {
     setTece(false);
   }
   const spremeniStatus = status => ukrep(async () => { await send(`/workspace/tasks/${idPoti(id)}`, { method: "PATCH", body: { status } }); znova(); osvezi(); });
-  const dodeli = async ids => { await send(`/workspace/tasks/${idPoti(id)}`, { method: "PATCH", body: { assignee_user_ids: ids.map(Number) } }); setDodeljujem(false); znova(); osvezi(); };
+  const odpiranje = useRef(0);   // stevec odpiranj lista: zakljucek zamujenega PATCH-a ne sme zapreti na novo odprtega lista
+  const odpriDodeli = () => { odpiranje.current++; setDodeljujem(true); };
+  const zapriDodeli = () => { odpiranje.current++; setDodeljujem(false); };
+  const dodeli = async ids => {
+    const o = odpiranje.current;
+    await send(`/workspace/tasks/${idPoti(id)}`, { method: "PATCH", body: { assignee_user_ids: idjiNosilcev(ids) } });
+    if (o === odpiranje.current) setDodeljujem(false);
+    znova(); osvezi();
+  };
   const spremeniPrioriteto = async p => { await send(`/workspace/tasks/${idPoti(id)}`, { method: "PATCH", body: { priority: p } }); setPrioritetaOdprta(false); znova(); osvezi(); };
   const izbrisi = () => ukrep(async () => { await send(`/workspace/tasks/${idPoti(id)}`, { method: "DELETE" }); setBrisem(false); osvezi(); location.hash = nazaj; });
   const izbrisiObjavo = p => ukrep(async () => {
@@ -81,8 +89,8 @@ export function Naloga({ id, osvezi }) {
     <dl class="dp-podatki">
       <div><dt>Prioriteta</dt><dd><${ZnackaPrioritete} naloga=${naloga} />
         ${can.edit && naloga.priority !== undefined ? html`<button type="button" class="gumb gumb-tih majhen modro" aria-label="Spremeni prioriteto" onClick=${() => setPrioritetaOdprta(true)}>Spremeni</button>` : null}</dd></div>
-      <div><dt>Dodeljeno</dt><dd>${nosilci(naloga).length ? html`<ul class="dp-nosilci">${nosilci(naloga).map(u => html`<li key=${u.user_id}>${ime(u)}</li>`)}</ul>` : "Nedodeljeno"}
-        <button type="button" class="gumb gumb-tih majhen modro" aria-label="Spremeni nosilce" onClick=${() => setDodeljujem(true)}>Spremeni</button></dd></div>
+      <div><dt>Dodeljeno</dt><dd>${nosilci(naloga).length ? html`<ul class="dp-nosilci">${nosilci(naloga).map((u, i) => html`<li key=${i}>${ime(u)}</li>`)}</ul>` : "Nedodeljeno"}
+        <button type="button" class="gumb gumb-tih majhen modro" aria-label="Spremeni nosilce" onClick=${odpriDodeli}>Spremeni</button></dd></div>
       <div><dt>Rok</dt><dd class=${pretecen ? "dp-pretecen" : ""}>${naloga.due_date ? napisRoka(naloga.due_date) + (pretecen ? " · Zamuja" : "") : "Brez roka"}</dd></div>
       ${naloga.created_by ? html`<div><dt>Ustvaril(-a)</dt><dd>${ime(naloga.created_by)}${naloga.created_at ? " · " + napisCasa(naloga.created_at) : ""}</dd></div>` : null}
     </dl>
@@ -105,7 +113,7 @@ export function Naloga({ id, osvezi }) {
     }} />
 
     <${ObrazecNaloge} odprt=${urejam} zapri=${() => setUrejam(false)} nacin="uredi" naloga=${naloga} ob=${() => { setUrejam(false); znova(); osvezi(); }} />
-    <${IzbiraDodeljenega} odprt=${dodeljujem} zapri=${() => setDodeljujem(false)} razdelek=${naloga.section_id}
+    <${IzbiraDodeljenega} odprt=${dodeljujem} zapri=${zapriDodeli} razdelek=${naloga.section_id}
       trenutni=${nosilci(naloga)} izberi=${dodeli} />
     <${IzbiraPrioritete} odprt=${prioritetaOdprta} zapri=${() => setPrioritetaOdprta(false)} trenutna=${prioriteta(naloga)} izberi=${spremeniPrioriteto} />
     <${List} odprt=${brisem} zapri=${() => setBrisem(false)} naslov=${jePodnaloga ? "Izbrišem to podnalogo?" : "Izbrišem to nalogo?"}>
@@ -203,7 +211,7 @@ function DodajPodnalogo({ glavna, zapri, ob }) {
     if (!n) { setNapaka("Vnesi naslov podnaloge (največ 200 znakov)."); return fokus("naslov"); }
     setTece(true); setNapaka("");
     const body = { title: n, parent_task_id: glavna.id };
-    if (dodeljeni.length) body.assignee_user_ids = dodeljeni.map(Number);
+    if (idjiNosilcev(dodeljeni).length) body.assignee_user_ids = idjiNosilcev(dodeljeni);
     if (prio !== "normal") body.priority = prio;
     if (rok) body.due_date = rok;
     try {
@@ -225,7 +233,7 @@ function DodajPodnalogo({ glavna, zapri, ob }) {
       <label class="polje-oznaceno">Rok
         <input type="date" value=${rok} ref=${el => { polja.current.rok = el; }} onInput=${e => setRok(e.target.value)} /></label>
     </div>
-    <${IzbiraOseb} clani=${clani.seznam} nalaga=${clani.nalaga} izbrani=${dodeljeni} ob=${setDodeljeni} refFn=${el => { polja.current.dodeljen = el; }} />
+    <${IzbiraOseb} clani=${clani.seznam} nalaga=${clani.nalaga} izbrani=${dodeljeni} ob=${setDodeljeni} napaka=${clani.napaka} refFn=${el => { polja.current.dodeljen = el; }} />
     ${clani.napaka ? html`<p class="opomba">Članov razdelka ni bilo mogoče naložiti. Podnalogo lahko dodaš brez nosilca.</p>` : null}
     <p class="napaka-besedilo" role="alert">${napaka}</p>
     <p class="opomba dp-dodano-sporocilo" role="status">${dodano}</p>
@@ -262,22 +270,25 @@ function IzbiraDodeljenega({ odprt, zapri, razdelek, trenutni, izberi }) {
   const [tece, setTece] = useState(false);
   const [napaka, setNapaka] = useState("");
   const polje = useRef(null);
+  const gen = useRef(0);   // zamujen odgovor prejsnjega odpiranja ne sme posegati v novo
   useEffect(() => {
+    gen.current++;
     if (!odprt) return undefined;
     let zivo = true;
-    setS({ nalaga: true, napaka: null, clani: [] }); setIzbrani(trenutni.map(u => String(u.user_id))); setNapaka(""); setTece(false);
+    setS({ nalaga: true, napaka: null, clani: [] }); setIzbrani(trenutni.filter(u => u.user_id != null).map(u => String(u.user_id))); setNapaka(""); setTece(false);
     send(`/workspace/sections/${idPoti(razdelek)}`)
       .then(r => { if (zivo) setS({ nalaga: false, napaka: null, clani: Array.isArray(r && r.members) ? r.members : [] }); })
       .catch(e => { if (zivo) setS({ nalaga: false, napaka: e, clani: [] }); });
     return () => { zivo = false; };
   }, [odprt, razdelek]);
   /* Sedanji nosilec, ki ni (vec) med clani, ostane na seznamu, da ga shranjevanje ne odstrani brez vednosti uporabnika. */
-  const clani = [...s.clani, ...trenutni.filter(u => !s.clani.some(c => String(c.user_id) === String(u.user_id)))];
+  const clani = [...s.clani, ...trenutni.filter(u => u.user_id != null && !s.clani.some(c => String(c.user_id) === String(u.user_id))).map(u => ({ ...u, brezDostopa: true }))];
   async function shrani() {
+    const g = gen.current;
     setTece(true); setNapaka("");
     try { await izberi(izbrani); }
-    catch (e) { setNapaka(sporocilo(e)); if (polje.current && /assignee_user_ids|assignee_user_id/.test(String(e && e.raw))) polje.current.focus(); }
-    setTece(false);
+    catch (e) { if (g === gen.current) { setNapaka(sporocilo(e)); if (polje.current && /assignee_user_ids|assignee_user_id/.test(String(e && e.raw))) polje.current.focus(); } }
+    if (g === gen.current) setTece(false);
   }
   return html`<${List} odprt=${odprt} zapri=${zapri} naslov="Dodeli">
     ${s.nalaga ? html`<${Nalaganje} />` : null}
@@ -311,7 +322,12 @@ function Objava({ objava: p, lahkoBrise, brisi }) {
     let vrstica;
     if (m.field === "status" && STATUSI.includes(m.to)) vrstica = `${avtor} je premaknil(-a) nalogo v: ${imeStatusa(m.to)}`;
     else if (m.field === "priority" && PRIORITETE.includes(m.from) && PRIORITETE.includes(m.to)) vrstica = `Prioriteta: ${imePrioritete(m.from)} → ${imePrioritete(m.to)} · ${avtor}`;
-    else if (m.field === "assignee") vrstica = m.to ? `${avtor} je nalogo dodelil(-a): @${m.to}` : m.from ? `${avtor} je odstranil(-a) @${m.from}` : `${avtor} je odstranil(-a) dodeljenega`;
+    else if (m.field === "assignee") {
+      /* Smer doloca id (izbrisan racun ima id, ime je null); brez id-jev (star zapis) odloca ime. */
+      const imaTo = m.to_user_id != null || !!m.to, imaFrom = m.from_user_id != null || !!m.from;
+      const kdo = u => (u ? "@" + u : "izbrisanega uporabnika");
+      vrstica = imaTo ? `${avtor} je nalogo dodelil(-a): ${kdo(m.to)}` : imaFrom ? `${avtor} je odstranil(-a) ${kdo(m.from)}` : `${avtor} je odstranil(-a) dodeljenega`;
+    }
     else vrstica = `${avtor} je posodobil(-a) nalogo`;
     return html`<div class="dp-sistem"><${Ikona} ime="refresh-cw" velikost=${13} /><span>${vrstica}</span><time dateTime=${p.created_at}>${cas}</time>
       ${lahkoBrise ? html`<button type="button" class="dp-brisi" onClick=${brisi} aria-label="Izbriši sistemsko objavo"><${Ikona} ime="trash" velikost=${16} /></button>` : null}</div>`;

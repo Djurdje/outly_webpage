@@ -26,17 +26,17 @@ export function ImenaNosilcev({ naloga }) {
 
 /** Izbira vec oseb (clani razdelka): skupina potrditvenih polj z vidno oznako; izbrani = seznam id-jev kot nizov.
     refFn dobi objekt z focus(), ki fokusira prvo polje (fokus ob napaki). Najvec 10 oseb. */
-export function IzbiraOseb({ oznaka = "Dodeli", clani, nalaga, izbrani, ob, refFn }) {
+export function IzbiraOseb({ oznaka = "Dodeli", clani, nalaga, napaka, izbrani, ob, refFn }) {
   const polni = izbrani.length >= NAJVEC_NOSILCEV;
   const preklopi = (id, vklop) => ob(vklop ? [...izbrani, id] : izbrani.filter(x => x !== id));
   return html`<fieldset class="izbira-oseb" ref=${el => { if (refFn) refFn(el && { focus: () => (el.querySelector("input:not(:disabled)") || el).focus() }); }} tabindex="-1">
     <legend>${oznaka}</legend>
     ${nalaga ? html`<p class="opomba">Nalagam člane …</p>` : null}
-    ${!nalaga && !clani.length ? html`<p class="opomba">V razdelku ni članov, ki bi jim lahko dodelil(-a) nalogo.</p>` : null}
+    ${!nalaga && !napaka && !clani.length ? html`<p class="opomba">V razdelku ni članov, ki bi jim lahko dodelil(-a) nalogo.</p>` : null}
     ${clani.length ? html`<ul class="izbira-oseb-seznam">${clani.map(c => {
       const id = String(c.user_id), vklopljen = izbrani.includes(id);
       return html`<li key=${id}><label class="oseba-vrstica"><input type="checkbox" checked=${vklopljen} disabled=${!vklopljen && polni}
-        onChange=${e => preklopi(id, e.target.checked)} /><span class="oseba-ime">${ime(c)}</span>${c.level === "lead" ? html`<span class="oseba-vloga">Vodja</span>` : null}</label></li>`;
+        onChange=${e => preklopi(id, e.target.checked)} /><span class="oseba-ime">${ime(c)}</span>${c.brezDostopa ? html`<span class="oseba-vloga utisana">Nima več dostopa</span>` : c.level === "lead" ? html`<span class="oseba-vloga">Vodja</span>` : null}</label></li>`;
     })}</ul>` : null}
     <p class="opomba" role="status">${izbrani.length ? (izbrani.length >= NAJVEC_NOSILCEV ? `Izbranih: ${izbrani.length} (največ ${NAJVEC_NOSILCEV}).` : `Izbranih: ${izbrani.length}.`) : "Nedodeljeno"}</p>
   </fieldset>`;
