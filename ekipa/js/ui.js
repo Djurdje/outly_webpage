@@ -1,9 +1,9 @@
 /* Skupni gradniki. Vse vrednosti gredo v DOM prek htm predloge kot besedilo ali atribut - nikoli innerHTML. */
-import { html, useEffect, useRef, useState } from "./lib.js?v=74096e61d0";
-import { IKONE } from "./ikone.js?v=74096e61d0";
-import { send, sporocilo } from "./api.js?v=74096e61d0";
-import { useSeja } from "./seja.js?v=74096e61d0";
-import { prioriteta, imePrioritete, imeStatusa, nosilci, nadrejena, napredek, ime, idPoti, rokZBesedami, jePretecen, kosiBesedila, NAJVEC_NOSILCEV } from "./delo.js?v=74096e61d0";
+import { html, useEffect, useRef, useState } from "./lib.js?v=77ec389ff7";
+import { IKONE } from "./ikone.js?v=77ec389ff7";
+import { send, sporocilo } from "./api.js?v=77ec389ff7";
+import { useSeja } from "./seja.js?v=77ec389ff7";
+import { prioriteta, imePrioritete, imeStatusa, nosilci, nadrejena, napredek, ime, idPoti, rokZBesedami, jePretecen, kosiBesedila, NAJVEC_NOSILCEV } from "./delo.js?v=77ec389ff7";
 
 export function Ikona({ ime, velikost = 20, razred = "" }) {
   const vozlisca = IKONE[ime] || [];
@@ -154,15 +154,14 @@ export function Napaka({ besedilo, znova }) {
 /** Predal (list): nativni <dialog> - Escape zapre, fokus gre v list in se ob zaprtju vrne, ozadje je inert, Tab ne uide ven. */
 export function List({ odprt, zapri, naslov, children }) {
   const ref = useRef(null);
-  const odprtOb = useRef(0), pritisk = useRef(null);
+  const pritisk = useRef(null);
   useEffect(() => {
     const d = ref.current;
     if (!d) return;
-    if (odprt && !d.open) { odprtOb.current = Date.now(); d.showModal(); }
+    if (odprt && !d.open) d.showModal();
     else if (!odprt && d.open) d.close();
   }, [odprt]);
   return html`<dialog class="list" ref=${ref} aria-label=${naslov} onClose=${() => { if (odprt) zapri(); }}
-    onClickCapture=${e => { if (e.detail > 1 && Date.now() - odprtOb.current < 500) { e.preventDefault(); e.stopPropagation(); } /* drugi klik dvoklika, ki je list odprl */ }}
     onPointerDown=${e => { pritisk.current = e.target; }}
     onClick=${e => { if (e.target === e.currentTarget && pritisk.current === e.currentTarget) zapri(); /* ne ob izbiri besedila, spusceni na ozadju */ }}>
     ${odprt ? html`<div class="list-notranjost">

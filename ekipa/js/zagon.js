@@ -13,7 +13,7 @@
     return (m && m.getAttribute("src")) || "/js/main.js";
   }
   function modulOd(izvor, vir) {
-    // relativni uvozi: from "./x.js?v=74096e61d0" / import "./x.js?v=74096e61d0"
+    // relativni uvozi: from "./x.js?v=77ec389ff7" / import "./x.js?v=77ec389ff7"
     var re = /(?:from|import)\s*["'](\.\/[^"']+\.js(?:\?v=\w+)?)["']/g, r = [], m;
     while ((m = re.exec(vir))) { var u = new URL(m[1], izvor); r.push(u.pathname + u.search); }
     return r;
@@ -21,7 +21,6 @@
   async function prenesiVse() {
     var videno = {}, cakaj = [glavni()];
     var css = document.querySelector('link[rel="stylesheet"]');
-    if (css) await fetch(css.getAttribute("href"), { cache: "reload" });
     while (cakaj.length) {
       var pot = cakaj.pop();
       if (videno[pot]) continue;
@@ -30,6 +29,8 @@
       if (!odg.ok) throw new Error(String(odg.status));
       modulOd(location.origin + pot, await odg.text()).forEach(function (p) { cakaj.push(p); });
     }
+    // slogi nazadnje in brez izjeme: napaka pri njih ne sme ustaviti osvezitve modulov
+    if (css) await fetch(css.getAttribute("href"), { cache: "reload" }).catch(function () {});
   }
   function prikazi() {
     if (zagnano || prikazano) return;

@@ -1,10 +1,10 @@
 /* Moje naloge (prvi zaslon), seznam razdelkov, razdelek (ena sama oblika za telefon in racunalnik: seznam po stanju) in obrazec naloge.
    Besedilo iz podatkov je vedno besedilo/atribut v htm predlogi; white-space: pre-wrap (brez markdowna). */
-import { html, useEffect, useRef, useState } from "./lib.js?v=74096e61d0";
-import { send, sporocilo, polje as poljeNapake } from "./api.js?v=74096e61d0";
-import { useSeja } from "./seja.js?v=74096e61d0";
-import { Glava, Besedilo, Ikona, Nalaganje, Napaka, List, Prazno, VrsticaNaloge, IzbiraOseb, useClani, useKljukica } from "./ui.js?v=74096e61d0";
-import { STATUSI, imeStatusa, idjiNosilcev, idPoti, useKlic, poPrioriteti, jeNajprej, nosilci, datumNepopoln, mnozina } from "./delo.js?v=74096e61d0";
+import { html, useEffect, useRef, useState } from "./lib.js?v=77ec389ff7";
+import { send, sporocilo, polje as poljeNapake } from "./api.js?v=77ec389ff7";
+import { useSeja } from "./seja.js?v=77ec389ff7";
+import { Glava, Besedilo, Ikona, Nalaganje, Napaka, List, Prazno, VrsticaNaloge, IzbiraOseb, useClani, useKljukica } from "./ui.js?v=77ec389ff7";
+import { STATUSI, imeStatusa, idjiNosilcev, idPoti, useKlic, poPrioriteti, jeNajprej, nosilci, datumNepopoln, mnozina } from "./delo.js?v=77ec389ff7";
 
 const zamenjajStatus = (id, status) => z => z && ({ ...z, tasks: (Array.isArray(z.tasks) ? z.tasks : []).map(x => (x.id === id ? { ...x, status } : x)) });
 const GumbNova = ({ ob }) => html`<button type="button" class="gumb gumb-glavni gumb-nova" onClick=${ob}><${Ikona} ime="plus" velikost=${20} /> Nova naloga</button>`;

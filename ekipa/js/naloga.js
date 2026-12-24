@@ -1,12 +1,12 @@
 /* Ena naloga: opis, podatki (dotik na vrstico = sprememba), "Oznaci kot narejeno", podnaloge, pogovor in zgodovina.
    Podatki gredo v DOM samo prek htm predloge; povezave samo http(s), slike samo https://res.cloudinary.com. */
-import { html, useEffect, useRef, useState } from "./lib.js?v=74096e61d0";
-import { send, sporocilo, polje as poljeNapake, naloziNaCloudinary, pomanjsajSliko } from "./api.js?v=74096e61d0";
-import { useSeja } from "./seja.js?v=74096e61d0";
-import { Glava, Besedilo, Ikona, Nalaganje, Napaka, List, Prazno, VrsticaNaloge, IzbiraOseb, IzbiraEne, useClani, useKljukica, pocakajDvoklik } from "./ui.js?v=74096e61d0";
-import { ObrazecNaloge } from "./razdelek.js?v=74096e61d0";
-import { preberiNalogo, useObvestila, useVidna } from "./obvestila.js?v=74096e61d0";
-import { STATUSI, PRIORITETE, imeStatusa, imePrioritete, prioriteta, nadrejena, nosilci, idjiNosilcev, ime, idPoti, potNazaj, rokZBesedami, napisCasa, jePretecen, datumNepopoln, varnaPovezava, varnaSlika, domena, manjsa, useKlic } from "./delo.js?v=74096e61d0";
+import { html, useEffect, useRef, useState } from "./lib.js?v=77ec389ff7";
+import { send, sporocilo, polje as poljeNapake, naloziNaCloudinary, pomanjsajSliko } from "./api.js?v=77ec389ff7";
+import { useSeja } from "./seja.js?v=77ec389ff7";
+import { Glava, Besedilo, Ikona, Nalaganje, Napaka, List, Prazno, VrsticaNaloge, IzbiraOseb, IzbiraEne, useClani, useKljukica, pocakajDvoklik } from "./ui.js?v=77ec389ff7";
+import { ObrazecNaloge } from "./razdelek.js?v=77ec389ff7";
+import { preberiNalogo, useObvestila, useVidna } from "./obvestila.js?v=77ec389ff7";
+import { STATUSI, PRIORITETE, imeStatusa, imePrioritete, prioriteta, nadrejena, nosilci, idjiNosilcev, ime, idPoti, potNazaj, rokZBesedami, napisCasa, jePretecen, datumNepopoln, varnaPovezava, varnaSlika, domena, manjsa, useKlic } from "./delo.js?v=77ec389ff7";
 
 const NAJVEC_SLIK = 4;
 const OPISI_STANJ = { todo: "Nihče še ni začel.", doing: "Nekdo to že dela.", review: "Vodja naj pogleda.", done: "Končano." };
@@ -67,14 +67,19 @@ export function Naloga({ id, osvezi }) {
   };
   /* Glavni gumb in njegov preklic: isti prostor na zaslonu, zato varovalo pred dvoklikom; fokus gre na gumb, ki zamenja kliknjenega. */
   const dejanje = useRef(null);
+  const predKoncem = useRef("");   // stanje ob kliku na "Oznaci kot narejeno": zgodovina ga dobi sele z osvezitvijo
+  const naZaslonu = useRef(true);
+  useEffect(() => { naZaslonu.current = true; return () => { naZaslonu.current = false; }; }, []);
   const nastaviNarejeno = status => ukrep(async () => {
-    await pocakajDvoklik(popravi({ status }));
+    const prej = naloga.status;
+    await pocakajDvoklik(popravi({ status }).then(() => { predKoncem.current = status === "done" ? prej : ""; }));
     const gumb = dejanje.current && dejanje.current.querySelector("button");
     if (gumb && (document.activeElement === document.body || !document.activeElement)) gumb.focus({ preventScroll: true });
   });
   const izbrisi = () => ukrep(async () => {
     await send(`/workspace/tasks/${idPoti(id)}`, { method: "DELETE" });
-    zapri(); osvezi(); location.hash = nazaj.href;
+    osvezi();
+    if (naZaslonu.current) { zapri(); location.hash = nazaj.href; }   // po odhodu drugam uporabnika ne prestavi
   });
   const izbrisiObjavo = p => ukrep(async () => {
     await send(`/workspace/posts/${idPoti(p.id)}`, { method: "DELETE" });
@@ -93,7 +98,7 @@ export function Naloga({ id, osvezi }) {
   const vrsta = jePodnaloga ? "podnalogo" : "nalogo";
   /* "Ni se narejeno" vrne stanje, iz katerega je bila naloga koncana (iz zgodovine). */
   const konec = [...spremembe].reverse().find(p => p.meta && p.meta.field === "status" && p.meta.to === "done");
-  const prejsnje = konec && STATUSI.includes(konec.meta.from) && konec.meta.from !== "done" ? konec.meta.from : "todo";
+  const prejsnje = predKoncem.current ? predKoncem.current : konec && STATUSI.includes(konec.meta.from) && konec.meta.from !== "done" ? konec.meta.from : "todo";
   /* Kam naloga spada, kadar tega ne pove ze gumb nazaj. */
   const spada = glavna ? ["Del naloge: ", glavna.title, "#/naloga/" + idPoti(glavna.id)] : naloga.section_name ? ["Razdelek: ", naloga.section_name, "#/razdelek/" + idPoti(naloga.section_id)] : null;
 
