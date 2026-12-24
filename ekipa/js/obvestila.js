@@ -1,12 +1,11 @@
 /* Obvestila ekipe: zvoncek (GET /workspace/notifications) in potisna obvestila na tej napravi (Web Push, /sw.js). Backend: workspace_obvestila.js, I76.
    iPhone/iPad: push dela samo, ce je stran dodana na zacetni zaslon (iOS 16.4+), zato tam najprej pokazemo navodila.
    Star backend brez teh poti (404): zvoncka in kartice ni. */
-import { html, useEffect, useRef, useState } from "./lib.js";
-import { send, sporocilo } from "./api.js";
-import { seja } from "./seja.js";
-import { Ikona, Nalaganje, Napaka, Prazno } from "./ui.js";
-import { Glava } from "./razdelek.js";
-import { idPoti, napisCasa, napisRoka } from "./delo.js";
+import { html, useEffect, useRef, useState } from "./lib.js?v=a463fe783f";
+import { send, sporocilo } from "./api.js?v=a463fe783f";
+import { seja } from "./seja.js?v=a463fe783f";
+import { Glava, Ikona, Nalaganje, Napaka, Prazno } from "./ui.js?v=a463fe783f";
+import { idPoti, napisCasa, napisRoka } from "./delo.js?v=a463fe783f";
 
 const NASLOVI = { assigned: "Nova naloga zate", comment: "Nov komentar", submission: "Oddano delo", note: "Opomba vodje", review: "Naloga čaka na pregled", due: "Bliža se rok" };
 const naslov = n => (n.kind === "due" && napisRoka(n.due_date) ? "Rok: " + napisRoka(n.due_date) : NASLOVI[n.kind] || "Obvestilo");
@@ -159,20 +158,20 @@ export function useZvoncek() {
 /* ---------- prikaz ---------- */
 export const Stevec = ({ n }) => (n ? html`<span class="ob-stevec"><span aria-hidden="true">${n > 99 ? "99+" : n}</span><span class="skrito">Neprebranih: ${n}</span></span>` : null);
 
-/** Povezava na domacem zaslonu (telefon). */
+/** Vabilo pod Mojimi nalogami, dokler na tej napravi obvestila niso vklopljena (in jih je mogoce vklopiti). */
 export function PovezavaObvestil() {
   const o = useObvestila();
-  if (!o.naVoljo) return null;
-  const vklop = o.kljuc && !o.vklopljena;
-  return html`<a class="dp-moje" href="#/obvestila">
-    <span class="ikona-krog"><${Ikona} ime="bell" velikost=${20} /></span>
-    <span class="kv-besedilo"><strong>Obvestila</strong><span>${vklop ? "Vklopi obvestila na tej napravi." : o.neprebranih ? "Imaš neprebrana obvestila." : "Nič novega."}</span></span>
-    <${Stevec} n=${o.neprebranih} /><${Ikona} ime="chevron-right" velikost=${16} razred="utisano" />
-  </a>`;
+  const lahko = iOS && !namescena() ? true : podprto() && Notification.permission !== "denied";
+  if (!o.naVoljo || !o.kljuc || o.vklopljena || !lahko) return null;
+  return html`<a class="dp-razdelek" href="#/obvestila"><${Ikona} ime="bell" velikost=${20} razred="utisano" />
+    <span class="kv-besedilo"><strong>Vklopi obvestila</strong><span>Telefon ali računalnik te opozori, ko dobiš nalogo.</span></span>
+    <${Ikona} ime="chevron-right" velikost=${20} razred="utisano" /></a>`;
 }
 
-function KarticaPush({ fokus }) {
+/* Zgoraj je samo tisto, kar mora uporabnik se narediti; ko je vklopljeno, ostaneta izklop in namestitev tiho na dnu (`dno`). */
+function KarticaPush({ fokus, dno }) {
   const o = useObvestila();
+  if (!!dno !== !!(o.vklopljena || (o.kljuc !== undefined && !o.kljuc))) return null;
   if (o.kljuc === undefined || (!o.kljuc && !o.namestitev)) return null;   // undefined = streznik se ni odgovoril
   const kartica = (naslov, vsebina) => html`<section class="ob-kartica" aria-label=${naslov}><h2>${naslov}</h2>${vsebina}
     ${o.napakaPush ? html`<p class="napaka-besedilo" role="alert">${o.napakaPush}</p>` : null}</section>`;
@@ -180,33 +179,34 @@ function KarticaPush({ fokus }) {
     <ol class="ob-koraki"><li>To stran odpri v Safariju.</li><li>Tapni gumb za deljenje (kvadratek s puščico navzgor). Če ga ne vidiš, najprej tapni tri pikice.</li>
       <li>Izberi »Dodaj na začetni zaslon« (Add to Home Screen).</li><li>Odpri novo ikono »Ekipa« in se prijavi.</li><li>Tam odpri Obvestila in tapni »Vklopi obvestila«.</li></ol>`);
   if (o.kljuc && !podprto()) return kartica("Obvestila tukaj niso na voljo", html`<p class="utisano">${iOS ? "Posodobi iPhone na iOS 16.4 ali novejši." : "Ta brskalnik ne podpira obvestil. Uporabi Chrome, Edge, Firefox ali Safari."}</p>`);
-  const namesti = o.namestitev ? html`<button type="button" class="gumb gumb-sekundarni" onClick=${async () => { const n = o.namestitev; nastavi({ namestitev: null }); fokus(); try { await n.prompt(); } catch { /* zavrnjeno */ } }}>Namesti kot aplikacijo</button>` : null;
-  if (!o.kljuc) return kartica("Ekipa kot aplikacija", html`<p class="utisano">Dobiš svojo ikono in cel zaslon.</p><div class="dp-ukrepi">${namesti}</div>`);
+  const namesti = o.namestitev ? html`<button type="button" class="gumb gumb-tih" onClick=${async () => { const n = o.namestitev; nastavi({ namestitev: null }); fokus(); try { await n.prompt(); } catch { /* zavrnjeno */ } }}>Namesti kot aplikacijo</button>` : null;
+  if (!o.kljuc) return kartica("Ekipa kot aplikacija", html`<p class="utisano">Dobiš svojo ikono in cel zaslon.</p><div class="vrsta-gumbov">${namesti}</div>`);
   if (o.vklopljena) return kartica("Obvestila so vklopljena", html`<p class="utisano">Na to napravo prihajajo, tudi ko stran ni odprta.</p>
-    <div class="dp-ukrepi">${namesti}<button type="button" class="gumb gumb-tih" onClick=${() => { izklopi(); fokus(); }}>Izklopi na tej napravi</button></div>`);
+    <div class="vrsta-gumbov">${namesti}<button type="button" class="gumb gumb-tih" onClick=${() => { izklopi(); fokus(); }}>Izklopi na tej napravi</button></div>`);
   if (Notification.permission === "denied") return kartica("Obvestila so blokirana", html`<p class="utisano">${iOS ? "Dovoli jih v Nastavitve → Obvestila → Ekipa, nato se vrni sem." : "Dovoli jih v nastavitvah brskalnika za ekipa.outly.si (ikona ob naslovu strani), nato osveži stran."}</p>`);
   return kartica("Obvestila na tej napravi", html`<p class="utisano">Izveš takoj, ko dobiš nalogo, opombo ali oddano delo, in dan pred rokom.</p>
-    <div class="dp-ukrepi"><button type="button" class="gumb gumb-glavni" disabled=${o.tece} onClick=${() => vklopi().then(fokus)}>${o.tece ? "Vklapljam …" : "Vklopi obvestila"}</button>${namesti}</div>`);
+    <div class="vrsta-gumbov"><button type="button" class="gumb gumb-glavni" disabled=${o.tece} onClick=${() => vklopi().then(fokus)}>${o.tece ? "Vklapljam …" : "Vklopi obvestila"}</button></div>`);
 }
 
-export function Obvestila({ sirok }) {
+export function Obvestila() {
   const o = useObvestila();
   const seznam = o.seznam || [];
   /* Kliknjen gumb izgine: fokus gre na zaslon, izid se najavi bralniku zaslona. */
   const okvir = useRef(null);
   const fokus = () => { if (okvir.current) okvir.current.focus({ preventScroll: true }); };
-  return html`<div class="zaslon naloga ob-zaslon" tabindex="-1" ref=${okvir}>
+  return html`<div class="zaslon ob-zaslon" tabindex="-1" ref=${okvir}>
     <p class="skrito" role="status">${o.najava}</p>
-    <${Glava} naslov="Obvestila" nazaj=${sirok ? null : "#/"} />
+    <${Glava} naslov="Obvestila" />
     <${KarticaPush} fokus=${fokus} />
     ${o.napaka ? html`<${Napaka} besedilo=${sporocilo(o.napaka)} znova=${osveziObvestila} />` : null}
     ${!o.seznam && !o.napaka ? html`<${Nalaganje} />` : null}
-    ${o.neprebranih ? html`<div class="dp-ukrepi"><button type="button" class="gumb gumb-sekundarni majhen" onClick=${() => { preberiVse(); fokus(); }}><${Ikona} ime="check" velikost=${16} /> Označi vse kot prebrano</button></div>` : null}
+    ${o.neprebranih > 1 ? html`<button type="button" class="gumb gumb-tih gumb-levo" onClick=${() => { preberiVse(); fokus(); }}>Označi vse kot prebrano</button>` : null}
     ${seznam.length ? html`<ul class="dp-seznam">${seznam.map(n => html`<li key=${n.id}><a class=${"ob-vrstica" + (n.read ? "" : " neprebrano")} href=${"#/naloga/" + idPoti(n.task.id)}>
-        <span class="ikona-krog"><${Ikona} ime=${IKONE_VRST[n.kind] || "bell"} velikost=${18} /></span>
+        <${Ikona} ime=${IKONE_VRST[n.kind] || "bell"} velikost=${20} razred="utisano" />
         <span class="ob-besedilo"><span class="ob-vrsta">${naslov(n)}${n.read ? null : html`<span class="ob-pika"></span><span class="skrito">Neprebrano</span>`}</span>
           <strong>${n.task.title}</strong>${n.excerpt ? html`<span class="ob-izsek">${n.excerpt}</span>` : null}
           <span class="ob-meta">${[n.actor ? (n.actor.username ? "@" + n.actor.username : "Izbrisan uporabnik") : "", n.section.name, napisCasa(n.created_at)].filter(Boolean).join(" · ")}</span></span></a></li>`)}</ul>`
       : o.seznam ? html`<${Prazno} ikona="bell" naslov="Ni obvestil." besedilo="Tu se pokaže, ko ti kdo dodeli nalogo, doda opombo ali odda delo, in dan pred rokom." />` : null}
+    <${KarticaPush} fokus=${fokus} dno />
   </div>`;
 }

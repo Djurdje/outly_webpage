@@ -1,14 +1,14 @@
 /* ekipa.outly.si - delovni prostor ekipe Outly (outly-backend#455). Samozadostna stran: brez uvozov iz /webapp ali korena.
-   Hash usmerjanje (#/razdelek/3, #/naloga/12, #/moje). Po prijavi GET /me; brez workspace_access = zaslon brez dostopa. */
-import { html, render, useEffect } from "./lib.js";
-import { supabase, seja, useSeja, odjava, jeIzrecnaOdjava, imaShranjenoSejo } from "./seja.js";
-import { send, sporocilo } from "./api.js";
-import { Nalaganje, Napaka, Ikona } from "./ui.js";
-import { Prijava } from "./prijava.js";
-import { Domov, MojeNaloge, Razdelek, SeznamRazdelkov } from "./razdelek.js";
-import { Naloga } from "./naloga.js";
-import { Obvestila, PovezavaObvestil, Stevec, useObvestila, useZvoncek, izklopi, ugasniNapravo, pobrisiObvestila } from "./obvestila.js";
-import { useRoute, useSirok, useKlic } from "./delo.js";
+   Hash usmerjanje (#/ = Moje naloge, #/razdelki, #/razdelek/3, #/naloga/12, #/obvestila). Po prijavi GET /me; brez workspace_access = zaslon brez dostopa. */
+import { html, render, useEffect } from "./lib.js?v=a463fe783f";
+import { supabase, seja, useSeja, odjava, jeIzrecnaOdjava, imaShranjenoSejo } from "./seja.js?v=a463fe783f";
+import { send, sporocilo } from "./api.js?v=a463fe783f";
+import { Nalaganje, Napaka, Ikona } from "./ui.js?v=a463fe783f";
+import { Prijava } from "./prijava.js?v=a463fe783f";
+import { MojeNaloge, Razdelki, Razdelek, SeznamRazdelkov } from "./razdelek.js?v=a463fe783f";
+import { Naloga } from "./naloga.js?v=a463fe783f";
+import { Obvestila, PovezavaObvestil, Stevec, useObvestila, useZvoncek, izklopi, ugasniNapravo, pobrisiObvestila } from "./obvestila.js?v=a463fe783f";
+import { useRoute, useSirok, useKlic } from "./delo.js?v=a463fe783f";
 
 /* Odjava z gumbom: naprava se najprej odjavi od obvestil (skupen racunalnik), najvec 2 s; nato seja (do 3 s). Zelja ostane, da se po prijavi ISTEGA uporabnika vklopijo sama. */
 async function odjavaZGumbom() {
@@ -18,9 +18,9 @@ async function odjavaZGumbom() {
   await odjava();
 }
 /* Gumb Odjava: med odjavo onemogocen (odjava lahko traja do 5 s); onClick ne sme podati dogodka kot razloga. */
-function GumbOdjava({ razred = "gumb gumb-tih", ikona = false }) {
+function GumbOdjava({ razred = "gumb gumb-tih" }) {
   const { odjavlja } = useSeja();
-  return html`<button type="button" class=${razred} disabled=${odjavlja} aria-busy=${odjavlja ? "true" : null} onClick=${() => { odjavaZGumbom(); }}>${ikona ? html`<${Ikona} ime="log-out" velikost=${16} /> ` : null}${odjavlja ? "Odjavljam …" : "Odjava"}</button>`;
+  return html`<button type="button" class=${razred} disabled=${odjavlja} aria-busy=${odjavlja ? "true" : null} onClick=${() => { odjavaZGumbom(); }}>${odjavlja ? "Odjavljam …" : "Odjava"}</button>`;
 }
 
 async function naloziMe() {
@@ -64,7 +64,7 @@ function Lupina({ me }) {
   useZvoncek();
 
   useEffect(() => {
-    document.title = ({ domov: "Delovni prostor", moje: "Moje naloge", obvestila: "Obvestila", razdelek: "Razdelek", naloga: "Naloga" })[pot.ime] + " · Ekipa Outly";
+    document.title = ({ moje: "Moje naloge", razdelki: "Razdelki", obvestila: "Obvestila", razdelek: "Razdelek", naloga: "Naloga" })[pot.ime] + " · Ekipa Outly";
   }, [pot.ime]);
 
   if (s.nalaga && !s.podatki) return html`<main class="okvir"><${Nalaganje} /></main>`;
@@ -72,27 +72,33 @@ function Lupina({ me }) {
   if (!s.podatki) return html`<main class="okvir"><${Napaka} besedilo=${s.napaka ? sporocilo(s.napaka) : ""} znova=${osvezi} />
     <${GumbOdjava} /></main>`;
 
-  const aktivni = pot.ime === "razdelek" ? pot.id : "";
   const tiho = () => osvezi();
+  const kdo = html`<span class="utisano">${me && me.username ? "@" + me.username : ""}</span>`;
   const vsebina = pot.ime === "razdelek" ? html`<${Razdelek} key=${pot.id} id=${pot.id} sirok=${sirok} osvezi=${tiho} />`
     : pot.ime === "naloga" ? html`<${Naloga} key=${pot.id} id=${pot.id} osvezi=${tiho} />`
-    : pot.ime === "moje" ? html`<${MojeNaloge} />`
-    : pot.ime === "obvestila" ? html`<${Obvestila} sirok=${sirok} />`
-    : html`<${Domov} razdelki=${razdelki} sirok=${sirok} obvestila=${html`<${PovezavaObvestil} />`} />`;
+    : pot.ime === "razdelki" ? html`<${Razdelki} razdelki=${razdelki} noga=${sirok ? null : html`<div class="noga">${kdo}<${GumbOdjava} /></div>`} />`
+    : pot.ime === "obvestila" ? html`<${Obvestila} />`
+    : html`<${MojeNaloge} razdelki=${razdelki} osvezi=${tiho} obvestila=${html`<${PovezavaObvestil} />`} />`;
+
+  /* Ista navigacija na obeh sirinah: Moje naloge, Razdelki, Obvestila (telefon spodaj, racunalnik ob strani z odprtim seznamom razdelkov). */
+  const zavihek = (ime, href, ikona, napis, stevec) => {
+    const je = pot.ime === ime || (!sirok && ime === "razdelki" && pot.ime === "razdelek");
+    return html`<a class=${(sirok ? "stranska-vrstica" : "zavihek") + (je ? " aktiven" : "")} href=${href} aria-current=${pot.ime === ime ? "page" : null}>
+      <span class="zavihek-ikona"><${Ikona} ime=${ikona} velikost=${sirok ? 18 : 24} />${sirok ? null : stevec}</span><span class="stranska-besedilo">${napis}</span>${sirok ? stevec : null}</a>`;
+  };
+  const moje = zavihek("moje", "#/", "circle-check", "Moje naloge");
+  const obv = naVoljo ? zavihek("obvestila", "#/obvestila", "bell", "Obvestila", html`<${Stevec} n=${neprebranih} />`) : null;
 
   return html`<div class=${"lupina" + (sirok ? " sirok" : "")}>
-    ${sirok ? html`<nav class="stranska" aria-label="Razdelki">
-      <a class="stranska-ime" href="#/">Ekipa Outly</a>
-      <a class=${"stranska-moje" + (pot.ime === "moje" ? " aktiven" : "")} href="#/moje" aria-current=${pot.ime === "moje" ? "page" : null}><${Ikona} ime="circle-check" velikost=${18} /> Moje naloge</a>
-      ${naVoljo ? html`<a class=${"stranska-moje" + (pot.ime === "obvestila" ? " aktiven" : "")} href="#/obvestila" aria-current=${pot.ime === "obvestila" ? "page" : null}><${Ikona} ime="bell" velikost=${18} /> Obvestila <${Stevec} n=${neprebranih} /></a>` : null}
+    ${sirok ? html`<nav class="stranska" aria-label="Meni">
+      <p class="stranska-ime">Ekipa Outly</p>
+      ${moje}${obv}
       <p class="stranska-naslov">Razdelki</p>
-      <${SeznamRazdelkov} razdelki=${razdelki} aktivni=${aktivni} />
-      <div class="stranska-noga"><span class="utisano">${me && me.username ? "@" + me.username : ""}</span>
-        <${GumbOdjava} ikona=${true} /></div>
+      <${SeznamRazdelkov} razdelki=${razdelki} aktivni=${pot.ime === "razdelek" ? pot.id : ""} />
+      <div class="noga">${kdo}<${GumbOdjava} /></div>
     </nav>` : null}
-    <main id="vsebina" class="okvir">${vsebina}
-      ${sirok ? null : html`<div class="noga-telefon"><span class="utisano">${me && me.username ? "@" + me.username : ""}</span>
-        <${GumbOdjava} /></div>`}</main>
+    <main id="vsebina" class="okvir">${vsebina}</main>
+    ${sirok ? null : html`<nav class="zavihki" aria-label="Meni">${moje}${zavihek("razdelki", "#/razdelki", "folder", "Razdelki")}${obv}</nav>`}
   </div>`;
 }
 
