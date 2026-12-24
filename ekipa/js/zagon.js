@@ -1,5 +1,6 @@
 /* Zagonski skript (navaden, NE modul; v index.html PRED modulom). Cloudflare "Browser Cache TTL" lahko /js/* po objavi do 4 h
    streze iz predpomnilnika, zato brskalnik pomesa stare in nove module ("does not provide an export named ...").
+   Prvo varovalo je oznaka ?v=... (webapp/orodja/ekipa-razlicica.mjs); ta skript ujame, kar ji uide.
    Ce koda ne zazene (napaka modula, nalaganja ali 10 s brez odziva), pokaze sporocilo in gumb "Osvezi": ta vse module
    znova prenese MIMO predpomnilnika (cache: "reload") in stran enkrat osvezi. Brez samodejnega osvezevanja (brez zanke). */
 (function () {
@@ -7,14 +8,19 @@
   var zagnano = false, prikazano = false;
   window.ekipaZagnano = function () { zagnano = true; };
 
+  function glavni() {   // naslov main.js z oznako razlicice, kot je v index.html
+    var m = document.querySelector('script[type="module"]');
+    return (m && m.getAttribute("src")) || "/js/main.js";
+  }
   function modulOd(izvor, vir) {
-    // relativni uvozi: from "./x.js" / import "./x.js"
-    var re = /(?:from|import)\s*["'](\.\/[^"']+\.js)["']/g, r = [], m;
-    while ((m = re.exec(vir))) r.push(new URL(m[1], izvor).pathname);
+    // relativni uvozi: from "./x.js?v=77ec389ff7" / import "./x.js?v=77ec389ff7"
+    var re = /(?:from|import)\s*["'](\.\/[^"']+\.js(?:\?v=\w+)?)["']/g, r = [], m;
+    while ((m = re.exec(vir))) { var u = new URL(m[1], izvor); r.push(u.pathname + u.search); }
     return r;
   }
   async function prenesiVse() {
-    var videno = {}, cakaj = ["/js/main.js"];
+    var videno = {}, cakaj = [glavni()];
+    var css = document.querySelector('link[rel="stylesheet"]');
     while (cakaj.length) {
       var pot = cakaj.pop();
       if (videno[pot]) continue;
@@ -23,6 +29,8 @@
       if (!odg.ok) throw new Error(String(odg.status));
       modulOd(location.origin + pot, await odg.text()).forEach(function (p) { cakaj.push(p); });
     }
+    // slogi nazadnje in brez izjeme: napaka pri njih ne sme ustaviti osvezitve modulov
+    if (css) await fetch(css.getAttribute("href"), { cache: "reload" }).catch(function () {});
   }
   function prikazi() {
     if (zagnano || prikazano) return;
