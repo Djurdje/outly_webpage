@@ -13,7 +13,7 @@
     return (m && m.getAttribute("src")) || "/js/main.js";
   }
   function modulOd(izvor, vir) {
-    // relativni uvozi: from "./x.js?v=77ec389ff7" / import "./x.js?v=77ec389ff7"
+    // relativni uvozi: from "./x.js?v=2c8e6049aa" / import "./x.js?v=2c8e6049aa"
     var re = /(?:from|import)\s*["'](\.\/[^"']+\.js(?:\?v=\w+)?)["']/g, r = [], m;
     while ((m = re.exec(vir))) { var u = new URL(m[1], izvor); r.push(u.pathname + u.search); }
     return r;

@@ -1,6 +1,6 @@
 /* Seja (Supabase Auth, isti projekt in ključ kot outly.si in iOS - isti racun). Seja je v localStorage tega izvora.
    Prijava: e-naslov + geslo ali koda iz maila (signInWithOtp brez ustvarjanja racuna). Registracije ni (racun se naredi v aplikaciji). */
-import { useState, useEffect } from "./lib.js?v=77ec389ff7";
+import { useState, useEffect } from "./lib.js?v=2c8e6049aa";
 
 const cfg = window.OUTLY_SUPABASE;
 export const supabase = window.supabase.createClient(cfg.url, cfg.anonKey, {

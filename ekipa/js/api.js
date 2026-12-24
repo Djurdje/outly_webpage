@@ -1,6 +1,6 @@
 /* Edina pot do backenda (outly-backend, pogodba #455): Bearer zeton iz seje, ob 401 ("token") enkrat osvezi sejo in ponovi,
    503 in omrezne napake NIKOLI ne odjavijo (izpad Supabase ne sme odjaviti uporabnika). Nalaganje slik na Cloudinary. */
-import { supabase, imaShranjenoSejo, odjava } from "./seja.js?v=77ec389ff7";
+import { supabase, imaShranjenoSejo, odjava } from "./seja.js?v=2c8e6049aa";
 
 export const API_URL = "https://outly-backend-roy3.onrender.com";
 const CAKANJE_MS = 30000;

@@ -125,13 +125,18 @@ ekipa/                                DELOVNI PROSTOR EKIPE (ekipa.outly.si): sa
   (Build output directory `ekipa`, brez builda, domena `ekipa.outly.si`; predogled veje na `<veja>.outly-ekipa.pages.dev`).
   Korenski `_redirects` preusmeri `/ekipa` in `/ekipa/*` (301) na poddomeno, da mapa na outly.si ni dosegljiva brez svojega CSP.
 - `ekipa/` je samozadostna: **nobenega uvoza iz `webapp/` ali korena**, svoj `vendor/` (preact, htm, supabase-js, Lucide) in `fonts/`.
-  Brez `404.html` (hash usmerjanje `#/razdelek/3`, `#/naloga/12`, `#/moje`).
+  Brez `404.html` (hash usmerjanje: `#/` = Moje naloge, `#/razdelki`, `#/razdelek/3`, `#/naloga/12`, `#/obvestila`; staro `#/moje` še dela).
 - Backend pogodba: Djurdje/outly-backend#455 in #461 (v2: podnaloge, prioriteta) (GET /me `workspace_access`, `/workspace/...`). Vsi klici samo prek `ekipa/js/api.js` `send()`.
 - XSS enako kot /app: podatki v DOM samo prek htm predloge ali `textContent`, nikoli `innerHTML`; povezave samo `http(s)`,
   slike samo `https://res.cloudinary.com/` (`varnaSlika`).
 - Odjava je vedno `signOut({ scope: "local" })` (globalna bi odjavila tudi iOS in /app); 503 in omrezne napake uporabnika NE odjavijo.
 - `ekipa/js/zagon.js` mora ostati navaden skript **pred** moduli v `ekipa/index.html` (ujame mesanico starih/novih modulov zaradi
   Cloudflare Browser Cache TTL in ponudi »Osvezi«).
+- **Oznaka različice `?v=` (24. 12. 2026, PR #141):** Cloudflare `/js/*` in `/css/*` hrani do 4 h, `index.html` ne. Po vsaki spremembi v `ekipa/js`,
+  `ekipa/css` ali `ekipa/config.js` pred commitom poženi `node webapp/orodja/ekipa-razlicica.mjs` (preverba: `--preveri`), sicer uporabnik dobi mešanico kode.
+- **Preprostost (Martin, 24. 12. 2026):** stran mora razumeti nekdo, ki se ne spozna na tehnologijo: en glavni gumb na zaslon, manj tipk, redko rabljeno en
+  dotik globlje. `main.js` prezre ponovljen klik na istem mestu (< 500 ms, < 24 px); nov gumb, ki se pojavi tam, kjer je uporabnik pravkar kliknil,
+  preizkusi z dvojnim dotikom (`page.mouse.click` po koordinatah, ne `locator.click()`).
 - **Obvestila (22. 12. 2026, backend I76):** `ekipa/js/obvestila.js` (zvonček, vklop na napravi) in `ekipa/sw.js`. Service worker je SAMO za potisna
   obvestila: **ne dodajaj mu `fetch` ali predpomnilnika** (mešanica starih in novih modulov). Vsak `push` mora pokazati obvestilo (Safari sicer odvzame
   dovoljenje). iPhone: samo, če je stran na začetnem zaslonu (iOS 16.4+). Dovoljenje se zahteva neposredno v kliku. Odjava ugasne obvestila na napravi.
