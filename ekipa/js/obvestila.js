@@ -1,11 +1,11 @@
 /* Obvestila ekipe: zvoncek (GET /workspace/notifications) in potisna obvestila na tej napravi (Web Push, /sw.js). Backend: workspace_obvestila.js, I76.
    iPhone/iPad: push dela samo, ce je stran dodana na zacetni zaslon (iOS 16.4+), zato tam najprej pokazemo navodila.
    Star backend brez teh poti (404): zvoncka in kartice ni. */
-import { html, useEffect, useRef, useState } from "./lib.js?v=a463fe783f";
-import { send, sporocilo } from "./api.js?v=a463fe783f";
-import { seja } from "./seja.js?v=a463fe783f";
-import { Glava, Ikona, Nalaganje, Napaka, Prazno } from "./ui.js?v=a463fe783f";
-import { idPoti, napisCasa, napisRoka } from "./delo.js?v=a463fe783f";
+import { html, useEffect, useRef, useState } from "./lib.js?v=74096e61d0";
+import { send, sporocilo } from "./api.js?v=74096e61d0";
+import { seja } from "./seja.js?v=74096e61d0";
+import { Glava, Ikona, Nalaganje, Napaka, Prazno } from "./ui.js?v=74096e61d0";
+import { idPoti, napisCasa, napisRoka } from "./delo.js?v=74096e61d0";
 
 const NASLOVI = { assigned: "Nova naloga zate", comment: "Nov komentar", submission: "Oddano delo", note: "Opomba vodje", review: "Naloga čaka na pregled", due: "Bliža se rok" };
 const naslov = n => (n.kind === "due" && napisRoka(n.due_date) ? "Rok: " + napisRoka(n.due_date) : NASLOVI[n.kind] || "Obvestilo");
@@ -171,16 +171,16 @@ export function PovezavaObvestil() {
 /* Zgoraj je samo tisto, kar mora uporabnik se narediti; ko je vklopljeno, ostaneta izklop in namestitev tiho na dnu (`dno`). */
 function KarticaPush({ fokus, dno }) {
   const o = useObvestila();
-  if (!!dno !== !!(o.vklopljena || (o.kljuc !== undefined && !o.kljuc))) return null;
   if (o.kljuc === undefined || (!o.kljuc && !o.namestitev)) return null;   // undefined = streznik se ni odgovoril
   const kartica = (naslov, vsebina) => html`<section class="ob-kartica" aria-label=${naslov}><h2>${naslov}</h2>${vsebina}
     ${o.napakaPush ? html`<p class="napaka-besedilo" role="alert">${o.napakaPush}</p>` : null}</section>`;
+  const namesti = o.namestitev ? html`<button type="button" class="gumb gumb-tih" onClick=${async () => { const n = o.namestitev; nastavi({ namestitev: null }); fokus(); try { await n.prompt(); } catch { /* zavrnjeno */ } }}>Namesti kot aplikacijo</button>` : null;
+  if (dno && !o.vklopljena) return namesti ? kartica("Ekipa kot aplikacija", html`<p class="utisano">Dobiš svojo ikono in cel zaslon.</p><div class="vrsta-gumbov">${namesti}</div>`) : null;
+  if (!dno && (o.vklopljena || !o.kljuc)) return null;
   if (o.kljuc && iOS && !namescena()) return kartica("Obvestila na iPhonu", html`<p class="utisano">iPhone pošilja obvestila samo strani, ki je na začetnem zaslonu. Naredi enkrat:</p>
     <ol class="ob-koraki"><li>To stran odpri v Safariju.</li><li>Tapni gumb za deljenje (kvadratek s puščico navzgor). Če ga ne vidiš, najprej tapni tri pikice.</li>
       <li>Izberi »Dodaj na začetni zaslon« (Add to Home Screen).</li><li>Odpri novo ikono »Ekipa« in se prijavi.</li><li>Tam odpri Obvestila in tapni »Vklopi obvestila«.</li></ol>`);
   if (o.kljuc && !podprto()) return kartica("Obvestila tukaj niso na voljo", html`<p class="utisano">${iOS ? "Posodobi iPhone na iOS 16.4 ali novejši." : "Ta brskalnik ne podpira obvestil. Uporabi Chrome, Edge, Firefox ali Safari."}</p>`);
-  const namesti = o.namestitev ? html`<button type="button" class="gumb gumb-tih" onClick=${async () => { const n = o.namestitev; nastavi({ namestitev: null }); fokus(); try { await n.prompt(); } catch { /* zavrnjeno */ } }}>Namesti kot aplikacijo</button>` : null;
-  if (!o.kljuc) return kartica("Ekipa kot aplikacija", html`<p class="utisano">Dobiš svojo ikono in cel zaslon.</p><div class="vrsta-gumbov">${namesti}</div>`);
   if (o.vklopljena) return kartica("Obvestila so vklopljena", html`<p class="utisano">Na to napravo prihajajo, tudi ko stran ni odprta.</p>
     <div class="vrsta-gumbov">${namesti}<button type="button" class="gumb gumb-tih" onClick=${() => { izklopi(); fokus(); }}>Izklopi na tej napravi</button></div>`);
   if (Notification.permission === "denied") return kartica("Obvestila so blokirana", html`<p class="utisano">${iOS ? "Dovoli jih v Nastavitve → Obvestila → Ekipa, nato se vrni sem." : "Dovoli jih v nastavitvah brskalnika za ekipa.outly.si (ikona ob naslovu strani), nato osveži stran."}</p>`);

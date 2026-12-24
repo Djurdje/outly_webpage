@@ -1,9 +1,9 @@
 /* Skupni gradniki. Vse vrednosti gredo v DOM prek htm predloge kot besedilo ali atribut - nikoli innerHTML. */
-import { html, useEffect, useRef, useState } from "./lib.js?v=a463fe783f";
-import { IKONE } from "./ikone.js?v=a463fe783f";
-import { send, sporocilo } from "./api.js?v=a463fe783f";
-import { useSeja } from "./seja.js?v=a463fe783f";
-import { prioriteta, imePrioritete, imeStatusa, nosilci, nadrejena, napredek, ime, idPoti, rokZBesedami, jePretecen, kosiBesedila, NAJVEC_NOSILCEV } from "./delo.js?v=a463fe783f";
+import { html, useEffect, useRef, useState } from "./lib.js?v=74096e61d0";
+import { IKONE } from "./ikone.js?v=74096e61d0";
+import { send, sporocilo } from "./api.js?v=74096e61d0";
+import { useSeja } from "./seja.js?v=74096e61d0";
+import { prioriteta, imePrioritete, imeStatusa, nosilci, nadrejena, napredek, ime, idPoti, rokZBesedami, jePretecen, kosiBesedila, NAJVEC_NOSILCEV } from "./delo.js?v=74096e61d0";
 
 export function Ikona({ ime, velikost = 20, razred = "" }) {
   const vozlisca = IKONE[ime] || [];
@@ -35,7 +35,7 @@ export function VrsticaNaloge({ naloga: n, kljukni, zasedena, vMojih = false, st
   const v = nosilci(n), ostali = v.length - 2;
   const pretecen = jePretecen(n.due_date, n.status);
   return html`<div class=${"dp-naloga" + (gotova ? " gotova" : "")}>
-    <button type="button" role="checkbox" aria-checked=${gotova ? "true" : "false"} class="kljukica" disabled=${zasedena}
+    <button type="button" role="checkbox" aria-checked=${gotova ? "true" : "false"} class="kljukica" aria-disabled=${zasedena ? "true" : null}
       aria-label=${"Narejeno: " + n.title} onClick=${() => kljukni(n)}><span class="kljukica-polje"><${Ikona} ime="check" velikost=${18} /></span></button>
     <a class="dp-naloga-povezava" href=${"#/naloga/" + idPoti(n.id)}>
       <strong class="dp-naslov-naloge">${n.title}</strong>
@@ -55,6 +55,8 @@ export function VrsticaNaloge({ naloga: n, kljukni, zasedena, vMojih = false, st
 
 /** Kljukica: takoj prikaze novo stanje, ob napaki ga vrne. Odkljukana naloga ostane na mestu (precrtana); se en dotik jo vrne v PREJSNJE stanje.
     spremeni(id, status) zamenja status v podatkih zaslona. */
+const DVOKLIK_MS = 700;   // dvojni klik ne sme narejenega takoj spet razveljaviti
+export const pocakajDvoklik = klic => Promise.all([klic, new Promise(r => setTimeout(r, DVOKLIK_MS))]).then(v => v[0]);
 export function useKljukica(spremeni, osvezi) {
   const [zasedene, setZasedene] = useState([]);
   const [napaka, setNapaka] = useState("");
@@ -65,7 +67,7 @@ export function useKljukica(spremeni, osvezi) {
     if (nov === "done") prej.current[n.id] = n.status;
     vTeku.current.add(n.id); setZasedene([...vTeku.current]); setNapaka("");
     spremeni(n.id, nov);
-    try { await send(`/workspace/tasks/${idPoti(n.id)}`, { method: "PATCH", body: { status: nov } }); osvezi(); }
+    try { await pocakajDvoklik(send(`/workspace/tasks/${idPoti(n.id)}`, { method: "PATCH", body: { status: nov } }).then(() => spremeni(n.id, nov))); osvezi(); }
     catch (e) { spremeni(n.id, n.status); setNapaka(sporocilo(e)); }
     vTeku.current.delete(n.id); setZasedene([...vTeku.current]);
   }
@@ -90,7 +92,7 @@ export function useClani(razdelek, odprt) {
       .catch(e => { if (zivo) setS({ razdelek, nalaga: false, napaka: e, clani: [] }); });
     return () => { zivo = false; };
   }, [razdelek, odprt]);
-  return s;
+  return String(s.razdelek) === String(razdelek) ? s : zacetek;   // nikoli clani prejsnjega razdelka
 }
 
 /** Izbira vec oseb: imena kot velike tipke (potrditvena polja), prijavljeni je prvi kot "Jaz". izbrani = seznam id-jev kot nizov.
@@ -118,12 +120,14 @@ export function IzbiraOseb({ oznaka, clani, nalaga, napaka, izbrani, ob, refFn }
 export function IzbiraEne({ odprt, zapri, naslov, moznosti, trenutna, izberi }) {
   const [tece, setTece] = useState(false);
   const [napaka, setNapaka] = useState("");
-  useEffect(() => { if (odprt) { setNapaka(""); setTece(false); } }, [odprt]);
+  const gen = useRef(0);   // zamujen odgovor prejsnjega odpiranja ne sme posegati v novo
+  useEffect(() => { gen.current++; if (odprt) { setNapaka(""); setTece(false); } }, [odprt]);
   async function klik(k) {
     if (k === trenutna) return zapri();
+    const g = gen.current;
     setTece(true); setNapaka("");
-    try { await izberi(k); } catch (e) { setNapaka(sporocilo(e)); }
-    setTece(false);
+    try { await izberi(k); } catch (e) { if (g === gen.current) setNapaka(sporocilo(e)); }
+    if (g === gen.current) setTece(false);
   }
   return html`<${List} odprt=${odprt} zapri=${zapri} naslov=${naslov}>
     ${moznosti.map(([k, n, opis]) => html`<button type="button" key=${k} class=${"moznost" + (k === trenutna ? " izbrana" : "")} aria-pressed=${k === trenutna ? "true" : "false"} disabled=${tece} onClick=${() => klik(k)}>
@@ -150,14 +154,17 @@ export function Napaka({ besedilo, znova }) {
 /** Predal (list): nativni <dialog> - Escape zapre, fokus gre v list in se ob zaprtju vrne, ozadje je inert, Tab ne uide ven. */
 export function List({ odprt, zapri, naslov, children }) {
   const ref = useRef(null);
+  const odprtOb = useRef(0), pritisk = useRef(null);
   useEffect(() => {
     const d = ref.current;
     if (!d) return;
-    if (odprt && !d.open) d.showModal();
+    if (odprt && !d.open) { odprtOb.current = Date.now(); d.showModal(); }
     else if (!odprt && d.open) d.close();
   }, [odprt]);
   return html`<dialog class="list" ref=${ref} aria-label=${naslov} onClose=${() => { if (odprt) zapri(); }}
-    onClick=${e => { if (e.target === e.currentTarget) zapri(); }}>
+    onClickCapture=${e => { if (e.detail > 1 && Date.now() - odprtOb.current < 500) { e.preventDefault(); e.stopPropagation(); } /* drugi klik dvoklika, ki je list odprl */ }}
+    onPointerDown=${e => { pritisk.current = e.target; }}
+    onClick=${e => { if (e.target === e.currentTarget && pritisk.current === e.currentTarget) zapri(); /* ne ob izbiri besedila, spusceni na ozadju */ }}>
     ${odprt ? html`<div class="list-notranjost">
       <div class="list-glava"><h2>${naslov}</h2>
         <button type="button" class="krog-gumb" onClick=${zapri} aria-label="Zapri"><${Ikona} ime="x" velikost=${20} /></button></div>

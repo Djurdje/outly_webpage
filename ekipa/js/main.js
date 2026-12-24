@@ -1,14 +1,14 @@
 /* ekipa.outly.si - delovni prostor ekipe Outly (outly-backend#455). Samozadostna stran: brez uvozov iz /webapp ali korena.
    Hash usmerjanje (#/ = Moje naloge, #/razdelki, #/razdelek/3, #/naloga/12, #/obvestila). Po prijavi GET /me; brez workspace_access = zaslon brez dostopa. */
-import { html, render, useEffect } from "./lib.js?v=a463fe783f";
-import { supabase, seja, useSeja, odjava, jeIzrecnaOdjava, imaShranjenoSejo } from "./seja.js?v=a463fe783f";
-import { send, sporocilo } from "./api.js?v=a463fe783f";
-import { Nalaganje, Napaka, Ikona } from "./ui.js?v=a463fe783f";
-import { Prijava } from "./prijava.js?v=a463fe783f";
-import { MojeNaloge, Razdelki, Razdelek, SeznamRazdelkov } from "./razdelek.js?v=a463fe783f";
-import { Naloga } from "./naloga.js?v=a463fe783f";
-import { Obvestila, PovezavaObvestil, Stevec, useObvestila, useZvoncek, izklopi, ugasniNapravo, pobrisiObvestila } from "./obvestila.js?v=a463fe783f";
-import { useRoute, useSirok, useKlic } from "./delo.js?v=a463fe783f";
+import { html, render, useEffect } from "./lib.js?v=74096e61d0";
+import { supabase, seja, useSeja, odjava, jeIzrecnaOdjava, imaShranjenoSejo } from "./seja.js?v=74096e61d0";
+import { send, sporocilo } from "./api.js?v=74096e61d0";
+import { Nalaganje, Napaka, Ikona } from "./ui.js?v=74096e61d0";
+import { Prijava } from "./prijava.js?v=74096e61d0";
+import { MojeNaloge, Razdelki, Razdelek, SeznamRazdelkov } from "./razdelek.js?v=74096e61d0";
+import { Naloga } from "./naloga.js?v=74096e61d0";
+import { Obvestila, PovezavaObvestil, Stevec, useObvestila, useZvoncek, izklopi, ugasniNapravo, pobrisiObvestila } from "./obvestila.js?v=74096e61d0";
+import { useRoute, useSirok, useKlic } from "./delo.js?v=74096e61d0";
 
 /* Odjava z gumbom: naprava se najprej odjavi od obvestil (skupen racunalnik), najvec 2 s; nato seja (do 3 s). Zelja ostane, da se po prijavi ISTEGA uporabnika vklopijo sama. */
 async function odjavaZGumbom() {

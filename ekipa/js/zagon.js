@@ -13,13 +13,15 @@
     return (m && m.getAttribute("src")) || "/js/main.js";
   }
   function modulOd(izvor, vir) {
-    // relativni uvozi: from "./x.js?v=a463fe783f" / import "./x.js?v=a463fe783f"
+    // relativni uvozi: from "./x.js?v=74096e61d0" / import "./x.js?v=74096e61d0"
     var re = /(?:from|import)\s*["'](\.\/[^"']+\.js(?:\?v=\w+)?)["']/g, r = [], m;
     while ((m = re.exec(vir))) { var u = new URL(m[1], izvor); r.push(u.pathname + u.search); }
     return r;
   }
   async function prenesiVse() {
     var videno = {}, cakaj = [glavni()];
+    var css = document.querySelector('link[rel="stylesheet"]');
+    if (css) await fetch(css.getAttribute("href"), { cache: "reload" });
     while (cakaj.length) {
       var pot = cakaj.pop();
       if (videno[pot]) continue;

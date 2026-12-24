@@ -1,10 +1,10 @@
 /* Moje naloge (prvi zaslon), seznam razdelkov, razdelek (ena sama oblika za telefon in racunalnik: seznam po stanju) in obrazec naloge.
    Besedilo iz podatkov je vedno besedilo/atribut v htm predlogi; white-space: pre-wrap (brez markdowna). */
-import { html, useEffect, useRef, useState } from "./lib.js?v=a463fe783f";
-import { send, sporocilo, polje as poljeNapake } from "./api.js?v=a463fe783f";
-import { useSeja } from "./seja.js?v=a463fe783f";
-import { Glava, Besedilo, Ikona, Nalaganje, Napaka, List, Prazno, VrsticaNaloge, IzbiraOseb, useClani, useKljukica } from "./ui.js?v=a463fe783f";
-import { STATUSI, imeStatusa, idjiNosilcev, idPoti, useKlic, poPrioriteti, jeNajprej, nosilci, mnozina } from "./delo.js?v=a463fe783f";
+import { html, useEffect, useRef, useState } from "./lib.js?v=74096e61d0";
+import { send, sporocilo, polje as poljeNapake } from "./api.js?v=74096e61d0";
+import { useSeja } from "./seja.js?v=74096e61d0";
+import { Glava, Besedilo, Ikona, Nalaganje, Napaka, List, Prazno, VrsticaNaloge, IzbiraOseb, useClani, useKljukica } from "./ui.js?v=74096e61d0";
+import { STATUSI, imeStatusa, idjiNosilcev, idPoti, useKlic, poPrioriteti, jeNajprej, nosilci, datumNepopoln, mnozina } from "./delo.js?v=74096e61d0";
 
 const zamenjajStatus = (id, status) => z => z && ({ ...z, tasks: (Array.isArray(z.tasks) ? z.tasks : []).map(x => (x.id === id ? { ...x, status } : x)) });
 const GumbNova = ({ ob }) => html`<button type="button" class="gumb gumb-glavni gumb-nova" onClick=${ob}><${Ikona} ime="plus" velikost=${20} /> Nova naloga</button>`;
@@ -18,10 +18,10 @@ export function MojeNaloge({ razdelki, osvezi, obvestila }) {
   const { kljukni, zasedene, plast } = useKljukica((id, st) => nastavi(zamenjajStatus(id, st)), osvezi);
   const najprej = naloge.filter(jeNajprej), potem = naloge.filter(n => !jeNajprej(n));
   const seznam = v => html`<ul class="dp-seznam">${v.map(n => html`<li key=${n.id}><${VrsticaNaloge} naloga=${n} vMojih stanje kljukni=${kljukni} zasedena=${zasedene.includes(n.id)} /></li>`)}</ul>`;
-  function ustvarjena(n) {
-    setNova(false); osvezi();
+  function ustvarjena(n, zamujena) {
+    osvezi();
     /* Naloga za nekoga drugega se v Mojih nalogah ne pokaze: odpremo jo, da uporabnik vidi, da je shranjena. */
-    if (n && n.id != null && !nosilci(n).some(u => String(u.user_id) === String(me && me.id))) location.hash = "#/naloga/" + idPoti(n.id);
+    if (!zamujena && n && n.id != null && !nosilci(n).some(u => String(u.user_id) === String(me && me.id))) location.hash = "#/naloga/" + idPoti(n.id);
     else znova();
   }
   if (!razdelki.length) return html`<div class="zaslon"><${Glava} naslov="Moje naloge" />
@@ -97,7 +97,7 @@ export function Razdelek({ id, sirok, osvezi }) {
     ${narejene.length ? html`<details class="zlozi"><summary><span>Narejeno <span class="dp-stevilo">${narejene.length}</span></span></summary>${seznam(narejene)}</details>` : null}
     ${plast}
     <${ObrazecNaloge} odprt=${nova} zapri=${() => setNova(false)} razdelki=${[razdelek]}
-      ob=${n => { setNova(false); osvezi(); if (n && n.id != null) nastavi(z => z && ({ ...z, tasks: [n, ...(Array.isArray(z.tasks) ? z.tasks : [])] })); else znova(); }} />
+      ob=${n => { osvezi(); if (n && n.id != null) nastavi(z => z && ({ ...z, tasks: [n, ...(Array.isArray(z.tasks) ? z.tasks : [])] })); else znova(); }} />
   </div>`;
 }
 
@@ -116,7 +116,11 @@ export function ObrazecNaloge({ odprt, zapri, razdelki = [], zame = false, nalog
   const [napaka, setNapaka] = useState("");
   const polja = useRef({});
   const clani = useClani(razdelek, odprt && !uredi);
+  const cakaClane = !uredi && !!razdelek && clani.nalaga;   // "Jaz" je izbran sele, ko so imena nalozena
+  const gen = useRef(0);   // zamujen odgovor zaprtega obrazca ne sme zapreti novega ali uporabnika premakniti drugam
+  useEffect(() => () => { gen.current++; }, []);
   useEffect(() => {
+    gen.current++;
     if (!odprt) return;
     setRazdelek(razdelki.length === 1 ? String(razdelki[0].id) : ""); setNaslov(uredi ? naloga.title || "" : ""); setOpis(uredi ? naloga.body || "" : "");
     setDodeljeni([]); setRok(""); setNujno(false); setNapaka(""); setTece(false);
@@ -126,15 +130,17 @@ export function ObrazecNaloge({ odprt, zapri, razdelki = [], zame = false, nalog
   const fokus = k => { const el = polja.current[k]; if (el) el.focus(); };
   async function poslji(ev) {
     ev.preventDefault();
-    if (tece) return;
-    const n = naslov.trim();
+    if (tece || cakaClane) return;
+    const n = naslov.trim(), g = gen.current;
+    const koncaj = r => { const zamujen = g !== gen.current; if (!zamujen) zapri(); ob(r, zamujen); };
     if (!n) { setNapaka("Napiši, kaj je treba narediti."); return fokus("title"); }
+    if (datumNepopoln(polja.current.rok)) { setNapaka("Vnesi cel datum ali ga pusti praznega."); return fokus("rok"); }
     if (!uredi && !razdelek) { setNapaka("Izberi razdelek."); return fokus("razdelek"); }
     setTece(true); setNapaka("");
     try {
       if (uredi) {
         const r = await send(`/workspace/tasks/${idPoti(naloga.id)}`, { method: "PATCH", body: { title: n, body: opis.trim() } });
-        ob(r && r.task ? r.task : null);
+        koncaj(r && r.task ? r.task : null);
       } else {
         const body = { title: n };
         if (opis.trim()) body.body = opis.trim();
@@ -142,9 +148,10 @@ export function ObrazecNaloge({ odprt, zapri, razdelki = [], zame = false, nalog
         if (rok) body.due_date = rok;
         if (nujno) body.priority = "urgent";
         const r = await send(`/workspace/sections/${idPoti(razdelek)}/tasks`, { method: "POST", body });
-        ob(r && r.task ? { assignee: null, posts_count: 0, has_note: false, status: "todo", priority: "normal", parent_task_id: null, ...r.task } : null);
+        koncaj(r && r.task ? { assignee: null, posts_count: 0, has_note: false, status: "todo", priority: "normal", parent_task_id: null, ...r.task } : null);
       }
     } catch (e) {
+      if (g !== gen.current) return;
       setNapaka(sporocilo(e)); setTece(false);
       fokus(({ title: "title", body: "body", due_date: "rok", assignee_user_ids: "dodeljen", assignee_user_id: "dodeljen", priority: "nujno" })[poljeNapake(e)] || "title");
     }
@@ -165,7 +172,7 @@ export function ObrazecNaloge({ odprt, zapri, razdelki = [], zame = false, nalog
         <textarea maxlength="5000" rows=${uredi ? 6 : 3} value=${opis} ref=${el => { polja.current.body = el; }} onInput=${e => setOpis(e.target.value)}></textarea></label>
       ${uredi ? null : html`<label class="potrdi"><input type="checkbox" checked=${nujno} ref=${el => { polja.current.nujno = el; }} onChange=${e => setNujno(e.target.checked)} /><span>Nujno</span></label>`}
       <p class="napaka-besedilo" role="alert">${napaka}</p>
-      <button type="submit" class="gumb gumb-glavni polna" disabled=${tece}>${tece ? "Shranjujem …" : uredi ? "Shrani" : "Dodaj nalogo"}</button>
+      <button type="submit" class="gumb gumb-glavni polna" disabled=${tece || cakaClane}>${tece ? "Shranjujem …" : uredi ? "Shrani" : "Dodaj nalogo"}</button>
       ${uredi && izbrisi ? html`<button type="button" class="gumb gumb-tih rdec polna" onClick=${izbrisi}><${Ikona} ime="trash" velikost=${18} /> Izbriši nalogo</button>` : null}
     </form>
   <//>`;

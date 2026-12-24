@@ -16,6 +16,7 @@
 }
 *{ box-sizing:border-box; }
 html{ -webkit-text-size-adjust:100%; }
+@media (max-width:1023.98px){ html{ scroll-padding-bottom:calc(var(--zavihki) + 16px + env(safe-area-inset-bottom)); } }   /* fokus s tipkovnico ne sme ostati pod spodnjim menijem */
 body{ margin:0; min-height:100vh; min-height:100dvh; background:#000; color:var(--besedilo); font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
   font-size:16px; line-height:1.45; -webkit-font-smoothing:antialiased; overflow-x:hidden; -webkit-tap-highlight-color:transparent; }
 a{ color:inherit; text-decoration:none; }
@@ -43,6 +44,8 @@ h1,h2,p,ul{ margin:0; } ul{ padding:0; list-style:none; }
 .naslov-strani{ font-size:28px; line-height:1.2; font-weight:700; letter-spacing:-.01em; overflow-wrap:anywhere; flex:1 1 60%; min-width:0; }
 .nazaj + .naslov-strani{ flex-basis:100%; }
 .gotov-naslov{ color:var(--utisano); }
+.spada{ display:flex; align-items:center; gap:6px; min-height:44px; margin:-12px 0 -8px; color:var(--utisano); min-width:0; align-self:flex-start; max-width:100%; } .spada > span:first-child{ flex:none; }
+.spada-ime{ color:var(--modra-besedilo); font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .dp-h2{ font-size:18px; line-height:1.3; font-weight:700; }
 .dp-stevilo{ color:var(--utisano); font-weight:600; font-size:15px; margin-left:4px; }
 .dp-skupina{ display:flex; flex-direction:column; gap:12px; }
@@ -63,7 +66,7 @@ h1,h2,p,ul{ margin:0; } ul{ padding:0; list-style:none; }
 .gumb-uredi{ margin-right:-8px; }
 .gumb-nova{ flex:1 1 100%; }
 @media (hover:hover){ .gumb-sekundarni:hover{ background:rgba(255,255,255,.18); } .gumb-tih:hover{ background:var(--povrsina); } .gumb-glavni:hover{ background:#6086FF; } }
-button:disabled{ opacity:.55; cursor:default; }
+button:disabled{ opacity:.55; cursor:default; } .gumb[aria-disabled="true"]{ opacity:.55; }
 .krog-gumb{ width:44px; height:44px; border-radius:50%; display:grid; place-items:center; background:var(--povrsina); flex:none; }
 .vrsta-gumbov{ display:flex; flex-wrap:wrap; align-items:center; gap:8px; } .vrsta-gumbov.narazen{ justify-content:space-between; }
 

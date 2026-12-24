@@ -1,5 +1,5 @@
 /* Pomocniki delovnega prostora (pogodba outly-backend#455). Samo slovenscina. */
-import { useEffect, useState } from "./lib.js?v=a463fe783f";
+import { useEffect, useRef, useState } from "./lib.js?v=74096e61d0";
 
 export const mnozina = (n, ena, dve, vec) => (n % 100 === 1 ? ena : n % 100 === 2 ? dve : n % 100 === 3 || n % 100 === 4 ? vec[0] : vec[1]);
 
@@ -32,11 +32,11 @@ export const idjiNosilcev = ids => ids.map(Number).filter(Number.isInteger);
 export const ime = u => (u && u.username ? "@" + u.username : "Izbrisan uporabnik");
 export const idPoti = id => encodeURIComponent(String(id));
 
-/* Povezave iz podatkov: samo http(s) (nikoli javascript:, data: ...). Neveljavno -> null. */
+/* Povezave iz podatkov: samo http(s) (nikoli javascript:, data: ...), brez uporabnika/gesla (https://google.com@zlo.si zavaja; enako backend). Neveljavno -> null. */
 export function varnaPovezava(v) {
   const s = String(v || "").trim();
   if (!s) return null;
-  try { const u = new URL(s); return u.protocol === "https:" || u.protocol === "http:" ? u.href : null; } catch { return null; }
+  try { const u = new URL(s); return (u.protocol === "https:" || u.protocol === "http:") && !u.username && !u.password ? u.href : null; } catch { return null; }
 }
 /* Besedilo -> kosi [{ t }] ali [{ t, href }]: naslovi http(s):// in www. postanejo povezave (zato ni locenega polja "Dodaj povezavo").
    Izris je v ui.js (Besedilo) prek htm predloge; href gre vedno skozi varnaPovezava. Locilo na koncu ni del naslova. */
@@ -93,6 +93,8 @@ export function jeNajprej(n) {
   const d = razcleni(n.due_date);
   return prioriteta(n) === "urgent" || (!!d && Math.round((d.getTime() - danes().getTime()) / 864e5) <= 1);
 }
+/* Delno vpisan datum: brskalnik vrne prazno vrednost, zato bi naloga tiho ostala brez roka. */
+export const datumNepopoln = el => !!(el && el.validity && el.validity.badInput);
 export const jePretecen = (rok, status) => { const d = razcleni(rok); return !!d && status !== "done" && d.getTime() < danes().getTime(); };
 export function napisCasa(iso) {
   const d = new Date(iso);
@@ -104,15 +106,17 @@ export function napisCasa(iso) {
 export function useKlic(klic, kljuci) {
   const [s, setS] = useState({ nalaga: true, napaka: null, podatki: null });
   const [stevec, setStevec] = useState(0);
+  const verzija = useRef(0);   // lokalna sprememba med prenosom: odgovor je morda starejsi od nje, zato ga zavrzemo in prenesemo znova
   useEffect(() => {
     let zivo = true;
+    const v = verzija.current;
     setS(x => ({ ...x, nalaga: true, napaka: null }));
-    klic().then(p => { if (zivo) setS({ nalaga: false, napaka: null, podatki: p }); })
+    klic().then(p => { if (!zivo) return; if (v !== verzija.current) setStevec(n => n + 1); else setS({ nalaga: false, napaka: null, podatki: p }); })
       .catch(e => { if (zivo) setS(x => ({ nalaga: false, napaka: e, podatki: x.podatki })); });
     return () => { zivo = false; };
   }, [...kljuci, stevec]);
   /* nastavi(podatki) ali nastavi(stari => novi): funkcija dobi VEDNO najnovejse podatke (hitri zaporedni klici ne povozijo drug drugega) */
-  return [s, () => setStevec(n => n + 1), p => setS(x => ({ ...x, podatki: typeof p === "function" ? p(x.podatki) : p }))];
+  return [s, () => setStevec(n => n + 1), p => { verzija.current++; setS(x => ({ ...x, podatki: typeof p === "function" ? p(x.podatki) : p })); }];
 }
 
 /* Hash usmerjanje: #/ (Moje naloge; tudi #/moje)  #/razdelki  #/obvestila  #/razdelek/3  #/naloga/12 */
