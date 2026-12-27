@@ -1,9 +1,9 @@
 /* Skupni koledar ekipe (backend workspace_koledar.js, I77): mesec, izbrani dan in njegovi vnosi, roki nalog, dodajanje in urejanje.
    Dan je vedno niz YYYY-MM-DD v lokalnem casu (brez casovnega pasu). Besedilo gre v DOM samo prek htm predloge. */
-import { html, useEffect, useLayoutEffect, useRef, useState } from "./lib.js?v=100e70dce4";
-import { send, sporocilo, polje as poljeNapake } from "./api.js?v=100e70dce4";
-import { Glava, Besedilo, Ikona, Nalaganje, Napaka, List } from "./ui.js?v=100e70dce4";
-import { danesIso, dodajDni, razcleni, idPoti, ime, mnozina, useKlic, napisRoka, datumNepopoln } from "./delo.js?v=100e70dce4";
+import { html, useEffect, useLayoutEffect, useRef, useState } from "./lib.js?v=30ef62fd93";
+import { send, sporocilo, polje as poljeNapake } from "./api.js?v=30ef62fd93";
+import { Glava, Besedilo, Ikona, Nalaganje, Napaka, List } from "./ui.js?v=30ef62fd93";
+import { danesIso, dodajDni, razcleni, idPoti, ime, mnozina, useKlic, napisRoka, datumNepopoln } from "./delo.js?v=30ef62fd93";
 
 const DNEVI = ["pon", "tor", "sre", "čet", "pet", "sob", "ned"];
 const NAJVEC_NASLEDNJIH = 5;
@@ -42,7 +42,7 @@ export function Koledar({ sirok }) {
   const naIzbraniDan = () => { const el = mrezaRef.current && mrezaRef.current.querySelector('[tabindex="0"]'); if (el) el.focus(); };
   /* Listi si sledijo (vnos -> uredi -> izbris), zato fokus po zadnjem vrnemo sami: gumbu, ki je odprl prvega, ali izbranemu dnevu. */
   const sprozil = useRef(null);
-  const odpri = k => { if (!odprto) sprozil.current = document.activeElement; setNeuspeh(""); setOdprto(k); };
+  const odpri = k => { if (!odprto) sprozil.current = document.activeElement; setSporociloOk(""); setNeuspeh(""); setOdprto(k); };
   const zapri = () => setOdprto("");
   useEffect(() => {
     if (odprto || !sprozil.current) return;
@@ -66,7 +66,10 @@ export function Koledar({ sirok }) {
   const vnosi = d && Array.isArray(d.events) ? d.events : [], roki = d && Array.isArray(d.tasks) ? d.tasks : [];
   const naDan = v => vnosi.filter(e => e.starts_on <= v && konec(e) >= v), rokiNaDan = v => roki.filter(n => n.due_date === v);
 
-  function izberi(v) { setSporociloOk(""); setNeuspeh(""); nastaviDan(v); }
+  const izberi = v => nastaviDan(v);
+  /* Sporocili sta v fiksni plasti nad menijem (vidni na vsakem zaslonu, vsebine ne premikata). Cas tece sele, ko ni odprt noben list. */
+  useEffect(() => { if (!sporociloOk || odprto) return undefined; const t = setTimeout(() => setSporociloOk(""), 5000); return () => clearTimeout(t); }, [sporociloOk, odprto]);
+  useEffect(() => { if (!neuspeh || odprto) return undefined; const t = setTimeout(() => setNeuspeh(""), 12000); return () => clearTimeout(t); }, [neuspeh, odprto]);
   /* Funkcijska oblika: hitri zaporedni kliki in drzana puscica stejejo od zadnjega dneva, ne od zadnjega izrisa. */
   const mesecNaprej = n => izberi(x => { const m = drugMesec(x, n); return m === prviVMesecu(danes) ? danes : m; });
   /* Puscice po dnevih (Tab gre v mrezo samo enkrat, na izbrani dan). */
@@ -92,8 +95,7 @@ export function Koledar({ sirok }) {
 
   return html`<div class="zaslon">
     <${Glava} naslov="Koledar" desno=${html`<button type="button" class="gumb gumb-glavni gumb-nova" onClick=${() => odpri("dodaj")}><${Ikona} ime="plus" velikost=${20} /> Dodaj</button>`} />
-    <p class="kol-sporocilo" role="status">${sporociloOk}</p>
-    <p class="napaka-besedilo" role="alert">${neuspeh}</p>
+    <div class="plast-napake kol-plast"><div role="alert">${neuspeh ? html`<p>${neuspeh}</p>` : null}</div><div role="status">${sporociloOk ? html`<p class="uspeh">${sporociloOk}</p>` : null}</div></div>
     <section class="kol" aria-label="Mesec">
       <div class="kol-glava">
         <button type="button" class="krog-gumb" data-ponovi aria-label="Prejšnji mesec" onClick=${() => mesecNaprej(-1)}><${Ikona} ime="chevron-left" velikost=${22} /></button>
@@ -134,7 +136,7 @@ export function Koledar({ sirok }) {
       ${vnos.body ? html`<${Besedilo} besedilo=${vnos.body} />` : null}
       <p class="opomba">Dodal(-a) ${ime(vnos.created_by)}</p>
       ${vnos.can_edit ? html`<button type="button" class="gumb gumb-sekundarni polna" onClick=${() => setOdprto("uredi")}><${Ikona} ime="pencil" velikost=${18} /> Uredi</button>` : null}` : null}<//>
-    <${Izbris} odprt=${odprto === "izbris"} zapri=${zapri} vnos=${vnos} ob=${zamujen => { if (!zamujen) sprozil.current = document.body; setSporociloOk("Izbrisano."); znova(); }} />
+    <${Izbris} odprt=${odprto === "izbris"} zapri=${zapri} vnos=${vnos} ob=${zamujen => { if (!zamujen) sprozil.current = document.body; setSporociloOk("Izbrisano."); znova(); }} padlo=${zamujenaNapaka} />
   </div>`;
 }
 
@@ -151,23 +153,23 @@ function VrsticaRoka({ naloga: n, zDnem = false, ob }) {
     <${Ikona} ime="chevron-right" velikost=${20} razred="utisano" /></a>`;
 }
 
-function Izbris({ odprt, zapri, vnos, ob }) {
+function Izbris({ odprt, zapri, vnos, ob, padlo }) {
   const [tece, setTece] = useState(false), [napaka, setNapaka] = useState("");
   const gen = useRef(0);   // zamujen odgovor (list je medtem zaprt z Escape ali X) ne sme zapreti drugega lista
   useEffect(() => () => { gen.current++; }, []);
   useEffect(() => { gen.current++; if (odprt) { setNapaka(""); setTece(false); } }, [odprt]);
   async function izbrisi() {
     if (tece) return;
-    const g = gen.current;
+    const g = gen.current, naslov_ = vnos.title;
     setTece(true); setNapaka("");
     try { await send(`/workspace/calendar/${idPoti(vnos.id)}`, { method: "DELETE" }); }
-    catch (e) { if (e.status !== 404) { if (g === gen.current) { setNapaka(sporocilo(e)); setTece(false); } return; } }   // 404: nekdo ga je ze izbrisal
+    catch (e) { if (e.status !== 404) { if (g === gen.current) { setNapaka(sporocilo(e)); setTece(false); } else padlo(`»${naslov_}« ni izbrisano. ${sporocilo(e)}`); return; } }   // 404: nekdo ga je ze izbrisal
     ob(g !== gen.current); if (g === gen.current) zapri();
   }
   return html`<${List} odprt=${odprt} zapri=${zapri} naslov="Izbrišem ta vnos?">
     <p class="utisano">»${vnos ? vnos.title : ""}« bo izginil iz koledarja za vse.</p>
     <p class="napaka-besedilo" role="alert">${napaka}</p>
-    <button type="button" class="gumb gumb-nevaren polna" disabled=${tece} onClick=${izbrisi}>Izbriši vnos</button>
+    <button type="button" class="gumb gumb-nevaren polna" aria-disabled=${tece ? "true" : null} onClick=${izbrisi}>Izbriši vnos</button>
     <button type="button" class="gumb gumb-sekundarni polna" disabled=${tece} onClick=${zapri}>Prekliči</button><//>`;
 }
 
@@ -228,7 +230,7 @@ function ObrazecVnosa({ odprt, zapri, dan, vnos, izbrisi, ob, padlo, niVec }) {
       <label class="polje-oznaceno">Opis (neobvezno)
         <textarea maxlength="5000" rows="3" value=${opis} ref=${ref("body")} onInput=${e => setOpis(e.target.value)}></textarea></label>
       ${napakaOb("body")}${napakaOb("")}
-      <button type="submit" class="gumb gumb-glavni polna" disabled=${tece}>${tece ? "Shranjujem …" : uredi ? "Shrani" : "Dodaj v koledar"}</button>
+      <button type="submit" class="gumb gumb-glavni polna" aria-disabled=${tece ? "true" : null}>${tece ? "Shranjujem …" : uredi ? "Shrani" : "Dodaj v koledar"}</button>
       ${uredi && izbrisi ? html`<button type="button" class="gumb gumb-tih rdec polna" onClick=${izbrisi}><${Ikona} ime="trash" velikost=${18} /> Izbriši vnos</button>` : null}
     </form>
   <//>`;

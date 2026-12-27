@@ -1,11 +1,11 @@
 /* Obvestila ekipe: zvoncek (GET /workspace/notifications) in potisna obvestila na tej napravi (Web Push, /sw.js). Backend: workspace_obvestila.js, I76.
    iPhone/iPad: push dela samo, ce je stran dodana na zacetni zaslon (iOS 16.4+), zato tam najprej pokazemo navodila.
    Star backend brez teh poti (404): zvoncka in kartice ni. */
-import { html, useEffect, useRef, useState } from "./lib.js?v=100e70dce4";
-import { send, sporocilo } from "./api.js?v=100e70dce4";
-import { seja } from "./seja.js?v=100e70dce4";
-import { Glava, Ikona, Nalaganje, Napaka, Prazno } from "./ui.js?v=100e70dce4";
-import { idPoti, napisCasa, napisRoka } from "./delo.js?v=100e70dce4";
+import { html, useEffect, useRef, useState } from "./lib.js?v=30ef62fd93";
+import { send, sporocilo } from "./api.js?v=30ef62fd93";
+import { seja } from "./seja.js?v=30ef62fd93";
+import { Glava, Ikona, Nalaganje, Napaka, Prazno } from "./ui.js?v=30ef62fd93";
+import { idPoti, napisCasa, napisRoka } from "./delo.js?v=30ef62fd93";
 
 const NASLOVI = { assigned: "Nova naloga zate", comment: "Nov komentar", submission: "Oddano delo", note: "Opomba vodje", review: "Naloga čaka na pregled", done: "Naloga je narejena", due: "Bliža se rok" };
 const naslov = n => (n.kind === "due" && napisRoka(n.due_date) ? "Rok: " + napisRoka(n.due_date) : NASLOVI[n.kind] || "Obvestilo");

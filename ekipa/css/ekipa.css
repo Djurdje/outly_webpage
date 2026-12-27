@@ -238,5 +238,5 @@ button.podatek:focus-visible{ outline-offset:-3px; border-radius:var(--r-kartica
 @media (hover:hover){ .kol-vrstica:hover{ border-color:var(--b55); } }
 .kol-kdaj{ display:flex; align-items:center; gap:10px; font-weight:600; }
 .kol-dvoje{ display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; align-items:end; } @media (max-width:420px){ .kol-dvoje{ grid-template-columns:minmax(0,1fr); gap:20px; } }
-.kol-sporocilo{ color:var(--zelena); font-weight:600; } .kol-sporocilo:empty{ position:absolute; }   /* ne display:none: bralnik mora obmocje poznati, preden pride sporocilo */
+.kol-plast{ flex-direction:column; align-items:center; gap:8px; } .kol-plast p{ overflow-wrap:anywhere; } .kol-plast p.uspeh{ background:#0F2B1C; border-color:var(--zelena); }
 .kol-napaka{ margin-top:-12px; }

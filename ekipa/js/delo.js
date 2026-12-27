@@ -1,5 +1,5 @@
 /* Pomocniki delovnega prostora (pogodba outly-backend#455). Samo slovenscina. */
-import { useEffect, useRef, useState } from "./lib.js?v=100e70dce4";
+import { useEffect, useRef, useState } from "./lib.js?v=30ef62fd93";
 
 export const mnozina = (n, ena, dve, vec) => (n % 100 === 1 ? ena : n % 100 === 2 ? dve : n % 100 === 3 || n % 100 === 4 ? vec[0] : vec[1]);
 
