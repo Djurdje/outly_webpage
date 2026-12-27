@@ -1,15 +1,15 @@
 /* ekipa.outly.si - delovni prostor ekipe Outly (outly-backend#455). Samozadostna stran: brez uvozov iz /webapp ali korena.
    Hash usmerjanje (#/ = Moje naloge, #/razdelki, #/koledar, #/razdelek/3, #/naloga/12, #/obvestila). Po prijavi GET /me; brez workspace_access = zaslon brez dostopa. */
-import { html, render, useEffect } from "./lib.js?v=e7d2931823";
-import { supabase, seja, useSeja, odjava, jeIzrecnaOdjava, imaShranjenoSejo } from "./seja.js?v=e7d2931823";
-import { send, sporocilo } from "./api.js?v=e7d2931823";
-import { Nalaganje, Napaka, Ikona } from "./ui.js?v=e7d2931823";
-import { Prijava } from "./prijava.js?v=e7d2931823";
-import { MojeNaloge, Razdelki, Razdelek, SeznamRazdelkov } from "./razdelek.js?v=e7d2931823";
-import { Naloga } from "./naloga.js?v=e7d2931823";
-import { Koledar } from "./koledar.js?v=e7d2931823";
-import { Obvestila, PovezavaObvestil, Stevec, useObvestila, useZvoncek, izklopi, ugasniNapravo, pobrisiObvestila } from "./obvestila.js?v=e7d2931823";
-import { useRoute, useSirok, useKlic } from "./delo.js?v=e7d2931823";
+import { html, render, useEffect } from "./lib.js?v=100e70dce4";
+import { supabase, seja, useSeja, odjava, jeIzrecnaOdjava, imaShranjenoSejo } from "./seja.js?v=100e70dce4";
+import { send, sporocilo } from "./api.js?v=100e70dce4";
+import { Nalaganje, Napaka, Ikona } from "./ui.js?v=100e70dce4";
+import { Prijava } from "./prijava.js?v=100e70dce4";
+import { MojeNaloge, Razdelki, Razdelek, SeznamRazdelkov } from "./razdelek.js?v=100e70dce4";
+import { Naloga } from "./naloga.js?v=100e70dce4";
+import { Koledar } from "./koledar.js?v=100e70dce4";
+import { Obvestila, PovezavaObvestil, Stevec, useObvestila, useZvoncek, izklopi, ugasniNapravo, pobrisiObvestila } from "./obvestila.js?v=100e70dce4";
+import { useRoute, useSirok, useKlic } from "./delo.js?v=100e70dce4";
 
 /* Odjava z gumbom: naprava se najprej odjavi od obvestil (skupen racunalnik), najvec 2 s; nato seja (do 3 s). Zelja ostane, da se po prijavi ISTEGA uporabnika vklopijo sama. */
 async function odjavaZGumbom() {

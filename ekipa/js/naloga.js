@@ -1,12 +1,12 @@
 /* Ena naloga: opis, podatki (dotik na vrstico = sprememba), "Oznaci kot narejeno", podnaloge, pogovor in zgodovina.
    Podatki gredo v DOM samo prek htm predloge; povezave samo http(s), slike samo https://res.cloudinary.com. */
-import { html, useEffect, useRef, useState } from "./lib.js?v=e7d2931823";
-import { send, sporocilo, polje as poljeNapake, naloziNaCloudinary, pomanjsajSliko } from "./api.js?v=e7d2931823";
-import { useSeja } from "./seja.js?v=e7d2931823";
-import { Glava, Besedilo, Ikona, Nalaganje, Napaka, List, Prazno, VrsticaNaloge, IzbiraOseb, IzbiraEne, useClani, useKljukica, pocakajDvoklik } from "./ui.js?v=e7d2931823";
-import { ObrazecNaloge } from "./razdelek.js?v=e7d2931823";
-import { preberiNalogo, useObvestila, useVidna } from "./obvestila.js?v=e7d2931823";
-import { STATUSI, PRIORITETE, imeStatusa, imePrioritete, prioriteta, nadrejena, nosilci, idjiNosilcev, ime, idPoti, potNazaj, rokZBesedami, napisCasa, jePretecen, datumNepopoln, varnaPovezava, varnaSlika, domena, manjsa, useKlic } from "./delo.js?v=e7d2931823";
+import { html, useEffect, useRef, useState } from "./lib.js?v=100e70dce4";
+import { send, sporocilo, polje as poljeNapake, naloziNaCloudinary, pomanjsajSliko } from "./api.js?v=100e70dce4";
+import { useSeja } from "./seja.js?v=100e70dce4";
+import { Glava, Besedilo, Ikona, Nalaganje, Napaka, List, Prazno, VrsticaNaloge, IzbiraOseb, IzbiraEne, useClani, useKljukica, pocakajDvoklik } from "./ui.js?v=100e70dce4";
+import { ObrazecNaloge } from "./razdelek.js?v=100e70dce4";
+import { preberiNalogo, useObvestila, useVidna } from "./obvestila.js?v=100e70dce4";
+import { STATUSI, PRIORITETE, imeStatusa, imePrioritete, prioriteta, nadrejena, nosilci, idjiNosilcev, ime, idPoti, potNazaj, rokZBesedami, napisCasa, jePretecen, datumNepopoln, varnaPovezava, varnaSlika, domena, manjsa, useKlic } from "./delo.js?v=100e70dce4";
 
 const NAJVEC_SLIK = 4;
 const OPISI_STANJ = { todo: "Nihče še ni začel.", doing: "Nekdo to že dela.", review: "Vodja naj pogleda.", done: "Končano." };
