@@ -1,6 +1,6 @@
 /* Edina pot do backenda (outly-backend, pogodba #455): Bearer zeton iz seje, ob 401 ("token") enkrat osvezi sejo in ponovi,
    503 in omrezne napake NIKOLI ne odjavijo (izpad Supabase ne sme odjaviti uporabnika). Nalaganje slik na Cloudinary. */
-import { supabase, imaShranjenoSejo, odjava } from "./seja.js?v=2c8e6049aa";
+import { supabase, imaShranjenoSejo, odjava } from "./seja.js?v=30ef62fd93";
 
 export const API_URL = "https://outly-backend-roy3.onrender.com";
 const CAKANJE_MS = 30000;
@@ -135,7 +135,7 @@ export function sporocilo(e) {
   if (e instanceof ApiError) {
     const k = koda(e);
     if (e.status === 403 && k === "lead_only") return "To lahko naredi samo vodja razdelka.";
-    if (e.status === 403 && k === "forbidden") return "To lahko naredi samo avtor ali vodja razdelka.";
+    if (e.status === 403 && k === "forbidden") return "To lahko naredi samo avtor ali vodja.";
     if (e.status === 400 && k === "assignee_no_access") return "Ena od izbranih oseb nima dostopa do tega razdelka. Odznači jo in poskusi znova.";
     if (e.status === 404) return "To ni več na voljo.";
     if (e.status === 400 && k === "invalid_input") {
@@ -144,7 +144,9 @@ export function sporocilo(e) {
         case "body": return "Besedilo ima lahko največ 5000 znakov.";
         case "links": return "Preveri povezave: največ 5, vsaka se začne s http:// ali https://.";
         case "images": return "Preveri slike: največ 4.";
-        case "due_date": return "Vnesi veljaven datum.";
+        case "due_date": case "starts_on": return "Vnesi veljaven datum.";
+        case "ends_on": return "Zadnji dan mora biti po prvem, vnos pa lahko traja največ 90 dni.";
+        case "start_time": return "Vnesi veljavno uro ali jo pusti prazno.";
         case "assignee_user_ids": return "Izberi lahko največ 10 različnih oseb.";
         case "priority": return "Izberi prioriteto: Nizka, Normalna, Visoka ali Nujno.";
         case "parent_task_id": return "Podnaloge ni mogoče dodati: glavna naloga ni več na voljo ali ima že največ 100 podnalog.";

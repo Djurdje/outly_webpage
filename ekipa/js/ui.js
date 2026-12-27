@@ -1,9 +1,9 @@
 /* Skupni gradniki. Vse vrednosti gredo v DOM prek htm predloge kot besedilo ali atribut - nikoli innerHTML. */
-import { html, useEffect, useRef, useState } from "./lib.js?v=2c8e6049aa";
-import { IKONE } from "./ikone.js?v=2c8e6049aa";
-import { send, sporocilo } from "./api.js?v=2c8e6049aa";
-import { useSeja } from "./seja.js?v=2c8e6049aa";
-import { prioriteta, imePrioritete, imeStatusa, nosilci, nadrejena, napredek, ime, idPoti, rokZBesedami, jePretecen, kosiBesedila, NAJVEC_NOSILCEV } from "./delo.js?v=2c8e6049aa";
+import { html, useEffect, useRef, useState } from "./lib.js?v=30ef62fd93";
+import { IKONE } from "./ikone.js?v=30ef62fd93";
+import { send, sporocilo } from "./api.js?v=30ef62fd93";
+import { useSeja } from "./seja.js?v=30ef62fd93";
+import { prioriteta, imePrioritete, imeStatusa, nosilci, nadrejena, napredek, ime, idPoti, rokZBesedami, jePretecen, kosiBesedila, NAJVEC_NOSILCEV } from "./delo.js?v=30ef62fd93";
 
 export function Ikona({ ime, velikost = 20, razred = "" }) {
   const vozlisca = IKONE[ime] || [];

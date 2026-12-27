@@ -1,5 +1,5 @@
 /* Pomocniki delovnega prostora (pogodba outly-backend#455). Samo slovenscina. */
-import { useEffect, useRef, useState } from "./lib.js?v=2c8e6049aa";
+import { useEffect, useRef, useState } from "./lib.js?v=30ef62fd93";
 
 export const mnozina = (n, ena, dve, vec) => (n % 100 === 1 ? ena : n % 100 === 2 ? dve : n % 100 === 3 || n % 100 === 4 ? vec[0] : vec[1]);
 
@@ -73,7 +73,11 @@ export function domena(href) {
 export const manjsa = (url, sirina) => (url.includes("/upload/") ? url.replace("/upload/", `/upload/f_auto,q_auto,c_limit,w_${sirina}/`) : url);
 
 const danes = () => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), d.getDate()); };
-const razcleni = v => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(v || "")); return m ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])) : null; };
+export const razcleni = v => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(v || "")); return m ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])) : null; };
+
+/* Dan kot niz YYYY-MM-DD v lokalnem casu (toISOString bi ponoci dal vcerajsnji dan). */
+export const danesIso = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+export const dodajDni = (v, n) => { const d = razcleni(v); return danesIso(new Date(d.getFullYear(), d.getMonth(), d.getDate() + n)); };
 
 export function napisRoka(v) {
   const d = razcleni(v);
@@ -119,11 +123,11 @@ export function useKlic(klic, kljuci) {
   return [s, () => setStevec(n => n + 1), p => { verzija.current++; setS(x => ({ ...x, podatki: typeof p === "function" ? p(x.podatki) : p })); }];
 }
 
-/* Hash usmerjanje: #/ (Moje naloge; tudi #/moje)  #/razdelki  #/obvestila  #/razdelek/3  #/naloga/12 */
+/* Hash usmerjanje: #/ (Moje naloge; tudi #/moje)  #/razdelki  #/koledar  #/obvestila  #/razdelek/3  #/naloga/12 */
 export function razcleniHash(h) {
   const m = /^#\/([a-z]+)(?:\/([0-9A-Za-z_-]{1,40}))?\/?$/.exec(h || "");
   if (!m) return { ime: "moje" };
-  if ((m[1] === "razdelki" || m[1] === "obvestila") && !m[2]) return { ime: m[1] };
+  if (["razdelki", "koledar", "obvestila"].includes(m[1]) && !m[2]) return { ime: m[1] };
   if ((m[1] === "razdelek" || m[1] === "naloga") && m[2]) return { ime: m[1], id: m[2] };
   return { ime: "moje" };
 }
@@ -135,7 +139,7 @@ function zabelezi(r) {
   zadnja = r;
   return r;
 }
-const IMENA_SEZNAMOV = { moje: ["#/", "Moje naloge"], razdelki: ["#/razdelki", "Razdelki"], obvestila: ["#/obvestila", "Obvestila"] };
+const IMENA_SEZNAMOV = { moje: ["#/", "Moje naloge"], razdelki: ["#/razdelki", "Razdelki"], koledar: ["#/koledar", "Koledar"], obvestila: ["#/obvestila", "Obvestila"] };
 export function potNazaj(naloga, glavna) {
   if (glavna && izSeznama !== String(naloga.id)) return { href: "#/naloga/" + idPoti(glavna.id), ime: glavna.title };
   if (seznam && IMENA_SEZNAMOV[seznam.ime]) { const [href, ime] = IMENA_SEZNAMOV[seznam.ime]; return { href, ime }; }
