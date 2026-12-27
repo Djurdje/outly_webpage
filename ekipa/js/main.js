@@ -1,14 +1,15 @@
 /* ekipa.outly.si - delovni prostor ekipe Outly (outly-backend#455). Samozadostna stran: brez uvozov iz /webapp ali korena.
-   Hash usmerjanje (#/ = Moje naloge, #/razdelki, #/razdelek/3, #/naloga/12, #/obvestila). Po prijavi GET /me; brez workspace_access = zaslon brez dostopa. */
-import { html, render, useEffect } from "./lib.js?v=2c8e6049aa";
-import { supabase, seja, useSeja, odjava, jeIzrecnaOdjava, imaShranjenoSejo } from "./seja.js?v=2c8e6049aa";
-import { send, sporocilo } from "./api.js?v=2c8e6049aa";
-import { Nalaganje, Napaka, Ikona } from "./ui.js?v=2c8e6049aa";
-import { Prijava } from "./prijava.js?v=2c8e6049aa";
-import { MojeNaloge, Razdelki, Razdelek, SeznamRazdelkov } from "./razdelek.js?v=2c8e6049aa";
-import { Naloga } from "./naloga.js?v=2c8e6049aa";
-import { Obvestila, PovezavaObvestil, Stevec, useObvestila, useZvoncek, izklopi, ugasniNapravo, pobrisiObvestila } from "./obvestila.js?v=2c8e6049aa";
-import { useRoute, useSirok, useKlic } from "./delo.js?v=2c8e6049aa";
+   Hash usmerjanje (#/ = Moje naloge, #/razdelki, #/koledar, #/razdelek/3, #/naloga/12, #/obvestila). Po prijavi GET /me; brez workspace_access = zaslon brez dostopa. */
+import { html, render, useEffect } from "./lib.js?v=e7d2931823";
+import { supabase, seja, useSeja, odjava, jeIzrecnaOdjava, imaShranjenoSejo } from "./seja.js?v=e7d2931823";
+import { send, sporocilo } from "./api.js?v=e7d2931823";
+import { Nalaganje, Napaka, Ikona } from "./ui.js?v=e7d2931823";
+import { Prijava } from "./prijava.js?v=e7d2931823";
+import { MojeNaloge, Razdelki, Razdelek, SeznamRazdelkov } from "./razdelek.js?v=e7d2931823";
+import { Naloga } from "./naloga.js?v=e7d2931823";
+import { Koledar } from "./koledar.js?v=e7d2931823";
+import { Obvestila, PovezavaObvestil, Stevec, useObvestila, useZvoncek, izklopi, ugasniNapravo, pobrisiObvestila } from "./obvestila.js?v=e7d2931823";
+import { useRoute, useSirok, useKlic } from "./delo.js?v=e7d2931823";
 
 /* Odjava z gumbom: naprava se najprej odjavi od obvestil (skupen racunalnik), najvec 2 s; nato seja (do 3 s). Zelja ostane, da se po prijavi ISTEGA uporabnika vklopijo sama. */
 async function odjavaZGumbom() {
@@ -64,7 +65,7 @@ function Lupina({ me }) {
   useZvoncek();
 
   useEffect(() => {
-    document.title = ({ moje: "Moje naloge", razdelki: "Razdelki", obvestila: "Obvestila", razdelek: "Razdelek", naloga: "Naloga" })[pot.ime] + " · Ekipa Outly";
+    document.title = ({ moje: "Moje naloge", razdelki: "Razdelki", koledar: "Koledar", obvestila: "Obvestila", razdelek: "Razdelek", naloga: "Naloga" })[pot.ime] + " · Ekipa Outly";
   }, [pot.ime]);
 
   if (s.nalaga && !s.podatki) return html`<main class="okvir"><${Nalaganje} /></main>`;
@@ -77,28 +78,30 @@ function Lupina({ me }) {
   const vsebina = pot.ime === "razdelek" ? html`<${Razdelek} key=${pot.id} id=${pot.id} sirok=${sirok} osvezi=${tiho} />`
     : pot.ime === "naloga" ? html`<${Naloga} key=${pot.id} id=${pot.id} osvezi=${tiho} />`
     : pot.ime === "razdelki" ? html`<${Razdelki} razdelki=${razdelki} noga=${sirok ? null : html`<div class="noga">${kdo}<${GumbOdjava} /></div>`} />`
+    : pot.ime === "koledar" ? html`<${Koledar} sirok=${sirok} />`
     : pot.ime === "obvestila" ? html`<${Obvestila} />`
     : html`<${MojeNaloge} razdelki=${razdelki} osvezi=${tiho} obvestila=${html`<${PovezavaObvestil} />`} />`;
 
-  /* Ista navigacija na obeh sirinah: Moje naloge, Razdelki, Obvestila (telefon spodaj, racunalnik ob strani z odprtim seznamom razdelkov). */
+  /* Ista navigacija na obeh sirinah: Moje naloge, Razdelki, Koledar, Obvestila (telefon spodaj, racunalnik ob strani z odprtim seznamom razdelkov). */
   const zavihek = (ime, href, ikona, napis, stevec) => {
     const je = pot.ime === ime || (!sirok && ime === "razdelki" && pot.ime === "razdelek");
     return html`<a class=${(sirok ? "stranska-vrstica" : "zavihek") + (je ? " aktiven" : "")} href=${href} aria-current=${pot.ime === ime ? "page" : null}>
       <span class="zavihek-ikona"><${Ikona} ime=${ikona} velikost=${sirok ? 18 : 24} />${sirok ? null : stevec}</span><span class="stranska-besedilo">${napis}</span>${sirok ? stevec : null}</a>`;
   };
   const moje = zavihek("moje", "#/", "circle-check", "Moje naloge");
+  const kol = zavihek("koledar", "#/koledar", "calendar", "Koledar");
   const obv = naVoljo ? zavihek("obvestila", "#/obvestila", "bell", "Obvestila", html`<${Stevec} n=${neprebranih} />`) : null;
 
   return html`<div class=${"lupina" + (sirok ? " sirok" : "")}>
     ${sirok ? html`<nav class="stranska" aria-label="Meni">
       <p class="stranska-ime">Ekipa Outly</p>
-      ${moje}${obv}
+      ${moje}${kol}${obv}
       <p class="stranska-naslov">Razdelki</p>
       <${SeznamRazdelkov} razdelki=${razdelki} aktivni=${pot.ime === "razdelek" ? pot.id : ""} />
       <div class="noga">${kdo}<${GumbOdjava} /></div>
     </nav>` : null}
     <main id="vsebina" class="okvir">${vsebina}</main>
-    ${sirok ? null : html`<nav class="zavihki" aria-label="Meni">${moje}${zavihek("razdelki", "#/razdelki", "folder", "Razdelki")}${obv}</nav>`}
+    ${sirok ? null : html`<nav class="zavihki" aria-label="Meni">${moje}${zavihek("razdelki", "#/razdelki", "folder", "Razdelki")}${kol}${obv}</nav>`}
   </div>`;
 }
 
@@ -122,7 +125,7 @@ function App() {
    Cas in lega poleg e.detail: dotik na nekaterih napravah detail ne steje. Tipkovnica (detail 0) in vnosna polja niso omejeni. */
 const zadnjiKlik = { ob: -1e9, x: 0, y: 0 };
 document.addEventListener("click", e => {
-  if (!e.detail || (e.target.closest && e.target.closest("input,textarea,select"))) return;
+  if (!e.detail || (e.target.closest && e.target.closest("input,textarea,select,[data-ponovi]"))) return;   // data-ponovi: gumba za mesec, ki ostaneta na mestu in ju je normalno hitro klikati
   const ponovljen = e.detail > 1 || (e.timeStamp - zadnjiKlik.ob < 500 && Math.hypot(e.clientX - zadnjiKlik.x, e.clientY - zadnjiKlik.y) < 24);
   zadnjiKlik.ob = e.timeStamp; zadnjiKlik.x = e.clientX; zadnjiKlik.y = e.clientY;
   if (ponovljen) { e.preventDefault(); e.stopPropagation(); }
