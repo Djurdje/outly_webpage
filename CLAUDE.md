@@ -125,7 +125,7 @@ ekipa/                                DELOVNI PROSTOR EKIPE (ekipa.outly.si): sa
   (Build output directory `ekipa`, brez builda, domena `ekipa.outly.si`; predogled veje na `<veja>.outly-ekipa.pages.dev`).
   Korenski `_redirects` preusmeri `/ekipa` in `/ekipa/*` (301) na poddomeno, da mapa na outly.si ni dosegljiva brez svojega CSP.
 - `ekipa/` je samozadostna: **nobenega uvoza iz `webapp/` ali korena**, svoj `vendor/` (preact, htm, supabase-js, Lucide) in `fonts/`.
-  Brez `404.html` (hash usmerjanje: `#/` = Moje naloge, `#/razdelki`, `#/razdelek/3`, `#/naloga/12`, `#/obvestila`; staro `#/moje` še dela).
+  Brez `404.html` (hash usmerjanje: `#/` = Moje naloge, `#/razdelki`, `#/koledar`, `#/razdelek/3`, `#/naloga/12`, `#/obvestila`; staro `#/moje` še dela).
 - Backend pogodba: Djurdje/outly-backend#455 in #461 (v2: podnaloge, prioriteta) (GET /me `workspace_access`, `/workspace/...`). Vsi klici samo prek `ekipa/js/api.js` `send()`.
 - XSS enako kot /app: podatki v DOM samo prek htm predloge ali `textContent`, nikoli `innerHTML`; povezave samo `http(s)`,
   slike samo `https://res.cloudinary.com/` (`varnaSlika`).
