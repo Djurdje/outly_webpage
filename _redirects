@@ -4,14 +4,16 @@
 /.claude/*          /  302
 /.gitignore         /  302
 /.github/*          /  302
+# Vir domace strani (predloga, besedila, orodje za gradnjo) ni stran; streze se samo zgrajeno (index.html, en.html, stran/*).
+/stran/vir/*        /  302
 # SQL sheme za Supabase (RLS, RPC, GRANT, sluzbeni naslovi) so v repu za Martina (SQL Editor), ne za javnost.
 # Splat na koncu ujame supabase-schema.sql in vse supabase-schema-N-*.sql (tudi prihodnje); supabase-config.js ostane javen.
 /supabase-schema*   /  302
 
 # Spletna aplikacija (/app): vsak zaslon ima svoj URL (/app/event/12 ...), vse streze ena lupina.
-# POZOR (29. 9. 2026): Cloudflare tega pravila v produkciji ni uporabil - globoke povezave zato
-# resuje webapp/vstop.js v index.html (preusmeritev na /app/?pot=...). Pravilo ostane, ker ne skodi.
-/app/*              /app/index.html  200
+# Cilj mora biti /app/, NE /app/index.html: pravilo s ciljem index.html Cloudflare zavrze kot zanko (sam odreze "index.html"), zato
+# 29. 9. 2026 v produkciji ni delalo in je neznana pot dobila koren. webapp/vstop.js v index.html ostane kot varovalo.
+/app/*              /app/  200
 
 # Delovni prostor ekipe je locena stran (Pages projekt outly-ekipa, mapa ekipa/) na ekipa.outly.si s svojim CSP;
 # mapa ekipa/ se na outly.si ne sme streci brez njega.

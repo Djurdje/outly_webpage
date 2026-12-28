@@ -37,7 +37,7 @@
   const API      = "https://outly-backend-roy3.onrender.com";
   const REF_KEY  = "outly_ref";
   // HOME = koren (https://outly.si/): ostane naslov za povratek iz maila (emailRedirectTo/redirectTo) - Supabase ga ima na
-  // seznamu dovoljenih URL-jev; koren (webapp/koren.js) hash in ?ref= preusmeri na /about. ABOUT = domaca stran (landing).
+  // seznamu dovoljenih URL-jev; koren (stran/vhod.js) tak hash in ?ref= preusmeri na /about. ABOUT = stran aplikacije (landing).
   const HOME     = new URL("./", location.href).href;   // https://outly.si/ ali podmapa
   const ABOUT    = new URL("about", HOME).href;          // https://outly.si/about
   const START_HASH = location.hash;                     // #access_token=… iz potrditvenega maila
