@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<!-- GENERIRANO: ne urejaj rocno. Vir je stran/vir/ (osnova.html, strani/, besedilo.json, deli/), zgradi: node stran/vir/zgradi.mjs -->
+<html lang="{{lang}}"{{#dogodek}} data-stanje="neznano"{{/dogodek}}>
+<head>
+  <meta charset="utf-8">
+  <!-- Vrstni red treh skriptov mora ostati: apex.js (www -> brez www), vstop.js (globoke povezave /app/...), vhod.js (stare povezave -> /about). -->
+  <script src="/webapp/apex.js"></script>
+  <script src="/webapp/vstop.js"></script>
+  <script src="/stran/vhod.js"></script>
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>{{naslov}}</title>
+  <meta name="description" content="{{opis}}">
+  <link rel="canonical" href="https://outly.si{{pot}}">
+  <link rel="alternate" hreflang="sl" href="https://outly.si{{pot_sl}}">
+  <link rel="alternate" hreflang="en" href="https://outly.si{{pot_en}}">
+  <link rel="alternate" hreflang="x-default" href="https://outly.si{{pot_sl}}">
+  <link rel="icon" href="/favicon.ico" sizes="any">
+  <link rel="icon" type="image/png" sizes="32x32" href="/assets/icon-32.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="/assets/icon-192.png">
+  <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
+  <meta name="theme-color" content="#0A0D18">
+  <meta name="color-scheme" content="dark">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Outly">
+  <meta property="og:url" content="https://outly.si{{pot}}">
+  <meta property="og:title" content="{{naslov}}">
+  <meta property="og:description" content="{{opis}}">
+  <meta property="og:image" content="https://outly.si/stran/slike/deli-logotip.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="{{slika_opis}}">
+  <meta property="og:locale" content="{{og_jezik}}">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="preload" href="/assets/fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+{{#dogodek}}
+  <!-- Seznam prihajajocih dogodkov Outly (club_id 6); isti naslov prebere stran/dogodek.js. -->
+  <link rel="preload" id="vir-dogodkov" href="https://outly-backend-roy3.onrender.com/events?clubId=6&amp;upcoming=true&amp;lite=true" as="fetch" crossorigin>
+{{/dogodek}}
+  <link rel="stylesheet" href="/stran/slog.css">
+</head>
+<body class="s-{{stran}}">
+<a class="preskoci" href="#vsebina">{{preskoci}}</a>
+
+<header class="glava">
+  <a class="glava__logo" href="{{pot.domov}}"{{tu.domov}}><img src="/stran/slike/logo-bel.svg" alt="Outly" width="130" height="49"></a>
+  <nav class="glava__nav" aria-label="{{meni}}">
+    <a href="{{pot.dogodki}}"{{tu.dogodki}}>{{dogodki_h}}</a>
+    <a href="{{pot.domov}}#sodelovanja">{{sod_h}}</a>
+    <a href="{{pot.ekipa}}"{{tu.ekipa}}>{{ekipa_h}}</a>
+    <a href="{{pot.vstopnice}}"{{tu.vstopnice}}>{{meni_vst}}</a>
+    <a href="{{drugi_href}}" hreflang="{{drugi}}" lang="{{drugi}}" aria-label="{{jezik_aria}}">{{jezik}}</a>
+  </nav>
+  <a class="g g--glava" href="{{povezave.aplikacija}}">{{odpri_app}}</a>
+  <button class="glava__meni" type="button" aria-haspopup="dialog">{{meni}}</button>
+</header>
+
+<dialog class="meni" aria-label="{{meni}}">
+  <button class="meni__zapri" type="button">{{zapri}}</button>
+  <nav class="meni__seznam" aria-label="{{meni}}">
+    <a href="{{pot.dogodki}}"{{tu.dogodki}}>{{dogodki_h}}</a>
+    <a href="{{pot.domov}}#sodelovanja">{{sod_h}}</a>
+    <a href="{{pot.ekipa}}"{{tu.ekipa}}>{{ekipa_h}}</a>
+    <a href="{{pot.vstopnice}}"{{tu.vstopnice}}>{{meni_vst}}</a>
+    <a class="meni__jezik" href="{{drugi_href}}" hreflang="{{drugi}}" lang="{{drugi}}">{{#sl}}English{{/sl}}{{#en}}Slovenščina{{/en}}</a>
+  </nav>
+</dialog>
+
+<main id="vsebina">
+{{vsebina}}
+</main>
+
+<footer class="noga">
+  <div class="noga__stolpci">
+    <nav aria-labelledby="n-outly"><h2 id="n-outly">Outly</h2>
+      <a href="{{pot.dogodki}}"{{tu.dogodki}}>{{dogodki_h}}</a>
+      <a href="{{pot.domov}}#sodelovanja">{{sod_h}}</a>
+      <a href="{{pot.ekipa}}"{{tu.ekipa}}>{{ekipa_h}}</a></nav>
+    <nav aria-labelledby="n-vstopnice"><h2 id="n-vstopnice">{{noga_vstopnice}}</h2>
+      <a href="{{povezave.aplikacija}}">{{odpri_app}}</a>
+      <a href="{{povezave.appstore}}">{{noga_iphone}}</a>
+      <a href="{{pot.vstopnice}}"{{tu.vstopnice}}>{{vst_h}}</a></nav>
+    <nav aria-labelledby="n-kontakt"><h2 id="n-kontakt">{{noga_kontakt}}</h2>
+      <a href="{{povezave.posta}}">{{sod_posta}}</a>
+      <a href="{{povezave.telefon}}">{{sod_telefon}}</a>
+      <a href="{{povezave.instagram}}">Instagram</a></nav>
+    <nav aria-labelledby="n-pravno"><h2 id="n-pravno">{{noga_pravno}}</h2>
+      <a href="{{povezave.pogoji}}" hreflang="sl">{{noga_pogoji}}</a>
+      <a href="{{#sl}}{{povezave.zasebnost_sl}}{{/sl}}{{#en}}{{povezave.zasebnost_en}}{{/en}}">{{noga_zasebnost}}</a>
+      <a href="{{povezave.podpora}}" hreflang="en">{{noga_podpora}}</a></nav>
+  </div>
+  <div class="noga__podjetje"><p>{{noga_podjetje}}</p>{{>gib}}</div>
+  <div class="noga__klub" aria-hidden="true">{{>klub}}<canvas></canvas></div>
+</footer>
+
+{{#dogodek}}
+<script type="application/json" id="besede">{{json:dogodek}}</script>
+{{/dogodek}}
+{{skripti}}
+</body>
+</html>

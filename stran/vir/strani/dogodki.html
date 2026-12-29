@@ -1,0 +1,25 @@
+<div class="vrh"><h1>{{dogodki_h}}</h1></div>
+
+{{>naslednji}}
+
+<div class="listi">
+  <section class="list quickie" id="quickie">
+    <h2 class="quickie__ime"><span class="sr">QUICKIE</span>{{odmev}}</h2>
+    <p class="sr">{{opis_risb}}</p>
+    {{>kaseta}}
+    {{>obesek}}
+    {{>telefon}}
+    <p class="quickie__opis">{{quickie_opis}}</p>
+    {{>gib}}
+  </section>
+  <section class="list film" id="posnetek">
+    <video muted loop playsinline preload="none" data-lezece="/stran/video/lezece.mp4" data-pokoncno="/stran/video/pokoncno.mp4" aria-label="{{film_opis}}"></video>
+    <button class="film__g" type="button" aria-label="{{film_ustavi}}" data-ustavi="{{film_ustavi}}" data-predvajaj="{{film_predvajaj}}"><svg viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path class="ip" d="M4 2h4v16H4zM12 2h4v16h-4z"/><path class="ig" d="M5 2l13 8-13 8z"/></svg></button>
+    <div class="film__v"><h2>{{film_h}}</h2><p>{{film_pod}}</p></div>
+  </section>
+</div>
+
+<section class="skriti">
+  <h2>{{skriti}}</h2>
+  {{>plakati}}
+</section>

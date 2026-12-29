@@ -1,0 +1,5 @@
+{
+ "navodilo": "Nov logotip v razdelku Sodelovanja (samo s soglasjem lastnika): 1. kvadratno datoteko (.webp, .png ali .svg, vsaj 400 x 400) daj v stran/logotipi/ (mapo naredi, ce je ni), 2. v \"logotipi\" dodaj { \"ime\": \"Ime\", \"datoteka\": \"ime.webp\" }, neobvezno se \"povezava\": \"https://...\", 3. node stran/vir/zgradi.mjs. \"prazna_mesta\" = koliko praznih okvirjev se pokaze za logotipi; 0 in prazen seznam = naslova in mreze ni.",
+ "prazna_mesta": 0,
+ "logotipi": []
+}

@@ -1,0 +1,39 @@
+<section class="prvi" id="vrh">
+  <div class="karta" aria-hidden="true">{{>zemljevid}}<canvas></canvas><span class="tocka"><i></i><i></i><b></b></span></div>
+  <div class="prvi__v">
+    <h1>{{h1}}</h1>
+    <p>{{uvod}}</p>
+    <div class="prvi__gumba"><a class="g g--velik" href="{{povezave.aplikacija}}">{{odpri_app}}</a><a class="g g--obroba" href="{{povezave.appstore}}">{{iphone}}</a></div>
+  </div>
+  {{>gib}}
+</section>
+
+{{>naslednji}}
+
+<section class="kaj" id="kaj-delamo">
+  <h2>{{kaj_h}}</h2>
+  <p>{{kaj_besedilo}}</p>
+</section>
+
+<section class="mdog" id="dogodki">
+  <h2>{{dogodki_h}}</h2>
+  <a class="qp" href="{{pot.dogodki}}#quickie"><span class="sr">QUICKIE</span><span class="qp__ime">{{odmev}}</span>{{>kaseta}}{{>telefon}}</a>
+  <p class="mdog__quickie">{{quickie_opis}}</p>
+  <div class="mdog__skriti"><p>{{skriti}}</p>{{>plakati}}</div>
+  <p class="mdog__vec"><a class="vec" href="{{pot.dogodki}}">{{dogodki_vec}}</a></p>
+</section>
+
+<section class="sod" id="sodelovanja"><span id="partnerji"></span>
+  <div class="sod__v">
+    <h2>{{sod_h}}</h2>
+    <div><p>{{sod_uvod}}</p><p>{{sod_kaj}}</p></div>
+  </div>
+  <div class="sod__k"><p>{{sod_ime}}</p><a href="{{povezave.posta}}">{{sod_posta}}</a><a href="{{povezave.telefon}}">{{sod_telefon}}</a></div>
+  {{#logotipi}}<div class="sod__l"><h3>{{logotipi_h}}</h3><ul class="logotipi">{{logotipi}}</ul></div>{{/logotipi}}
+</section>
+
+<section class="mekipa" id="ekipa">
+  <h2>{{ekipa_h}}</h2>
+  <ul>{{imena}}</ul>
+  <p><a class="vec" href="{{pot.ekipa}}">{{ekipa_vec}}</a></p>
+</section>

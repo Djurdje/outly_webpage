@@ -20,11 +20,12 @@ preberi jih (ali zahtevaj njihovo vsebino), preden spreminjaš karkoli, kar se d
 ## Kaj je kje
 
 ```
-index.html, en.html                   DOMACA STRAN outly.si (/ slovensko, /en anglesko). GENERIRANI - ne urejaj rocno; vir je stran/vir/, glej razdelek spodaj
-stran/                                koda domace strani: vhod.js (stare povezave -> /about), dogodek.js (naslednji dogodek iz GET /events),
-                                      led.js (LED napisi, WebGL), stran.js (gibanje), slog.css, pisave/, slike/, video/
-stran/vir/                            stran.html (zgradba), besedilo.json (vsa besedila sl/en), deli/ (risbe), crke.json + crke.py (velike crke
-                                      Quickie kot SVG), zgradi.mjs (zgradi index.html in en.html)
+index.html, en.html                   DOMACA STRAN outly.si (/ slovensko, /en anglesko) in podstrani dogodki.html, nasa-ekipa.html, vstopnice.html ter
+en/{events,team,tickets}.html         angleske podstrani. VSE GENERIRANO - ne urejaj rocno; vir je stran/vir/, glej razdelek spodaj
+stran/                                koda teh strani: vhod.js (stare povezave), dogodek.js (naslednji dogodek iz GET /events), stran.js (meni, skupna
+                                      zanka OutlyRisba, posnetek), zemljevid.js, plakati.js, klub.js (noga), slog.css, pisave/, slike/, video/
+stran/vir/                            osnova.html (glava, meni, noga), strani/ (vsebina strani), deli/ (risbe in skupni kosi), besedilo.json (besedila sl/en),
+                                      ekipa.json (ljudje), logotipi.json (s kom sodelujemo), zgradi.mjs (zgradi vse), test.mjs
 about.html / styles.css / script.js   stran aplikacije (/about, brez povezave z domace strani) + waitlist + "How it works"; kmalu.js = klubi "Coming soon"
 navodila.html, support.html           navodila in podpora; placilo.html / placilo.js = povratek iz Stripe Checkouta
 seja-fetch.js                         varovalo seje Supabase pred napacno odjavo (skupno za /about in /app)
@@ -69,13 +70,18 @@ ekipa/                                DELOVNI PROSTOR EKIPE (ekipa.outly.si): sa
 - Odlocitev (Martin, 28. 12. 2026): **outly.si je navadna spletna stran** (Outly organizira dogodke), aplikacija ostane na `outly.si/app`, brez nove
   domene. `/about` ostane dosegljiv (waitlist, povratek iz potrditvenih mailov), a z domace strani nanj ni povezave (`support.html`,
   `Creator.html`, `confirm.html` in /app jo se imajo).
-- `index.html` in `en.html` sta zgrajena: besedilo v `stran/vir/besedilo.json` (oba jezika, isti kljuci), zgradba v `stran/vir/stran.html`. Po **vsaki**
-  spremembi v `stran/` pozeni `node stran/vir/zgradi.mjs` (oznaka `?v=`, ker Cloudflare kodo hrani do 4 h); preverba: `--preveri`, nato
-  test `node stran/vir/test.mjs` (~1 min: stari vhodi, stanja dogodka, cas, gumbi, LED). Slike, posnetki in
-  pisave oznake nimajo: spremenjena datoteka = novo ime. Nova velika beseda: `python3 stran/vir/crke.py "BESEDA"` (paketi so v glavi datoteke).
+- Strani: `/`, `/dogodki`, `/nasa-ekipa`, `/vstopnice` in `/en`, `/en/events`, `/en/team`, `/en/tickets`. Sodelovanja so razdelek domace strani
+  (`#sodelovanja`; Martin 29. 12. 2026: brez podstrani). **`/ekipa` ni prosta** - preusmeri na ekipa.outly.si.
+- Zgradba je v `stran/vir/osnova.html` in `stran/vir/strani/`, besedilo v `stran/vir/besedilo.json` (oba jezika, isti kljuci). Po **vsaki** spremembi v
+  `stran/` pozeni `node stran/vir/zgradi.mjs` (oznaka `?v=`, ker Cloudflare kodo hrani do 4 h); preverba: `--preveri`, nato test
+  `node stran/vir/test.mjs` (~1 min). Slike, posnetki in pisave oznake nimajo: spremenjena datoteka = novo ime. Slika clana ekipe = vrstica v `ekipa.json`,
+  logotip = vrstica v `logotipi.json` (**samo s soglasjem lastnika logotipa**; s praznim seznamom naslova in mreze ni).
   Med objavo se nekaj sekund mesata star HTML in nova koda (videno na predogledu 29. 12. 2026): nov element v `stran.js` naslovi z `?.`.
-- Trije skripti v `<head>` v tem vrstnem redu: `webapp/apex.js`, `webapp/vstop.js`, `stran/vhod.js`. **Nov razdelek z `id` dopisi v `RAZDELKI` v
-  `stran/vhod.js`**, sicer gre povezava nanj na `/about`. Povratek iz mailov (`#access_token`, `#error`), `?ref=` in stari `#hash` gredo na `/about`.
+- Nova podstran = `STRANI` v `zgradi.mjs`, `STRANI` v `stran/vhod.js`, blok v `_headers` (isti CSP kot `/`).
+- Trije skripti v `<head>` v tem vrstnem redu: `webapp/apex.js`, `webapp/vstop.js`, `stran/vhod.js`. **Nov razdelek domace strani z `id` dopisi v
+  `RAZDELKI` v `stran/vhod.js`**, sicer gre povezava nanj na `/about`. Povratek iz mailov (`#access_token`, `#error`), `?ref=` in stari `#hash` gredo na `/about`.
+- Videz (Martin, 29. 12. 2026): **pisava in risbe Quickie samo za QUICKIE**, vse ostalo Inter; moder gumb je samo »Odpri aplikacijo« (viden v glavi in brez
+  drsenja) in nakup vstopnice; besedila kratka in konkretna, brez nastevanja in reklamnih fraz. Skrivnostni plakati ne smejo izdati imena, datuma ali kraja.
 - Naslednji dogodek, cena in stanje prodaje pridejo sami iz javnega `GET /events?clubId=6` (Outlyjev profil), rocno se ne pise nic. Nepotrjenih datumov ni na strani.
   Podatki gredo v DOM samo prek `textContent`. Nakup je v aplikaciji (`/app/event/ID`); na strani ni prijave, Supabase, obrazcev in analitike.
 - CSP v `_headers` ne dovoli vgrajenega sloga ali skripta (`zgradi.mjs` to ustavi) niti tujih virov.

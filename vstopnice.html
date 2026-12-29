@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<!-- GENERIRANO: ne urejaj rocno. Vir je stran/vir/ (osnova.html, strani/, besedilo.json, deli/), zgradi: node stran/vir/zgradi.mjs -->
+<html lang="sl">
+<head>
+  <meta charset="utf-8">
+  <!-- Vrstni red treh skriptov mora ostati: apex.js (www -> brez www), vstop.js (globoke povezave /app/...), vhod.js (stare povezave -> /about). -->
+  <script src="/webapp/apex.js"></script>
+  <script src="/webapp/vstop.js"></script>
+  <script src="/stran/vhod.js?v=0dd7d92db4"></script>
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Kje je moja vstopnica? – Outly</title>
+  <meta name="description" content="Kje najdeš vstopnico in kaj potrebuješ na vratih.">
+  <link rel="canonical" href="https://outly.si/vstopnice">
+  <link rel="alternate" hreflang="sl" href="https://outly.si/vstopnice">
+  <link rel="alternate" hreflang="en" href="https://outly.si/en/tickets">
+  <link rel="alternate" hreflang="x-default" href="https://outly.si/vstopnice">
+  <link rel="icon" href="/favicon.ico" sizes="any">
+  <link rel="icon" type="image/png" sizes="32x32" href="/assets/icon-32.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="/assets/icon-192.png">
+  <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
+  <meta name="theme-color" content="#0A0D18">
+  <meta name="color-scheme" content="dark">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Outly">
+  <meta property="og:url" content="https://outly.si/vstopnice">
+  <meta property="og:title" content="Kje je moja vstopnica? – Outly">
+  <meta property="og:description" content="Kje najdeš vstopnico in kaj potrebuješ na vratih.">
+  <meta property="og:image" content="https://outly.si/stran/slike/deli-logotip.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Logotip Outly, za njim množica in luči na našem dogodku.">
+  <meta property="og:locale" content="sl_SI">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="preload" href="/assets/fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/stran/slog.css?v=ed5a16c12e">
+</head>
+<body class="s-vstopnice">
+<a class="preskoci" href="#vsebina">Preskoči na vsebino</a>
+
+<header class="glava">
+  <a class="glava__logo" href="/"><img src="/stran/slike/logo-bel.svg" alt="Outly" width="130" height="49"></a>
+  <nav class="glava__nav" aria-label="Meni">
+    <a href="/dogodki">Naši dogodki</a>
+    <a href="/#sodelovanja">Sodelovanja</a>
+    <a href="/nasa-ekipa">Ekipa</a>
+    <a href="/vstopnice" aria-current="page">Moje vstopnice</a>
+    <a href="/en/tickets" hreflang="en" lang="en" aria-label="EN, English">EN</a>
+  </nav>
+  <a class="g g--glava" href="/app/">Odpri aplikacijo</a>
+  <button class="glava__meni" type="button" aria-haspopup="dialog">Meni</button>
+</header>
+
+<dialog class="meni" aria-label="Meni">
+  <button class="meni__zapri" type="button">Zapri</button>
+  <nav class="meni__seznam" aria-label="Meni">
+    <a href="/dogodki">Naši dogodki</a>
+    <a href="/#sodelovanja">Sodelovanja</a>
+    <a href="/nasa-ekipa">Ekipa</a>
+    <a href="/vstopnice" aria-current="page">Moje vstopnice</a>
+    <a class="meni__jezik" href="/en/tickets" hreflang="en" lang="en">English</a>
+  </nav>
+</dialog>
+
+<main id="vsebina">
+<div class="vrh"><h1>Kje je moja vstopnica?</h1></div>
+
+<section class="vst">
+  <div class="vst__prvi">
+    <p>V <span class="nl">e-pošti</span>. Koda QR je v sporočilu in v priloženem <span class="nl">PDF-ju</span>. Če kupiš več vstopnic, so vse kode v <span class="nl">PDF-ju</span>, ena na osebo.</p>
+    <p class="vst__posta"><b>Zadeva</b> <span>Vaše vstopnice / Your tickets</span></p>
+    <p>Če imaš profil Outly z istim <span class="nl">e-naslovom</span>, je vstopnica tudi v aplikaciji. Vstopnico, ki ti jo pošlje prijatelj, imaš v tem primeru samo tam.</p>
+    <p class="vst__gumb"><a class="g g--obroba" href="/app/tickets">Odpri vstopnice v aplikaciji</a></p>
+    <p class="drobno">Sporočila ni? Poglej med neželeno pošto ali pokliči +386 40 650 224.</p>
+  </div>
+  <div class="vst__vpr"><h2>Kaj potrebujem na vratih?</h2><p>Kodo QR in osebni dokument. Starostna meja piše pri dogodku.</p></div>
+  <div class="vst__vpr"><h2>Ali lahko vstopnico kupim še isti večer?</h2><p>Da, na spletu, tudi med dogodkom, dokler so vstopnice na voljo.</p></div>
+  <div class="vst__vpr"><h2>Ali lahko vstopnico vrnem?</h2><p>Če si premisliš, ne. Če dogodek odpade, ti vrnemo ceno vstopnice. Če ga prestavimo, vstopnica praviloma velja za novi datum. Če ti ta ne ustreza, lahko v 14 dneh od obvestila zahtevaš vračilo.</p></div>
+</section>
+</main>
+
+<footer class="noga">
+  <div class="noga__stolpci">
+    <nav aria-labelledby="n-outly"><h2 id="n-outly">Outly</h2>
+      <a href="/dogodki">Naši dogodki</a>
+      <a href="/#sodelovanja">Sodelovanja</a>
+      <a href="/nasa-ekipa">Ekipa</a></nav>
+    <nav aria-labelledby="n-vstopnice"><h2 id="n-vstopnice">Vstopnice</h2>
+      <a href="/app/">Odpri aplikacijo</a>
+      <a href="https://apps.apple.com/si/app/id6812742331">Aplikacija za iPhone</a>
+      <a href="/vstopnice" aria-current="page">Kje je moja vstopnica?</a></nav>
+    <nav aria-labelledby="n-kontakt"><h2 id="n-kontakt">Kontakt</h2>
+      <a href="mailto:luka@outly.si">luka@outly.si</a>
+      <a href="tel:+38640650224">+386 40 650 224</a>
+      <a href="https://www.instagram.com/outly.si/">Instagram</a></nav>
+    <nav aria-labelledby="n-pravno"><h2 id="n-pravno">Pravno</h2>
+      <a href="/terms" hreflang="sl">Pogoji uporabe</a>
+      <a href="/privacy-app">Politika zasebnosti</a>
+      <a href="/support" hreflang="en">Podpora</a></nav>
+  </div>
+  <div class="noga__podjetje"><p>Outly upravlja podjetje NEXT DIMENSIONS, družba za marketing, d.o.o., Trebče 81, 3256 Bistrica ob Sotli. Vpisano v Poslovni register Slovenije, matična številka 7238274000, davčna številka 57469911. Podjetje ni zavezanec za DDV.</p><button class="gib" type="button" aria-label="Ustavi gibanje na strani" data-ustavi="Ustavi gibanje na strani" data-zazeni="Zaženi gibanje na strani"><svg viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path class="ip" d="M4 2h4v16H4zM12 2h4v16h-4z"/><path class="ig" d="M5 2l13 8-13 8z"/></svg></button></div>
+  <div class="noga__klub" aria-hidden="true"><svg class="klub" viewBox="0 0 440 250"><path d="M8 250V52H432V250" fill="#111732"/><rect x="0" y="40" width="440" height="14" fill="#34437F"/><path d="M118 82H410V216H118Z" fill="#0A0D18"/><path d="M30 250V146H88V250Z" fill="#DCE5FF"/><g stroke="#34437F" stroke-width="3" fill="none"><path d="M9.500 54V250M430.500 54V250"/><path d="M118 82H410V216H118Z"/><path d="M28.500 250V144.500H89.500V250"/></g></svg><canvas></canvas></div>
+</footer>
+
+<script src="/stran/stran.js?v=23b5a93518"></script>
+<script src="/stran/klub.js?v=6f3dc33f72"></script>
+</body>
+</html>

@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<!-- GENERIRANO: ne urejaj rocno. Vir je stran/vir/ (osnova.html, strani/, besedilo.json, deli/), zgradi: node stran/vir/zgradi.mjs -->
+<html lang="sl" data-stanje="neznano">
+<head>
+  <meta charset="utf-8">
+  <!-- Vrstni red treh skriptov mora ostati: apex.js (www -> brez www), vstop.js (globoke povezave /app/...), vhod.js (stare povezave -> /about). -->
+  <script src="/webapp/apex.js"></script>
+  <script src="/webapp/vstop.js"></script>
+  <script src="/stran/vhod.js?v=0dd7d92db4"></script>
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Naši dogodki – Outly</title>
+  <meta name="description" content="QUICKIE je naša serija zabav. Pripravljamo še tri dogodke.">
+  <link rel="canonical" href="https://outly.si/dogodki">
+  <link rel="alternate" hreflang="sl" href="https://outly.si/dogodki">
+  <link rel="alternate" hreflang="en" href="https://outly.si/en/events">
+  <link rel="alternate" hreflang="x-default" href="https://outly.si/dogodki">
+  <link rel="icon" href="/favicon.ico" sizes="any">
+  <link rel="icon" type="image/png" sizes="32x32" href="/assets/icon-32.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="/assets/icon-192.png">
+  <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
+  <meta name="theme-color" content="#0A0D18">
+  <meta name="color-scheme" content="dark">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Outly">
+  <meta property="og:url" content="https://outly.si/dogodki">
+  <meta property="og:title" content="Naši dogodki – Outly">
+  <meta property="og:description" content="QUICKIE je naša serija zabav. Pripravljamo še tri dogodke.">
+  <meta property="og:image" content="https://outly.si/stran/slike/deli-logotip.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Logotip Outly, za njim množica in luči na našem dogodku.">
+  <meta property="og:locale" content="sl_SI">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="preload" href="/assets/fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+
+  <!-- Seznam prihajajocih dogodkov Outly (club_id 6); isti naslov prebere stran/dogodek.js. -->
+  <link rel="preload" id="vir-dogodkov" href="https://outly-backend-roy3.onrender.com/events?clubId=6&amp;upcoming=true&amp;lite=true" as="fetch" crossorigin>
+  <link rel="stylesheet" href="/stran/slog.css?v=ed5a16c12e">
+</head>
+<body class="s-dogodki">
+<a class="preskoci" href="#vsebina">Preskoči na vsebino</a>
+
+<header class="glava">
+  <a class="glava__logo" href="/"><img src="/stran/slike/logo-bel.svg" alt="Outly" width="130" height="49"></a>
+  <nav class="glava__nav" aria-label="Meni">
+    <a href="/dogodki" aria-current="page">Naši dogodki</a>
+    <a href="/#sodelovanja">Sodelovanja</a>
+    <a href="/nasa-ekipa">Ekipa</a>
+    <a href="/vstopnice">Moje vstopnice</a>
+    <a href="/en/events" hreflang="en" lang="en" aria-label="EN, English">EN</a>
+  </nav>
+  <a class="g g--glava" href="/app/">Odpri aplikacijo</a>
+  <button class="glava__meni" type="button" aria-haspopup="dialog">Meni</button>
+</header>
+
+<dialog class="meni" aria-label="Meni">
+  <button class="meni__zapri" type="button">Zapri</button>
+  <nav class="meni__seznam" aria-label="Meni">
+    <a href="/dogodki" aria-current="page">Naši dogodki</a>
+    <a href="/#sodelovanja">Sodelovanja</a>
+    <a href="/nasa-ekipa">Ekipa</a>
+    <a href="/vstopnice">Moje vstopnice</a>
+    <a class="meni__jezik" href="/en/events" hreflang="en" lang="en">English</a>
+  </nav>
+</dialog>
+
+<main id="vsebina">
+<div class="vrh"><h1>Naši dogodki</h1></div>
+
+<section class="nasl" id="naslednji">
+  <p class="nasl__brez" data-ce="brez"><span data-brez="Datum naslednjega dogodka bomo objavili na Instagramu.">Datume in vstopnice objavljamo na Instagramu.</span> <a href="https://www.instagram.com/outly.si/">@outly.si</a></p>
+  <article class="dog" data-ce="dogodek">
+    <p class="dog__dan" aria-hidden="true"><b data-d="dan"></b><span data-d="mesec"></span></p>
+    <div class="dog__kaj">
+      <h2><span class="dog__oznaka">Naslednji dogodek<span class="sr">: </span></span><span class="dog__ime" data-d="ime"></span></h2>
+      <p class="dog__pod" data-d="podnaslov"></p>
+      <p class="dog__kdaj" data-d="kdaj"></p>
+      <p><span data-d="kje"></span><span class="dog__starost" data-d="starost"></span></p>
+    </div>
+    <div class="dog__nakup"><p class="dog__stanje" data-d="stanje"></p><a class="g" data-d="gumb" href="/app/"></a><p class="drobno" data-d="opomba"></p>
+      <a class="vec" data-d="vec" href="/app/club/6" hidden></a></div>
+  </article>
+</section>
+
+<div class="listi">
+  <section class="list quickie" id="quickie">
+    <h2 class="quickie__ime"><span class="sr">QUICKIE</span><span class="odmev"><svg class="raz o4" viewBox="5 0 4690 700" preserveAspectRatio="none" aria-hidden="true" focusable="false"><path d="M440 712Q305 712 208 668Q110 625 58 544Q5 462 5 350Q5 238 58 156Q110 75 208 32Q305 -12 440 -12Q575 -12 672 32Q770 75 822 156Q875 238 875 350Q875 457 826 536Q778 615 690 660H701L885 850H614L486 711Q464 712 440 712ZM440 424Q455 424 466 402Q476 381 476 350Q476 319 466 298Q455 276 440 276Q425 276 414 298Q404 319 404 350Q404 381 414 402Q425 424 440 424ZM1260 712Q1144 712 1060 672Q976 632 930 558Q885 484 885 382V0H1230V511Q1230 523 1238 532Q1247 540 1259 540Q1271 540 1280 532Q1288 523 1288 511V0H1635V382Q1635 484 1590 558Q1544 632 1460 672Q1376 712 1260 712ZM1645 700V0H1990V700ZM2410 712Q2283 712 2191 668Q2099 625 2050 544Q2000 462 2000 350Q2000 238 2050 156Q2099 75 2191 32Q2283 -12 2410 -12Q2553 -12 2652 44Q2750 99 2792 200V340H2446Q2444 311 2434 292Q2424 272 2410 272Q2395 272 2384 295Q2374 318 2374 350Q2374 382 2384 405Q2395 428 2410 428Q2421 428 2430 415Q2439 402 2443 382H2792V500Q2750 601 2652 656Q2553 712 2410 712ZM2830 700V0H3175V185L3231 0H3640V30L3438 335L3640 667V700H3247L3175 330V700ZM3650 700V0H3995V700ZM4005 700V0H4695V206H4350V248H4695V450H4350V492H4695V700Z"/></svg><svg class="raz o3" viewBox="5 0 4690 700" preserveAspectRatio="none" aria-hidden="true" focusable="false"><path d="M440 712Q305 712 208 668Q110 625 58 544Q5 462 5 350Q5 238 58 156Q110 75 208 32Q305 -12 440 -12Q575 -12 672 32Q770 75 822 156Q875 238 875 350Q875 457 826 536Q778 615 690 660H701L885 850H614L486 711Q464 712 440 712ZM440 424Q455 424 466 402Q476 381 476 350Q476 319 466 298Q455 276 440 276Q425 276 414 298Q404 319 404 350Q404 381 414 402Q425 424 440 424ZM1260 712Q1144 712 1060 672Q976 632 930 558Q885 484 885 382V0H1230V511Q1230 523 1238 532Q1247 540 1259 540Q1271 540 1280 532Q1288 523 1288 511V0H1635V382Q1635 484 1590 558Q1544 632 1460 672Q1376 712 1260 712ZM1645 700V0H1990V700ZM2410 712Q2283 712 2191 668Q2099 625 2050 544Q2000 462 2000 350Q2000 238 2050 156Q2099 75 2191 32Q2283 -12 2410 -12Q2553 -12 2652 44Q2750 99 2792 200V340H2446Q2444 311 2434 292Q2424 272 2410 272Q2395 272 2384 295Q2374 318 2374 350Q2374 382 2384 405Q2395 428 2410 428Q2421 428 2430 415Q2439 402 2443 382H2792V500Q2750 601 2652 656Q2553 712 2410 712ZM2830 700V0H3175V185L3231 0H3640V30L3438 335L3640 667V700H3247L3175 330V700ZM3650 700V0H3995V700ZM4005 700V0H4695V206H4350V248H4695V450H4350V492H4695V700Z"/></svg><svg class="raz o2" viewBox="5 0 4690 700" preserveAspectRatio="none" aria-hidden="true" focusable="false"><path d="M440 712Q305 712 208 668Q110 625 58 544Q5 462 5 350Q5 238 58 156Q110 75 208 32Q305 -12 440 -12Q575 -12 672 32Q770 75 822 156Q875 238 875 350Q875 457 826 536Q778 615 690 660H701L885 850H614L486 711Q464 712 440 712ZM440 424Q455 424 466 402Q476 381 476 350Q476 319 466 298Q455 276 440 276Q425 276 414 298Q404 319 404 350Q404 381 414 402Q425 424 440 424ZM1260 712Q1144 712 1060 672Q976 632 930 558Q885 484 885 382V0H1230V511Q1230 523 1238 532Q1247 540 1259 540Q1271 540 1280 532Q1288 523 1288 511V0H1635V382Q1635 484 1590 558Q1544 632 1460 672Q1376 712 1260 712ZM1645 700V0H1990V700ZM2410 712Q2283 712 2191 668Q2099 625 2050 544Q2000 462 2000 350Q2000 238 2050 156Q2099 75 2191 32Q2283 -12 2410 -12Q2553 -12 2652 44Q2750 99 2792 200V340H2446Q2444 311 2434 292Q2424 272 2410 272Q2395 272 2384 295Q2374 318 2374 350Q2374 382 2384 405Q2395 428 2410 428Q2421 428 2430 415Q2439 402 2443 382H2792V500Q2750 601 2652 656Q2553 712 2410 712ZM2830 700V0H3175V185L3231 0H3640V30L3438 335L3640 667V700H3247L3175 330V700ZM3650 700V0H3995V700ZM4005 700V0H4695V206H4350V248H4695V450H4350V492H4695V700Z"/></svg><svg class="raz o1" viewBox="5 0 4690 700" preserveAspectRatio="none" aria-hidden="true" focusable="false"><path d="M440 712Q305 712 208 668Q110 625 58 544Q5 462 5 350Q5 238 58 156Q110 75 208 32Q305 -12 440 -12Q575 -12 672 32Q770 75 822 156Q875 238 875 350Q875 457 826 536Q778 615 690 660H701L885 850H614L486 711Q464 712 440 712ZM440 424Q455 424 466 402Q476 381 476 350Q476 319 466 298Q455 276 440 276Q425 276 414 298Q404 319 404 350Q404 381 414 402Q425 424 440 424ZM1260 712Q1144 712 1060 672Q976 632 930 558Q885 484 885 382V0H1230V511Q1230 523 1238 532Q1247 540 1259 540Q1271 540 1280 532Q1288 523 1288 511V0H1635V382Q1635 484 1590 558Q1544 632 1460 672Q1376 712 1260 712ZM1645 700V0H1990V700ZM2410 712Q2283 712 2191 668Q2099 625 2050 544Q2000 462 2000 350Q2000 238 2050 156Q2099 75 2191 32Q2283 -12 2410 -12Q2553 -12 2652 44Q2750 99 2792 200V340H2446Q2444 311 2434 292Q2424 272 2410 272Q2395 272 2384 295Q2374 318 2374 350Q2374 382 2384 405Q2395 428 2410 428Q2421 428 2430 415Q2439 402 2443 382H2792V500Q2750 601 2652 656Q2553 712 2410 712ZM2830 700V0H3175V185L3231 0H3640V30L3438 335L3640 667V700H3247L3175 330V700ZM3650 700V0H3995V700ZM4005 700V0H4695V206H4350V248H4695V450H4350V492H4695V700Z"/></svg><svg class="raz o0" viewBox="5 0 4690 700" preserveAspectRatio="none" aria-hidden="true" focusable="false"><path d="M440 712Q305 712 208 668Q110 625 58 544Q5 462 5 350Q5 238 58 156Q110 75 208 32Q305 -12 440 -12Q575 -12 672 32Q770 75 822 156Q875 238 875 350Q875 457 826 536Q778 615 690 660H701L885 850H614L486 711Q464 712 440 712ZM440 424Q455 424 466 402Q476 381 476 350Q476 319 466 298Q455 276 440 276Q425 276 414 298Q404 319 404 350Q404 381 414 402Q425 424 440 424ZM1260 712Q1144 712 1060 672Q976 632 930 558Q885 484 885 382V0H1230V511Q1230 523 1238 532Q1247 540 1259 540Q1271 540 1280 532Q1288 523 1288 511V0H1635V382Q1635 484 1590 558Q1544 632 1460 672Q1376 712 1260 712ZM1645 700V0H1990V700ZM2410 712Q2283 712 2191 668Q2099 625 2050 544Q2000 462 2000 350Q2000 238 2050 156Q2099 75 2191 32Q2283 -12 2410 -12Q2553 -12 2652 44Q2750 99 2792 200V340H2446Q2444 311 2434 292Q2424 272 2410 272Q2395 272 2384 295Q2374 318 2374 350Q2374 382 2384 405Q2395 428 2410 428Q2421 428 2430 415Q2439 402 2443 382H2792V500Q2750 601 2652 656Q2553 712 2410 712ZM2830 700V0H3175V185L3231 0H3640V30L3438 335L3640 667V700H3247L3175 330V700ZM3650 700V0H3995V700ZM4005 700V0H4695V206H4350V248H4695V450H4350V492H4695V700Z"/></svg></span></h2>
+    <p class="sr">Risbe serije QUICKIE: preklopni telefon s sporočilom »u up?«, obesek za kljuko »Do not disturb« in kaseta »Sexy Songs«.</p>
+    <svg class="kaseta" viewBox="0 0 750 472" aria-hidden="true"><rect x="1.5" y="1.5" width="747" height="469" rx="26" fill="#1B2140" stroke="#3B4680" stroke-width="3"/><g fill="#0B0E1A"><circle cx="22" cy="22" r="7"/><circle cx="728" cy="22" r="7"/><circle cx="22" cy="450" r="7"/><circle cx="728" cy="450" r="7"/></g><rect x="33" y="27" width="684" height="322" rx="12" fill="#F5F6FA"/><text x="61" y="90" font-family="'Caveat Brush',cursive" font-size="66" fill="#14182B">Sexy Songs</text><text x="372" y="90" font-family="'Caveat Brush',cursive" font-size="36" fill="#D3134A">mixtape vol. 01</text><circle cx="667" cy="71" r="26" fill="#4C76FF"/><text x="667" y="82" text-anchor="middle" font-family="Inter,sans-serif" font-weight="900" font-size="30" fill="#0B0E1A">A</text><path d="M61 112H693" stroke="#C4C9DA" stroke-width="2"/><path d="M33 133H717" stroke="#4C76FF" stroke-width="16"/><path d="M33 148H717" stroke="#FF3B6B" stroke-width="6"/><g font-family="Inter,sans-serif" text-anchor="middle" fill="#14182B" font-weight="900"><text x="104" y="222" font-size="30">27.11.</text><text x="646" y="222" font-size="30">23:00</text><g font-size="14" letter-spacing="2.2"><text x="105" y="246">PETEK</text><text x="647" y="246">POPUP</text></g></g><rect x="175" y="164" width="400" height="118" rx="16" fill="#0B0E1A"/><circle cx="234" cy="223" r="49" fill="#3A2B33"/><circle cx="516" cy="223" r="47.5" fill="none" stroke="#3A2B33" stroke-width="3"/><g transform="translate(234 223)"><g class="kolut"><circle r="39" fill="#F5F6FA"/><rect x="-5" y="-27" width="10" height="54" fill="#0B0E1A" transform="rotate(0)"/><rect x="-5" y="-27" width="10" height="54" fill="#0B0E1A" transform="rotate(60)"/><rect x="-5" y="-27" width="10" height="54" fill="#0B0E1A" transform="rotate(120)"/><circle r="14" fill="#F5F6FA"/></g></g><g transform="translate(516 223)"><g class="kolut"><circle r="39" fill="#F5F6FA"/><rect x="-5" y="-27" width="10" height="54" fill="#0B0E1A" transform="rotate(30)"/><rect x="-5" y="-27" width="10" height="54" fill="#0B0E1A" transform="rotate(90)"/><rect x="-5" y="-27" width="10" height="54" fill="#0B0E1A" transform="rotate(150)"/><circle r="14" fill="#F5F6FA"/></g></g><rect x="311" y="199" width="128" height="48" rx="8" fill="#232A52" stroke="#3B4680" stroke-width="2"/><path d="M168.600 363H581.400L615 469H135Z" fill="#262E5C"/><g fill="#0B0E1A"><circle cx="307" cy="416" r="11"/><rect x="352" y="409" width="14" height="14"/><rect x="400" y="409" width="14" height="14"/><circle cx="459" cy="416" r="11"/></g><image href="/stran/slike/logo-bel.svg" x="42" y="398" width="54" height="21" opacity=".6"/></svg>
+    <div class="obesek" aria-hidden="true"><div class="obesek__n"><svg viewBox="-6 -8 392 478"><path d="M28 0H342A28 28 0 0 1 370 28V422A28 28 0 0 1 342 450H28A28 28 0 0 1 0 422V153.7L141.3 102.3A50 50 0 1 0 138.3 95.9L0 146.3V28A28 28 0 0 1 28 0Z" transform="translate(8 10)" fill="#4C76FF"/><path d="M28 0H342A28 28 0 0 1 370 28V422A28 28 0 0 1 342 450H28A28 28 0 0 1 0 422V153.7L141.3 102.3A50 50 0 1 0 138.3 95.9L0 146.3V28A28 28 0 0 1 28 0Z" fill="#fff"/><rect x="13" y="13" width="344" height="424" rx="17" fill="none" stroke="#E3E7F0" stroke-width="2"/><circle cx="185" cy="78" r="51.5" fill="none" stroke="#D5DAE6" stroke-width="3"/><g font-family="Inter,sans-serif" text-anchor="middle" fill="#0B0E1A" font-weight="900" font-size="44"><text x="185" y="194">DO NOT</text><text x="185" y="242">DISTURB</text></g><text x="185" y="342" text-anchor="middle" font-family="Quickie,Impact,sans-serif" font-size="70" fill="#4C76FF">QUICKIE</text><text x="187" y="396" text-anchor="middle" font-family="Inter,sans-serif" font-weight="800" font-size="26" fill="#FF3B6B" letter-spacing="4">IN PROGRESS</text></svg></div><svg class="obesek__k" viewBox="0 0 80 80"><circle cx="40" cy="40" r="37" fill="#0B0E1A" stroke="#1B2140" stroke-width="3"/><circle cx="40" cy="40" r="26" fill="#232C5A"/><path d="M20 32A22 22 0 0 1 34 20" fill="none" stroke="#fff" stroke-opacity=".7" stroke-width="4" stroke-linecap="round"/></svg></div>
+    <div class="tel" aria-hidden="true">
+<svg class="tel__b" viewBox="-6 284 252 302" aria-hidden="true"><defs><linearGradient id="y2Lid" x1="0" y1="0" x2="0" y2="268" gradientUnits="userSpaceOnUse">
+        <stop offset="0" stop-color="#8FA9FF"/>
+        <stop offset="0.45" stop-color="#4C76FF"/>
+        <stop offset="1" stop-color="#3A62EE"/>
+      </linearGradient>
+      <linearGradient id="y2Base" x1="0" y1="290" x2="0" y2="580" gradientUnits="userSpaceOnUse">
+        <stop offset="0" stop-color="#7E9BFF"/>
+        <stop offset="0.4" stop-color="#4C76FF"/>
+        <stop offset="1" stop-color="#3558D6"/>
+      </linearGradient>
+      <linearGradient id="y2Lcd" x1="0" y1="48" x2="0" y2="228" gradientUnits="userSpaceOnUse">
+        <stop offset="0" stop-color="#E6EEFF"/>
+        <stop offset="1" stop-color="#B9CCFF"/>
+      </linearGradient>
+    </defs><rect x="0" y="290" width="240" height="290" rx="40" fill="url(#y2Base)" stroke="#0B0E1A" stroke-width="4"/><rect x="14" y="308" width="9" height="250" rx="4.5" fill="#FFFFFF" fill-opacity="0.35"/><rect x="32" y="330" width="52" height="24" rx="12" fill="#FFFFFF" stroke="#0B0E1A" stroke-width="3"/><rect x="156" y="330" width="52" height="24" rx="12" fill="#FFFFFF" stroke="#0B0E1A" stroke-width="3"/><circle cx="120" cy="342" r="26" fill="#FFFFFF" stroke="#0B0E1A" stroke-width="3"/><circle cx="120" cy="342" r="9" fill="#FF3B6B" stroke="#0B0E1A" stroke-width="2"/><rect x="28" y="384" width="56" height="34" rx="17" fill="#FFFFFF" stroke="#0B0E1A" stroke-width="3"/><text x="56" y="407.5" text-anchor="middle" font-family="Inter,sans-serif" font-weight="800" font-size="18" fill="#0B0E1A">1</text><rect x="92" y="384" width="56" height="34" rx="17" fill="#FFFFFF" stroke="#0B0E1A" stroke-width="3"/><text x="120" y="407.5" text-anchor="middle" font-family="Inter,sans-serif" font-weight="800" font-size="18" fill="#0B0E1A">2</text><rect x="156" y="384" width="56" height="34" rx="17" fill="#FFFFFF" stroke="#0B0E1A" stroke-width="3"/><text x="184" y="407.5" text-anchor="middle" font-family="Inter,sans-serif" font-weight="800" font-size="18" fill="#0B0E1A">3</text><rect x="28" y="428" width="56" height="34" rx="17" fill="#FFFFFF" stroke="#0B0E1A" stroke-width="3"/><text x="56" y="451.5" text-anchor="middle" font-family="Inter,sans-serif" font-weight="800" font-size="18" fill="#0B0E1A">4</text><rect x="92" y="428" width="56" height="34" rx="17" fill="#FFFFFF" stroke="#0B0E1A" stroke-width="3"/><text x="120" y="451.5" text-anchor="middle" font-family="Inter,sans-serif" font-weight="800" font-size="18" fill="#0B0E1A">5</text><rect x="156" y="428" width="56" height="34" rx="17" fill="#FF3B6B" stroke="#0B0E1A" stroke-width="3"/><text x="184" y="451.5" text-anchor="middle" font-family="Inter,sans-serif" font-weight="800" font-size="18" fill="#FFFFFF">6</text><rect x="28" y="472" width="56" height="34" rx="17" fill="#FFFFFF" stroke="#0B0E1A" stroke-width="3"/><text x="56" y="495.5" text-anchor="middle" font-family="Inter,sans-serif" font-weight="800" font-size="18" fill="#0B0E1A">7</text><rect x="92" y="472" width="56" height="34" rx="17" fill="#FFFFFF" stroke="#0B0E1A" stroke-width="3"/><text x="120" y="495.5" text-anchor="middle" font-family="Inter,sans-serif" font-weight="800" font-size="18" fill="#0B0E1A">8</text><rect x="156" y="472" width="56" height="34" rx="17" fill="#FF3B6B" stroke="#0B0E1A" stroke-width="3"/><text x="184" y="495.5" text-anchor="middle" font-family="Inter,sans-serif" font-weight="800" font-size="18" fill="#FFFFFF">9</text><rect x="28" y="516" width="56" height="34" rx="17" fill="#FFFFFF" stroke="#0B0E1A" stroke-width="3"/><text x="56" y="539.5" text-anchor="middle" font-family="Inter,sans-serif" font-weight="800" font-size="18" fill="#0B0E1A">*</text><rect x="92" y="516" width="56" height="34" rx="17" fill="#FFFFFF" stroke="#0B0E1A" stroke-width="3"/><text x="120" y="539.5" text-anchor="middle" font-family="Inter,sans-serif" font-weight="800" font-size="18" fill="#0B0E1A">0</text><rect x="156" y="516" width="56" height="34" rx="17" fill="#FFFFFF" stroke="#0B0E1A" stroke-width="3"/><text x="184" y="539.5" text-anchor="middle" font-family="Inter,sans-serif" font-weight="800" font-size="18" fill="#0B0E1A">#</text><circle cx="120" cy="566" r="3" fill="#0B0E1A"/></svg>
+<span class="tel__p" aria-hidden="true"><svg class="tel__n" viewBox="-6 -44 252 316"><rect x="28" y="-38" width="24" height="52" rx="12" fill="#0B0E1A"/><rect x="34" y="-30" width="4" height="30" rx="2" fill="#FFFFFF" fill-opacity="0.35"/><rect x="0" y="0" width="240" height="268" rx="40" fill="url(#y2Lid)" stroke="#0B0E1A" stroke-width="4"/><rect x="14" y="20" width="9" height="226" rx="4.5" fill="#FFFFFF" fill-opacity="0.45"/><rect x="95" y="16" width="50" height="9" rx="4.5" fill="#0B0E1A"/><rect x="22" y="38" width="196" height="200" rx="18" fill="#0B0E1A"/><rect x="32" y="48" width="176" height="180" rx="10" fill="url(#y2Lcd)"/><rect x="42" y="66" width="4" height="4" fill="#13235E"/><rect x="48" y="63" width="4" height="7" fill="#13235E"/><rect x="54" y="60" width="4" height="10" fill="#13235E"/><rect x="60" y="57" width="4" height="13" fill="#13235E"/><text x="120" y="70" text-anchor="middle" font-family="VT323,monospace" font-size="18" fill="#13235E">23:47</text><rect x="172" y="59" width="22" height="11" rx="2" fill="none" stroke="#13235E" stroke-width="2"/><rect x="194" y="62" width="3" height="5" fill="#13235E"/><rect x="175" y="62" width="12" height="5" fill="#13235E"/><line x1="40" y1="78" x2="200" y2="78" stroke="#13235E" stroke-opacity="0.35" stroke-width="1.5"/><rect x="60" y="88" width="20" height="14" rx="2" fill="none" stroke="#13235E" stroke-width="2"/><path d="M61 89 L70 96 L79 89" fill="none" stroke="#13235E" stroke-width="2" stroke-linejoin="round"/><text x="86" y="101" font-family="VT323,monospace" font-size="18" fill="#13235E" class="lcd-n">1 NEW MESSAGE</text><text x="120" y="170" text-anchor="middle" font-family="VT323,monospace" font-size="64" fill="#13235E" class="lcd-u">u up?</text><text x="42" y="218" font-family="VT323,monospace" font-size="18" fill="#13235E">REPLY</text><text x="198" y="218" text-anchor="end" font-family="VT323,monospace" font-size="18" fill="#13235E">BACK</text></svg>
+<svg class="tel__z" viewBox="-6 -44 252 316"><rect x="0" y="0" width="240" height="268" rx="40" fill="url(#y2Lid)" stroke="#0B0E1A" stroke-width="4"/><rect x="60" y="40" width="120" height="62" rx="14" fill="#0B0E1A"/><rect x="68" y="48" width="104" height="46" rx="8" fill="#B9CCFF"/><text x="120" y="82" text-anchor="middle" font-family="VT323,monospace" font-size="36" fill="#13235E">23:47</text><image href="/stran/slike/logo-bel.svg" x="55" y="150" width="130" height="49"/></svg></span>
+<svg class="tel__t" viewBox="-6 256 252 44" aria-hidden="true"><rect x="20" y="262" width="200" height="32" rx="16" fill="#0B0E1A"/><line x1="36" y1="271" x2="204" y2="271" stroke="#3A4A80" stroke-width="3" stroke-linecap="round"/></svg></div>
+    <p class="quickie__opis">QUICKIE je naša serija zabav. Prva je bila 27. novembra 2026 v Popupu.</p>
+    <button class="gib" type="button" aria-label="Ustavi gibanje na strani" data-ustavi="Ustavi gibanje na strani" data-zazeni="Zaženi gibanje na strani"><svg viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path class="ip" d="M4 2h4v16H4zM12 2h4v16h-4z"/><path class="ig" d="M5 2l13 8-13 8z"/></svg></button>
+  </section>
+  <section class="list film" id="posnetek">
+    <video muted loop playsinline preload="none" data-lezece="/stran/video/lezece.mp4" data-pokoncno="/stran/video/pokoncno.mp4" aria-label="Posnetek z zabave QUICKIE: polna dvorana, neonske luči na stropu in osvetljena stena."></video>
+    <button class="film__g" type="button" aria-label="Ustavi posnetek" data-ustavi="Ustavi posnetek" data-predvajaj="Predvajaj posnetek"><svg viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path class="ip" d="M4 2h4v16H4zM12 2h4v16h-4z"/><path class="ig" d="M5 2l13 8-13 8z"/></svg></button>
+    <div class="film__v"><h2>Tako je bilo</h2><p>QUICKIE, 27. novembra 2026, Popup</p></div>
+  </section>
+</div>
+
+<section class="skriti">
+  <h2>Pripravljamo še tri dogodke, ki jih zaenkrat ne izdamo.</h2>
+  <div class="plakati" aria-hidden="true"><div class="plakat plakat--1"><canvas></canvas></div><div class="plakat plakat--2"><canvas></canvas></div><div class="plakat plakat--3"><canvas></canvas></div></div>
+</section>
+</main>
+
+<footer class="noga">
+  <div class="noga__stolpci">
+    <nav aria-labelledby="n-outly"><h2 id="n-outly">Outly</h2>
+      <a href="/dogodki" aria-current="page">Naši dogodki</a>
+      <a href="/#sodelovanja">Sodelovanja</a>
+      <a href="/nasa-ekipa">Ekipa</a></nav>
+    <nav aria-labelledby="n-vstopnice"><h2 id="n-vstopnice">Vstopnice</h2>
+      <a href="/app/">Odpri aplikacijo</a>
+      <a href="https://apps.apple.com/si/app/id6812742331">Aplikacija za iPhone</a>
+      <a href="/vstopnice">Kje je moja vstopnica?</a></nav>
+    <nav aria-labelledby="n-kontakt"><h2 id="n-kontakt">Kontakt</h2>
+      <a href="mailto:luka@outly.si">luka@outly.si</a>
+      <a href="tel:+38640650224">+386 40 650 224</a>
+      <a href="https://www.instagram.com/outly.si/">Instagram</a></nav>
+    <nav aria-labelledby="n-pravno"><h2 id="n-pravno">Pravno</h2>
+      <a href="/terms" hreflang="sl">Pogoji uporabe</a>
+      <a href="/privacy-app">Politika zasebnosti</a>
+      <a href="/support" hreflang="en">Podpora</a></nav>
+  </div>
+  <div class="noga__podjetje"><p>Outly upravlja podjetje NEXT DIMENSIONS, družba za marketing, d.o.o., Trebče 81, 3256 Bistrica ob Sotli. Vpisano v Poslovni register Slovenije, matična številka 7238274000, davčna številka 57469911. Podjetje ni zavezanec za DDV.</p><button class="gib" type="button" aria-label="Ustavi gibanje na strani" data-ustavi="Ustavi gibanje na strani" data-zazeni="Zaženi gibanje na strani"><svg viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path class="ip" d="M4 2h4v16H4zM12 2h4v16h-4z"/><path class="ig" d="M5 2l13 8-13 8z"/></svg></button></div>
+  <div class="noga__klub" aria-hidden="true"><svg class="klub" viewBox="0 0 440 250"><path d="M8 250V52H432V250" fill="#111732"/><rect x="0" y="40" width="440" height="14" fill="#34437F"/><path d="M118 82H410V216H118Z" fill="#0A0D18"/><path d="M30 250V146H88V250Z" fill="#DCE5FF"/><g stroke="#34437F" stroke-width="3" fill="none"><path d="M9.500 54V250M430.500 54V250"/><path d="M118 82H410V216H118Z"/><path d="M28.500 250V144.500H89.500V250"/></g></svg><canvas></canvas></div>
+</footer>
+
+
+<script type="application/json" id="besede">{"kupi":"Kupi vstopnico, {cena}","brezplacno":"Vzemi brezplačno vstopnico","poglej":"Poglej dogodek","opomba":"Kupiš v brskalniku, brez registracije. Vstopnico dobiš po e-⁠pošti.","opomba_brezplacno":"Vzameš jo v brskalniku, brez registracije. Pokaže se takoj, zato si jo shrani.","malo":"Na voljo je le še malo vstopnic.","razprodano":"Razprodano","kmalu":"Prodaja se začne {kdaj}.","zaprto":"Vstopnic trenutno ni v prodaji.","poteka":"Dogodek že poteka.","vec":"Vsi prihajajoči dogodki ({n})","dnevi":["nedelja","ponedeljek","torek","sreda","četrtek","petek","sobota"],"meseci":["januar","februar","marec","april","maj","junij","julij","avgust","september","oktober","november","december"],"meseci_rod":["januarja","februarja","marca","aprila","maja","junija","julija","avgusta","septembra","oktobra","novembra","decembra"]}</script>
+<script src="/stran/stran.js?v=23b5a93518"></script>
+<script src="/stran/klub.js?v=6f3dc33f72"></script>
+<script src="/stran/dogodek.js?v=6f9dda823c"></script>
+<script src="/stran/plakati.js?v=e5f43c69c9"></script>
+</body>
+</html>
