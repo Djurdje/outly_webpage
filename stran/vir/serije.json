@@ -1,0 +1,33 @@
+{
+ "serije": [
+  {
+   "ime": "QUICKIE",
+   "pot": "quickie",
+   "pisava": "quickie",
+   "plakat": "quickie-plakat",
+   "barve": { "ozadje": "#210102", "poudarek": "#C8102E", "globina": "#6B0A1B" },
+   "posnetek": { "lezece": "lezece", "pokoncno": "pokoncno" },
+   "en": {
+    "plakat_alt": "QUICKIE: It's Complicated poster",
+    "opis": "QUICKIE is Outly's party series in Ljubljana.",
+    "besedilo": "QUICKIE is our party series. The first one, For the First Time, was on 27 November 2026 at Popup in Ljubljana.",
+    "naslednja": "The next one is It's Complicated. We'll announce the date on Instagram.",
+    "film_h": "That night",
+    "film_pod": "QUICKIE, 27 November 2026, Popup",
+    "film_opis": "Footage from the QUICKIE party: a packed room, neon lights on the ceiling and a glowing wall."
+   },
+   "sl": {
+    "plakat_alt": "Plakat za QUICKIE: It's Complicated",
+    "opis": "QUICKIE je Outlyjeva serija zabav v Ljubljani.",
+    "besedilo": "QUICKIE je naša serija zabav. Prva, For the First Time, je bila 27. novembra 2026 v Popupu v Ljubljani.",
+    "naslednja": "Naslednja je It's Complicated. Datum bomo objavili na Instagramu.",
+    "film_h": "Tako je bilo",
+    "film_pod": "QUICKIE, 27. novembra 2026, Popup",
+    "film_opis": "Posnetek z zabave QUICKIE: polna dvorana, neonske luči na stropu in osvetljena stena."
+   }
+  },
+  { "skrita": 1 },
+  { "skrita": 2 },
+  { "skrita": 3 }
+ ]
+}

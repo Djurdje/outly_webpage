@@ -1,14 +1,4 @@
 <section class="nasl" id="naslednji">
   <p class="nasl__brez" data-ce="brez"><span data-brez="{{brez_besedilo}}">{{neznano_besedilo}}</span> <a href="{{povezave.instagram}}">@outly.si</a></p>
-  <article class="dog" data-ce="dogodek">
-    <p class="dog__dan" aria-hidden="true"><b data-d="dan"></b><span data-d="mesec"></span></p>
-    <div class="dog__kaj">
-      <h2><span class="dog__oznaka">{{brez_naslov}}<span class="sr">: </span></span><span class="dog__ime" data-d="ime"></span></h2>
-      <p class="dog__pod" data-d="podnaslov"></p>
-      <p class="dog__kdaj" data-d="kdaj"></p>
-      <p><span data-d="kje"></span><span class="dog__starost" data-d="starost"></span></p>
-    </div>
-    <div class="dog__nakup"><p class="dog__stanje" data-d="stanje"></p><a class="g" data-d="gumb" href="{{povezave.aplikacija}}"></a><p class="drobno" data-d="opomba"></p>
-      <a class="vec" data-d="vec" href="{{povezave.vsi_dogodki}}" hidden></a></div>
-  </article>
+  {{>dogodek}}
 </section>

@@ -1,5 +1,5 @@
-/* Gibanje na domaci strani in podstraneh: glava in meni, gumb za ustavitev, telefon in posnetek QUICKIE ter skupna zanka za risbe
-   (zemljevid.js, plakati.js, klub.js). Vse je dodatek: brez tega skripta so vsebina in povezave enake, gumbi, ki ga rabijo, pa skriti.
+/* Gibanje na domaci strani in podstraneh: glava in meni, gumb za ustavitev, posnetek QUICKIE ter skupna zanka za risbe
+   (zemljevid.js, plakati.js, prostor.js, klub.js). Vse je dodatek: brez tega skripta so vsebina in povezave enake, gumbi, ki ga rabijo, pa skriti.
    »?.« in preverbe: med objavo se za nekaj sekund stara stran lahko pomesa z novo kodo, ostalo mora delati naprej. */
 (() => {
   const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -29,10 +29,9 @@
   $$('.meni a').forEach(a => a.addEventListener('click', () => meni.close()));   // povezava lahko vodi na razdelek iste strani
   matchMedia('(min-width:1001px)').addEventListener('change', e => { if (e.matches && meni?.open) meni.close(); });
 
-  // telefon QUICKIE se odpre, ko pride na zaslon, in ob kliku
-  const telefon = $('.quickie .tel'); if (telefon) { if (!mir.matches) telefon.classList.add('zaprt'); telefon.addEventListener('click', () => telefon.classList.toggle('zaprt')); }
-  const vidnost = new IntersectionObserver(l => l.forEach(e => { const v = e.intersectionRatio > .5; e.target.classList.toggle('tu', v || mir.matches); if (e.target.classList.contains('quickie') && !mir.matches) telefon?.classList.toggle('zaprt', !v); }), { threshold: [0, .5, .51, .8] });
-  $$('.list').forEach(l => vidnost.observe(l));
+  // [data-tu]: razred .tu, ko je element na zaslonu (listek se odtrga, ekipa poskakuje)
+  const vidnost = new IntersectionObserver(l => l.forEach(e => e.target.classList.toggle('tu', e.intersectionRatio > .35 || mir.matches)), { threshold: [0, .34, .36, .6] });
+  $$('[data-tu]').forEach(l => vidnost.observe(l));
 
   // pravi posnetek: nalozi se sele, ko je blizu, in tece samo, ko se vidi (ne pri varcevanju s podatki ali manj gibanja)
   const film = $('.film'), fv = film && $('video', film), fg = film && $('.film__g', film), hoceSam = !(mir.matches || (navigator.connection && navigator.connection.saveData)); let fRocno = null, fVid = null, fCel = false;

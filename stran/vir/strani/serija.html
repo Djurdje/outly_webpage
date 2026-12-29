@@ -1,0 +1,24 @@
+<section class="uvodna">
+  <div class="uvodna__v">
+    <h1 data-tu>{{serija_naslov}}</h1>
+    <div class="uvodna__b">
+      <p class="uvod">{{serija.besedilo}}</p>
+      <p class="uvod" data-ce="brez">{{serija_naslednja}}</p>
+    </div>
+  </div>
+  <img src="/stran/slike/{{serija.plakat}}-1086.webp" srcset="/stran/slike/{{serija.plakat}}-720.webp 720w, /stran/slike/{{serija.plakat}}-1086.webp 1086w" sizes="(max-width:900px) 100vw, 75svh" width="1086" height="1448" fetchpriority="high" alt="{{serija.plakat_alt}}">
+</section>
+
+<div id="naslednji">{{>dogodek}}</div>
+{{#posnetek}}
+
+<section class="bilo">
+  <div class="film" id="posnetek">
+    <video muted loop playsinline preload="none" data-lezece="/stran/video/{{serija.lezece}}.mp4" data-pokoncno="/stran/video/{{serija.pokoncno}}.mp4" aria-label="{{serija.film_opis}}"></video>
+    <button class="film__g" type="button" aria-label="{{film_ustavi}}" data-ustavi="{{film_ustavi}}" data-predvajaj="{{film_predvajaj}}"><svg viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path class="ip" d="M4 2h4v16H4zM12 2h4v16h-4z"/><path class="ig" d="M5 2l13 8-13 8z"/></svg></button>
+  </div>
+  <div class="bilo__v"><h2>{{serija.film_h}}</h2><p>{{serija.film_pod}}</p></div>
+</section>
+{{/posnetek}}
+
+<p class="konec"><a class="g g--velik" href="{{povezave.aplikacija}}">{{odpri_app}}</a></p>

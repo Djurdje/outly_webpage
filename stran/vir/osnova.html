@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <!-- GENERIRANO: ne urejaj rocno. Vir je stran/vir/ (osnova.html, strani/, besedilo.json, deli/), zgradi: node stran/vir/zgradi.mjs -->
-<html lang="{{lang}}"{{#dogodek}} data-stanje="neznano"{{/dogodek}}>
+<html lang="{{lang}}"{{#dogodek}} data-stanje="neznano"{{/dogodek}}{{#serija}} data-serija="{{serija.ime}}"{{/serija}}>
 <head>
   <meta charset="utf-8">
   <!-- Vrstni red treh skriptov mora ostati: apex.js (www -> brez www), vstop.js (globoke povezave /app/...), vhod.js (stare povezave -> /about). -->
@@ -11,9 +11,9 @@
   <title>{{naslov}}</title>
   <meta name="description" content="{{opis}}">
   <link rel="canonical" href="https://outly.si{{pot}}">
-  <link rel="alternate" hreflang="sl" href="https://outly.si{{pot_sl}}">
   <link rel="alternate" hreflang="en" href="https://outly.si{{pot_en}}">
-  <link rel="alternate" hreflang="x-default" href="https://outly.si{{pot_sl}}">
+  <link rel="alternate" hreflang="sl" href="https://outly.si{{pot_sl}}">
+  <link rel="alternate" hreflang="x-default" href="https://outly.si{{pot_en}}">
   <link rel="icon" href="/favicon.ico" sizes="any">
   <link rel="icon" type="image/png" sizes="32x32" href="/assets/icon-32.png">
   <link rel="icon" type="image/png" sizes="192x192" href="/assets/icon-192.png">
@@ -32,11 +32,18 @@
   <meta property="og:locale" content="{{og_jezik}}">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="preload" href="/assets/fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+{{#pisava_q}}
+  <link rel="preload" href="/stran/pisave/quickie.woff2" as="font" type="font/woff2" crossorigin>
+{{/pisava_q}}
+  <link rel="preload" href="/stran/pisave/big-shoulders-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
 {{#dogodek}}
   <!-- Seznam prihajajocih dogodkov Outly (club_id 6); isti naslov prebere stran/dogodek.js. -->
   <link rel="preload" id="vir-dogodkov" href="https://outly-backend-roy3.onrender.com/events?clubId=6&amp;upcoming=true&amp;lite=true" as="fetch" crossorigin>
 {{/dogodek}}
   <link rel="stylesheet" href="/stran/slog.css">
+{{#serija}}
+  <link rel="stylesheet" href="/stran/serije.css">
+{{/serija}}
 </head>
 <body class="s-{{stran}}">
 <a class="preskoci" href="#vsebina">{{preskoci}}</a>
@@ -44,11 +51,11 @@
 <header class="glava">
   <a class="glava__logo" href="{{pot.domov}}"{{tu.domov}}><img src="/stran/slike/logo-bel.svg" alt="Outly" width="130" height="49"></a>
   <nav class="glava__nav" aria-label="{{meni}}">
-    <a href="{{pot.dogodki}}"{{tu.dogodki}}>{{dogodki_h}}</a>
+    <a href="{{pot.domov}}#events">{{dogodki_h}}</a>
     <a href="{{pot.domov}}#sodelovanja">{{sod_h}}</a>
     <a href="{{pot.ekipa}}"{{tu.ekipa}}>{{ekipa_h}}</a>
     <a href="{{pot.vstopnice}}"{{tu.vstopnice}}>{{meni_vst}}</a>
-    <a href="{{drugi_href}}" hreflang="{{drugi}}" lang="{{drugi}}" aria-label="{{jezik_aria}}">{{jezik}}</a>
+    <a class="glava__jezik" href="{{drugi_href}}" hreflang="{{drugi}}" lang="{{drugi}}" aria-label="{{jezik_aria}}">{{jezik}}</a>
   </nav>
   <a class="g g--glava" href="{{povezave.aplikacija}}">{{odpri_app}}</a>
   <button class="glava__meni" type="button" aria-haspopup="dialog">{{meni}}</button>
@@ -57,7 +64,7 @@
 <dialog class="meni" aria-label="{{meni}}">
   <button class="meni__zapri" type="button">{{zapri}}</button>
   <nav class="meni__seznam" aria-label="{{meni}}">
-    <a href="{{pot.dogodki}}"{{tu.dogodki}}>{{dogodki_h}}</a>
+    <a href="{{pot.domov}}#events">{{dogodki_h}}</a>
     <a href="{{pot.domov}}#sodelovanja">{{sod_h}}</a>
     <a href="{{pot.ekipa}}"{{tu.ekipa}}>{{ekipa_h}}</a>
     <a href="{{pot.vstopnice}}"{{tu.vstopnice}}>{{meni_vst}}</a>
@@ -72,7 +79,7 @@
 <footer class="noga">
   <div class="noga__stolpci">
     <nav aria-labelledby="n-outly"><h2 id="n-outly">Outly</h2>
-      <a href="{{pot.dogodki}}"{{tu.dogodki}}>{{dogodki_h}}</a>
+      <a href="{{pot.domov}}#events">{{dogodki_h}}</a>
       <a href="{{pot.domov}}#sodelovanja">{{sod_h}}</a>
       <a href="{{pot.ekipa}}"{{tu.ekipa}}>{{ekipa_h}}</a></nav>
     <nav aria-labelledby="n-vstopnice"><h2 id="n-vstopnice">{{noga_vstopnice}}</h2>

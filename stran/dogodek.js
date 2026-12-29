@@ -1,9 +1,10 @@
-/* Naslednji dogodek Outly na domaci strani in na strani Nasi dogodki (stran/vir/deli/naslednji.html). Prebere javni seznam dogodkov (isti
+/* Naslednji dogodek Outly na domaci strani in na strani serije (stran/vir/deli/dogodek.html). Prebere javni seznam dogodkov (isti
    backend kot aplikacija, naslov je v <link id="vir-dogodkov">) in ga vpise pod prvi zaslon. Kupi se v aplikaciji (/app/event/ID), tu ni prijave ne placila.
    Stanje strani je v <html data-stanje>: "neznano" (se ni podatkov, izpad ali brez JS), "brez" (nic ni objavljeno), "dogodek".
    Kaj je naprodaj in ali dogodek tece, pove streznik (on_sale, lifecycle): ura naprave je lahko napacna. Z njo merimo samo, kaj je minilo OD branja.
    Besedilo iz podatkov gre na stran SAMO prek textContent, povezava samo iz stevilke dogodka. */
 (() => {
+  const SERIJA = (document.documentElement.dataset.serija || "").toLowerCase();   // na strani serije samo njeni dogodki (ime je v naslovu dogodka)
   const KLUB = 6, STARO = 5 * 60e3;   // klub 6 = uradni profil Outly
   const k = document.documentElement, sl = k.lang !== "en", B = JSON.parse(document.getElementById("besede").textContent), vir = document.getElementById("vir-dogodkov").href;
   const vsi = ime => [...document.querySelectorAll(`[data-d="${ime}"]`)];
@@ -53,7 +54,7 @@
     const zacetek = cas(e.start_at), p = opisProdaje(e, zacetek), naslov = String(e.title).trim(), m = naslov.match(/^(.+?)(?:\s+[–—|-]\s+|:\s+)(.+)$/), pod = m ? m[2] : "";
     vpisiIme(m ? m[1] : naslov); vpisi("podnaslov", pod); vpisi("dan", String(zacetek.dan)); vpisi("mesec", B.meseci[zacetek.mesec]); vpisi("kdaj", kdaj(zacetek)); vpisi("stanje", p.stanje); vpisi("gumb", p.gumb || B.poglej); vpisi("opomba", p.opomba || "");
     vpisi("kje", [e.venue_club_name || e.venue_name, e.venue_address, e.venue_city].map(x => String(x || "").trim()).filter((x, i, a) => x && x !== "-" && a.indexOf(x) === i).join(", "));
-    vpisi("starost", e.min_age > 0 ? e.min_age + "+" : ""); vpisi("vec", dogodki.length > 1 ? z(B.vec, { n: dogodki.length }) : "");
+    vpisi("starost", e.min_age > 0 ? e.min_age + "+" : ""); vpisi("vec", dogodki.length > 1 && !SERIJA ? z(B.vec, { n: dogodki.length }) : "");
     vsi("gumb").forEach(a => { a.href = "/app/event/" + e.id; a.classList.toggle("g--obroba", !p.gumb); });   // moder je samo nakup
     stanje("dogodek");
   };
@@ -71,7 +72,7 @@
     try {
       const r = await fetch(vir, { signal: c.signal }); if (!r.ok) throw Error(r.status);
       const d = await r.json(); if (!Array.isArray(d)) throw Error("oblika");
-      zadnji = d.filter(e => e && Number.isInteger(e.id) && e.club_id === KLUB && e.is_demo !== true && e.lifecycle !== "ended" && cas(e.start_at) && String(e.title || "").trim()).sort((a, b) => new Date(a.start_at) - new Date(b.start_at) || a.id - b.id);
+      zadnji = d.filter(e => e && Number.isInteger(e.id) && e.club_id === KLUB && e.is_demo !== true && e.lifecycle !== "ended" && cas(e.start_at) && String(e.title || "").trim() && String(e.title).toLowerCase().includes(SERIJA)).sort((a, b) => new Date(a.start_at) - new Date(b.start_at) || a.id - b.id);
       prebrano = Date.now(); poskus = 0; pokazi(true); nacrtuj(doMeje());
     } catch { nacrtuj([3000, 12000][poskus++] || STARO); } finally { clearTimeout(t); bere = false; }
   };
