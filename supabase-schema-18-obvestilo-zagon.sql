@@ -39,7 +39,8 @@
 -- ---------------------------------------------------------------------
 --  NAVODILA ZA MARTINA (po vrstnem redu)
 -- ---------------------------------------------------------------------
---  PRED VSEM: outly.si mora biti že spletna aplikacija (gumb »Open in browser« vodi na https://outly.si), iOS aplikacija pa v App Storu
+--  PRED VSEM: gumb »Open in browser« vodi na https://outly.si/app/ (28. 12. 2026: koren outly.si je spletna stran, aplikacija je na /app;
+--  prej je vodil na https://outly.si, drugo besedilo je nespremenjeno), iOS aplikacija pa mora biti v App Storu
 --  (gumb »Download the app« vodi na https://apps.apple.com/si/app/outly-nightlife/id6812742331).
 --
 --  (a) Požene to datoteko (Run). Je idempotentna, lahko jo pogoniš še enkrat.
@@ -141,11 +142,11 @@ begin
           <a href="https://apps.apple.com/si/app/outly-nightlife/id6812742331" style="display:inline-block;background:#4C76FF;color:#ffffff;text-decoration:none;font:700 15px/1 Inter,Helvetica,Arial,sans-serif;padding:16px 30px;border-radius:14px;">Download the app</a>
         </td></tr>
         <tr><td align="center" style="padding:10px 28px 8px;">
-          <a href="https://outly.si" style="display:inline-block;color:#b4b4b4;text-decoration:underline;font:600 14px/1 Inter,Helvetica,Arial,sans-serif;padding:10px 12px;">Open in browser</a>
+          <a href="https://outly.si/app/" style="display:inline-block;color:#b4b4b4;text-decoration:underline;font:600 14px/1 Inter,Helvetica,Arial,sans-serif;padding:10px 12px;">Open in browser</a>
         </td></tr>
         <tr><td style="padding:14px 28px 0;">
           <p style="margin:0;font:400 15px/1.6 Inter,Helvetica,Arial,sans-serif;color:#b4b4b4;">
-            On Android or outside Slovenia? Use Outly in your browser at <a href="https://outly.si" style="color:#b4b4b4;text-decoration:underline;">outly.si</a>.
+            On Android or outside Slovenia? Use Outly in your browser at <a href="https://outly.si/app/" style="color:#b4b4b4;text-decoration:underline;">outly.si/app</a>.
           </p>
         </td></tr>
         <tr><td style="padding:22px 28px 8px;">
@@ -171,8 +172,8 @@ $wm$;
     'Outly is live.' || E'\n\n' ||
     'You joined the Outly waitlist - and the wait is over. Outly is now on the App Store for iPhone, and it also works right in your browser: discover events and clubs near you, see what''s on tonight and get your tickets in a few taps.' || E'\n\n' ||
     'Download the app: https://apps.apple.com/si/app/outly-nightlife/id6812742331' || E'\n' ||
-    'Open in browser: https://outly.si' || E'\n\n' ||
-    'On Android or outside Slovenia? Use Outly in your browser at outly.si (https://outly.si).' || E'\n\n' ||
+    'Open in browser: https://outly.si/app/' || E'\n\n' ||
+    'On Android or outside Slovenia? Use Outly in your browser at outly.si/app (https://outly.si/app/).' || E'\n\n' ||
     'New here? Create your account with the email you used for the waitlist. Already have one? Just sign in.' || E'\n\n' ||
     '--' || E'\n' ||
     'You received this because you confirmed your spot on the Outly waitlist - this is the launch email we promised. Don''t want emails from us? Reply to this email or write to luka@outly.si.' || E'\n' ||

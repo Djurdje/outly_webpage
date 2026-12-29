@@ -1,6 +1,7 @@
 /* Naslednji dogodek Outly na domaci strani. Prebere javni seznam dogodkov (isti backend kot aplikacija, naslov je v <link id="vir-dogodkov">)
    in ga vpise na prvi zaslon in na vstopnico. Kupi se v aplikaciji (/app/event/ID), tu ni prijave ne placila.
    Stanje strani je v <html data-stanje>: "neznano" (se ni podatkov, izpad ali brez JS), "brez" (nic ni objavljeno), "dogodek".
+   Kaj je naprodaj in ali dogodek tece, pove streznik (on_sale, lifecycle): ura naprave je lahko napacna. Z njo merimo samo, kaj je minilo OD branja.
    Besedilo iz podatkov gre na stran SAMO prek textContent, povezava samo iz stevilke dogodka. */
 (() => {
   const KLUB = 6, MEJA_CRK = 44, STARO = 5 * 60e3;   // klub 6 = uradni profil Outly
@@ -49,7 +50,7 @@
   const narisi = () => {
     if (k.dataset.stanje !== "dogodek" || !napis.clientWidth) return;
     const s = cisto(glavni), raztegni = crkeSo && s.length <= MEJA_CRK && ZNAKI.test(s), v = raztegni ? vrstice(s.split(" "), napis.clientWidth, napis.clientHeight || 250) : [s || glavni];
-    const kljuc = raztegni + v.join("|"); if (kljuc !== narisano) { narisano = kljuc; napis.classList.toggle("vst__napis--besedilo", !raztegni); napis.replaceChildren(...(raztegni ? v.map(vrsta) : v)); }
+    const kljuc = raztegni + v.join("|"); if (kljuc !== narisano) { narisano = kljuc; napis.classList.toggle("vst__napis--besedilo", !raztegni); napis.replaceChildren(...(raztegni ? v.map(vrsta) : v)); napis.parentNode.classList.toggle("vst__h--vec", !trak.hidden && (v.length > 1 || !raztegni)); }
     // predolg naslov ali znaki, ki jih Quickie nima: navadno besedilo, najdaljsa beseda gre v eno vrstico
     napis.style.fontSize = raztegni ? "" : Math.min(.115, .97 / Math.max(...v[0].split(" ").map(b => { const m = mere(b); return (m.l + m.r) / 400; }))) * napis.clientWidth + "px";
     trak.style.fontSize = ""; const prostor = napis.clientWidth * .94 / (trak.offsetWidth || 1); if (prostor < 1) trak.style.fontSize = parseFloat(getComputedStyle(trak).fontSize) * prostor + "px";
@@ -58,20 +59,25 @@
   let dan = null; const datum = () => { if (dan && crkeSo) vsi("datum").forEach(e => e.replaceChildren(...[String(dan.dan), B.meseci[dan.mesec].slice(0, 3).toUpperCase()].map(vrsta))); };
 
   /* ---------- stanja ---------- */
+  let prebrano = 0, zadnji = null;
+  const minilo = t => !!t && t.d > prebrano && t.d <= Date.now();
+  const konec = e => cas(e.end_at) || cas(+new Date(e.start_at) + 8 * 36e5);   // brez konca: 8 ur, enako kot backend (KONEC_DOGODKA)
   const opisProdaje = (e, zacetek) => {
-    const odprtje = cas(e.sales_open_at), poteka = e.lifecycle === "live" || zacetek.d <= Date.now() ? B.poteka : "";
+    const odprtje = cas(e.sales_open_at), zaprtje = cas(e.sales_close_at), poteka = e.lifecycle === "live" || minilo(zacetek) ? B.poteka : "";
+    const odprto = (e.on_sale !== false || minilo(odprtje)) && !minilo(zaprtje);
     if (e.availability === "sold_out") return { stanje: B.razprodano };
     if (e.ticket_price_cents == null) return { stanje: poteka };   // vstopnic ne prodajamo tu (na vratih ali drugje), pove stran dogodka
-    if (e.sales_paused !== true && odprtje && odprtje.d > Date.now()) return { stanje: z(B.kmalu, { kdaj: kdajKratko(odprtje) }) };
-    if (e.sales_paused === true || e.on_sale === false || e.payment_mode === "unavailable") return { stanje: B.zaprto };
-    return { nakup: true, stanje: [poteka, e.availability === "few_left" ? B.malo : ""].filter(Boolean).join(" "), gumb: e.ticket_price_cents === 0 ? B.brezplacno : z(B.kupi, { cena: cena(e.ticket_price_cents, e.currency) }) };
+    if (!odprto && e.sales_paused !== true && odprtje && !(zaprtje && zaprtje.d <= Date.now())) return { stanje: z(B.kmalu, { kdaj: kdajKratko(odprtje) }) };
+    if (!odprto || e.sales_paused === true || e.payment_mode === "unavailable") return { stanje: B.zaprto };
+    const zastonj = e.ticket_price_cents === 0;
+    return { opomba: zastonj ? B.opomba_brezplacno : B.opomba, stanje: [poteka, e.availability === "few_left" ? B.malo : ""].filter(Boolean).join(" "), gumb: zastonj ? B.brezplacno : z(B.kupi, { cena: cena(e.ticket_price_cents, e.currency) }) };
   };
-  const pokazi = seznam => {
-    const dogodki = seznam.filter(e => e && Number.isInteger(e.id) && e.club_id === KLUB && e.is_demo !== true && e.lifecycle !== "ended" && cas(e.start_at) && String(e.title || "").trim()).sort((a, b) => new Date(a.start_at) - new Date(b.start_at)), e = dogodki[0];
-    if (!e) { document.querySelectorAll("[data-brez]").forEach(x => { x.textContent = x.dataset.brez; }); return stanje("brez"); }
+  const pokazi = sveze => {
+    const dogodki = zadnji.filter(e => !minilo(konec(e))), e = dogodki[0];
+    if (!e) { if (sveze) document.querySelectorAll("[data-brez]").forEach(x => { x.textContent = x.dataset.brez; }); return stanje(sveze ? "brez" : "neznano"); }
     const zacetek = cas(e.start_at), p = opisProdaje(e, zacetek), naslov = String(e.title).trim(), m = naslov.match(/^(.+?)(?:\s+[–—|-]\s+|:\s+)(.+)$/), pod = m ? m[2] : "", kratek = pod.length <= 30;
     glavni = m ? m[1] : naslov; dan = zacetek; narisano = null;
-    vpisi("ime", naslov); vpisi("kdaj", kdaj(zacetek)); vpisi("stanje", p.stanje); vpisi("gumb", p.gumb || B.poglej); vpisi("opomba", p.nakup ? B.opomba : "");
+    vpisi("ime", naslov); vpisi("kdaj", kdaj(zacetek)); vpisi("stanje", p.stanje); vpisi("gumb", p.gumb || B.poglej); vpisi("opomba", p.opomba || "");
     vpisi("trak", kratek ? pod : ""); vpisi("podnaslov", kratek ? "" : pod);
     vpisi("kje", [e.venue_club_name || e.venue_name, e.venue_address, e.venue_city].map(x => String(x || "").trim()).filter((x, i, a) => x && x !== "-" && a.indexOf(x) === i).join(", "));
     vpisi("starost", e.min_age > 0 ? e.min_age + "+" : ""); vpisi("vec", dogodki.length > 1 ? z(B.vec, { n: dogodki.length }) : "");
@@ -80,17 +86,24 @@
   };
   const stanje = s => { k.dataset.stanje = s; k.classList.remove("caka"); document.dispatchEvent(new Event("outly-stanje")); };
 
-  /* ---------- branje: do 3 poskusi; ko se clovek vrne na odprto stran, znova (cena in zaloga se spreminjata) ---------- */
-  let prebrano = 0, bere = false;
-  const beri = async (poskus = 0) => {
+  /* ---------- branje: ob napaki se dvakrat; dokler je stran odprta in vidna, na 5 minut ter malo po zacetku in koncu prodaje in dogodka ---------- */
+  let bere = false, poskus = 0, ponovno = 0, opomnik = 0; const RAZMIK = Math.random() * 4000;   // odprte strani ne berejo vse v isti sekundi
+  const nacrtuj = cez => { ponovno = Date.now() + cez; clearTimeout(opomnik); opomnik = setTimeout(osvezi, cez); };
+  // streznik odgovor hrani 3 s, ura naprave pa lahko malo prehiteva: po vsaki meji beremo trikrat
+  const doMeje = () => Math.min(STARO, ...zadnji.flatMap(e => [cas(e.sales_open_at), cas(e.sales_close_at), cas(e.start_at), konec(e)]).filter(Boolean)
+    .flatMap(t => [5e3, 3e4, 12e4].map(x => +t.d + x + RAZMIK - Date.now())).filter(x => x > 0));
+  const beri = async () => {
     if (bere) return; bere = true; const c = new AbortController(), t = setTimeout(() => c.abort(), 9000);
     try {
       const r = await fetch(vir, { signal: c.signal }); if (!r.ok) throw Error(r.status);
-      const d = await r.json(); if (!Array.isArray(d)) throw Error("oblika"); pokazi(d); prebrano = Date.now();
-    } catch { if (poskus < 2) setTimeout(() => beri(poskus + 1), poskus ? 12000 : 3000); } finally { clearTimeout(t); bere = false; }
+      const d = await r.json(); if (!Array.isArray(d)) throw Error("oblika");
+      zadnji = d.filter(e => e && Number.isInteger(e.id) && e.club_id === KLUB && e.is_demo !== true && e.lifecycle !== "ended" && cas(e.start_at) && String(e.title || "").trim()).sort((a, b) => new Date(a.start_at) - new Date(b.start_at) || a.id - b.id);
+      prebrano = Date.now(); poskus = 0; pokazi(true); nacrtuj(doMeje());
+    } catch { nacrtuj([3000, 12000][poskus++] || STARO); } finally { clearTimeout(t); bere = false; }
   };
   setTimeout(() => k.classList.remove("caka"), 2500);
-  const osvezi = () => { if (document.visibilityState === "visible" && Date.now() - prebrano > STARO) beri(); };
+  // kar je medtem minilo, velja tudi brez omrezja; nato novi podatki, ce je cas zanje
+  const osvezi = () => { if (document.visibilityState !== "visible" || bere) return; if (zadnji) pokazi(false); if (Date.now() >= ponovno - 1000) beri(); };
   document.addEventListener("visibilitychange", osvezi); addEventListener("pageshow", e => { if (e.persisted) osvezi(); });
   new ResizeObserver(narisi).observe(napis); beri();
 })();

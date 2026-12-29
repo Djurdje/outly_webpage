@@ -71,7 +71,8 @@
   <canvas class="led" aria-hidden="true"></canvas>
   <h1 class="crke prvi__crke"><span class="sr">{{h1}}</span><span class="crke__v sir">{{vrste:@led_sir}}</span><span class="crke__v oz">{{vrste:@led_oz}}</span></h1>
   <div class="prvi__dno">
-    <div class="prvi__kdo"><p>{{prvi_pod}}</p><p class="drobno">{{posnetek_opomba}}</p></div>
+    <div class="prvi__kdo"><p>{{prvi_pod}}</p>
+      <div class="prvi__op"><button class="prvi__g" type="button" aria-label="{{gib_ustavi}}" data-ustavi="{{gib_ustavi}}" data-zazeni="{{gib_zazeni}}"><svg viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path class="ip" d="M4 2h4v16H4zM12 2h4v16h-4z"/><path class="ig" d="M5 2l13 8-13 8z"/></svg></button><p class="drobno">{{posnetek_opomba}}</p></div></div>
     <div class="prvi__nasl" data-ce="brez"><p><b>{{brez_naslov}}</b><br><span data-brez="{{brez_besedilo}}">{{neznano_besedilo}}</span></p><a class="g" href="#posnetek">{{film_gumb}}</a></div>
     <div class="prvi__nasl" data-ce="dogodek"><p><b data-d="ime"></b><br><span data-d="kdaj"></span><span class="stanje" data-d="stanje"></span></p><a class="g" data-d="gumb" href="{{povezave.aplikacija}}"></a></div>
   </div>

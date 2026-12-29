@@ -1,6 +1,6 @@
 # Cloudflare Pages: glave odgovorov. Blok /* velja za vse strani, spodaj dodatno /app (CSP, kamera) in predpomnjenje.
 
-# Vse strani (pregled 5. 10. 2026): outly.si se ne sme prikazati v tujem okvirju (clickjacking - na index.html sta
+# Vse strani (pregled 5. 10. 2026): outly.si se ne sme prikazati v tujem okvirju (clickjacking - na about.html sta
 # sprememba gesla in brisanje racuna); /app ima spodaj svoj polni CSP (Cloudflare ob vec ujemanjih ISTO glavo zdruzi
 # z vejico = dve politiki, obe veljata).
 # Pregled 17. 10. 2026: HSTS (samo outly.si - BREZ includeSubDomains/preload, poddomen ne poznamo), nosniff in

@@ -2,7 +2,7 @@
 // Raba (iz korena repozitorija, brez odvisnosti):
 //   node stran/vir/zgradi.mjs            zgradi obe strani
 //   node stran/vir/zgradi.mjs --preveri  samo preveri, da sta strani zgrajeni iz trenutnega vira (izhod 1 = nista)
-// Poženi po VSAKI spremembi v stran/ (tudi slog.css in *.js): Cloudflare kodo hrani do 4 h, zato ima vsaka datoteka v HTML oznako ?v=.
+// Poženi po VSAKI spremembi v stran/ (tudi slog.css in *.js): Cloudflare kodo hrani do 4 h, zato imajo nase datoteke iz stran/ (*.js, *.css) v HTML oznako ?v=.
 //
 // Znacke v stran.html:  {{kljuc}} besedilo, {{povezave.x}} naslov, {{>del}} datoteka iz deli/, {{#sl}}...{{/sl}} samo za jezik,
 //   {{raz:@kljuc}} / {{vrste:@kljuc}} / {{odmev:BESEDA}} velike crke Quickie kot SVG (vrstice loci |), {{json:kljuc}} podatki za skript.
@@ -60,8 +60,8 @@ function zgradi(j) {
     if (!(k in b)) return napaka(`${j}: ni kljuca ${k}`);
     rabljeni.add(k); return varno(nedeljivo(b[k]));
   });
-  // »e-naslov« in »e-pošta« se ne prelomita za vezajem
-  t = t.replace(/(?<=>[^<]*)(?<![\p{L}-])e-(?:naslov|pošt)\p{L}*/gu, '<span class="nl">$&</span>');
+  // »e-naslov«, »e-pošta«, »PDF-ju« in »line-up« se ne prelomijo za vezajem
+  t = t.replace(/(?<=>[^<]*)(?<![\p{L}-])(?:e-(?:naslov|pošt)\p{L}*|PDF-\p{L}+|[Ll]ine-up)/gu, '<span class="nl">$&</span>');
   // podatki za skript (zadnji, da jih nic od zgoraj ne spremeni); U+2060 = »e-posta« se ne prelomi za vezajem
   t = t.replace(/\{\{json:([a-z_]+)\}\}/g, (_, k) => { rabljeni.add(k); return JSON.stringify(b[k]).replace(/\be-(?=naslov|pošt)/g, "e-\u2060").replace(/</g, "\\u003c"); });
   // oznaka razlicice na nasi kodi
@@ -69,6 +69,11 @@ function zgradi(j) {
   const ostanek = t.match(/.{0,40}\{\{.{0,60}/); if (ostanek) napaka(`${j}: ostala je znacka: ${ostanek[0]}`);
   for (const m of t.matchAll(/<script type="application\/(?:ld\+)?json"[^>]*>([\s\S]*?)<\/script>/g)) try { JSON.parse(m[1]); } catch (e) { napaka(`${j}: pokvarjen JSON v strani: ${e.message}`); }
   if (/ style="|<style|<script>|\son[a-z]+="/.test(t)) napaka(`${j}: vgrajen slog ali skript (CSP v _headers ga ustavi)`);
+  // naslovi morajo biti absolutni: relativna pot bi na /en vrnila domaco stran namesto slike
+  for (const [, n] of t.matchAll(/\s(?:src|href|poster|data-lezece|data-pokoncno)="([^"]*)"/g)) {
+    if (!/^(?:\/|#|https:\/\/|mailto:|tel:)/.test(n)) napaka(`${j}: relativen naslov ${n}`);
+    else if (/^\/(?:stran|assets|webapp)\//.test(n) && !existsSync(koren + n.slice(1).split("?")[0])) napaka(`${j}: ni datoteke ${n}`);
+  }
   return t;
 }
 

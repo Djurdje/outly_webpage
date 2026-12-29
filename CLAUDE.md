@@ -67,9 +67,11 @@ ekipa/                                DELOVNI PROSTOR EKIPE (ekipa.outly.si): sa
 ## Domaca stran (/ in /en) - posebna pravila
 
 - Odlocitev (Martin, 28. 12. 2026): **outly.si je navadna spletna stran** (Outly organizira dogodke), aplikacija ostane na `outly.si/app`, brez nove
-  domene. `/about` ostane dosegljiv (waitlist, povratek iz potrditvenih mailov), a nanj ne kaze nobena povezava.
+  domene. `/about` ostane dosegljiv (waitlist, povratek iz potrditvenih mailov), a z domace strani nanj ni povezave (`support.html`,
+  `Creator.html`, `confirm.html` in /app jo se imajo).
 - `index.html` in `en.html` sta zgrajena: besedilo v `stran/vir/besedilo.json` (oba jezika, isti kljuci), zgradba v `stran/vir/stran.html`. Po **vsaki**
-  spremembi v `stran/` pozeni `node stran/vir/zgradi.mjs` (oznaka `?v=`, ker Cloudflare kodo hrani do 4 h); preverba: `--preveri`. Slike, posnetki in
+  spremembi v `stran/` pozeni `node stran/vir/zgradi.mjs` (oznaka `?v=`, ker Cloudflare kodo hrani do 4 h); preverba: `--preveri`, nato
+  test `node stran/vir/test.mjs` (~1 min: stari vhodi, stanja dogodka, cas, gumbi, LED). Slike, posnetki in
   pisave oznake nimajo: spremenjena datoteka = novo ime. Nova velika beseda: `python3 stran/vir/crke.py "BESEDA"` (paketi so v glavi datoteke).
 - Trije skripti v `<head>` v tem vrstnem redu: `webapp/apex.js`, `webapp/vstop.js`, `stran/vhod.js`. **Nov razdelek z `id` dopisi v `RAZDELKI` v
   `stran/vhod.js`**, sicer gre povezava nanj na `/about`. Povratek iz mailov (`#access_token`, `#error`), `?ref=` in stari `#hash` gredo na `/about`.

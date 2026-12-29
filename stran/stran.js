@@ -1,10 +1,10 @@
 /* Gibanje na domaci strani: glava in meni, LED napisi (led.js), vstopnica iz reze, posnetek, zemljevid. Vse je dodatek: brez tega skripta so
-   vsebina, povezave in gumbi na strani enaki. Naslednji dogodek vpise dogodek.js. */
+   vsebina in povezave na strani enake, gumbi, ki ga rabijo (Meni, ustavitev gibanja in posnetka), pa skriti. Naslednji dogodek vpise dogodek.js. */
 (() => {
   const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
-  const k = document.documentElement, mir = matchMedia('(prefers-reduced-motion: reduce)'), omeji = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+  const k = document.documentElement, mir = matchMedia('(prefers-reduced-motion: reduce)'), nizko = matchMedia('(max-height:559px)'), omeji = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
   const Led = (...a) => window.LedStena ? window.LedStena(...a) : Promise.resolve(null); // stran dela tudi brez LED
-  k.classList.add('zivo');
+  k.classList.add('zivo'); let stoji = false;
 
   // glava in meni
   const glava = $('.glava'), meni = $('.meni'); let prejY = 0;
@@ -33,7 +33,7 @@
   }
 
   const kaj = $('.kaj'), deli = $$('.kaj__deli li'), kajVr = $$('.kaj__crke .raz'); let del = -1, kajLed = null;
-  const kajKorak = () => { const r = kaj.getBoundingClientRect(), p = omeji(-r.top / Math.max(1, r.height - innerHeight)), d = mir.matches || r.height < innerHeight * 1.5 ? 9 : Math.min(4, Math.floor(p * 4.5)); if (d === del) return; del = d; const ozko = getComputedStyle(deli[0]).gridRowStart === '1'; deli.forEach((l, i) => l.classList.toggle('tu', i === Math.min(d, 3) || (d > 3 && !ozko))); kajVr.forEach((l, i) => { l.classList.toggle('gori', i <= d); l.classList.toggle('zdaj', i === d); }); if (kajLed) for (let i = 0; i < 4; i++) { kajLed.cilj[i] = d > 3 ? 1 : i === d ? 2.3 : .62; kajLed.lucC[i] = i <= d ? 1 : 0; } };
+  const kajKorak = () => { const r = kaj.getBoundingClientRect(), p = omeji(-r.top / Math.max(1, r.height - innerHeight)), d = mir.matches || nizko.matches ? 9 : Math.min(4, Math.floor(p * 4.5)); if (d === del) return; del = d; const ozko = getComputedStyle(deli[0]).gridRowStart === '1'; deli.forEach((l, i) => l.classList.toggle('tu', i === Math.min(d, 3) || (d > 3 && !ozko))); kajVr.forEach((l, i) => { l.classList.toggle('gori', i <= d); l.classList.toggle('zdaj', i === d); }); if (kajLed) for (let i = 0; i < 4; i++) { kajLed.cilj[i] = d > 3 ? 1 : i === d ? 2.3 : .62; kajLed.lucC[i] = i <= d ? 1 : 0; } if (stoji) window.LedStena?.ustavi(true); };
   { const cv = $('.led', kaj), v = () => $('.crke__v', kaj); Led(cv, { okno: okno(cv, v, [5, 7]), vrste: () => poti(v()), programi: [1, 2, 3, 4], ozadje: 0, mirniCas: 1 }).then(s => { if (!s) return; kajLed = s; kaj.classList.add('sveti'); s.luc = [0, 0, 0, 0]; del = -1; kajKorak(); if (mir.matches) { s.luc = [1, 1, 1, 1]; s.risi(); } }); }
 
   { // noga: logotip
@@ -63,6 +63,9 @@
   fv.addEventListener('error', async () => { if (fCel || !fv.src) return; fCel = true; try { const r = await fetch(fv.src); if (!r.ok) return; fv.src = URL.createObjectURL(await r.blob()); if (fVid && fHoce()) fv.play().catch(() => { }); } catch { /* ostane slika */ } });
   fv.addEventListener('playing', () => film.classList.add('tece')); fg.addEventListener('click', () => { fRocno = !fHoce(); filmNastavi(); });
 
+  // gumb na prvem zaslonu ustavi vse, kar se giblje samo: LED, risbe, posnetek in zemljevid
+  const gib = $('.prvi__g'); gib.addEventListener('click', () => { stoji = !stoji; k.classList.toggle('miruje', stoji); gib.setAttribute('aria-label', stoji ? gib.dataset.zazeni : gib.dataset.ustavi); window.LedStena?.ustavi(stoji); fRocno = stoji ? false : null; filmNastavi(); if (partV && !stoji) partZazeni(); });
+
   // zemljevid: ljudje pridejo po cestah do enega prostora
   const part = $('.part'), karta = $('.part__karta'), pcv = $('canvas', karta), px = pcv.getContext('2d'), SRED = [880, 700];
   const ceste = $$('.cesta', karta).slice(0, 9).map(c => { const L = c.getTotalLength(); return Array.from({ length: 91 }, (_, i) => { const q = c.getPointAtLength(L * (1 - i / 90)); return [q.x, q.y]; }).concat([SRED]); });
@@ -79,14 +82,14 @@
       const [sx, sy] = naZaslon([x, y]), vid = omeji(q * 12) * omeji((CIK - q) * 9); px.fillStyle = '#4C76FF'; px.globalAlpha = .20 * vid; px.beginPath(); px.arc(sx, sy, r * 3.1, 0, 7); px.fill(); px.fillStyle = l.m ? '#FFFFFF' : '#A9BDFF'; px.globalAlpha = vid; px.beginPath(); px.arc(sx, sy, r, 0, 7); px.fill();
     }
   };
-  let pz = 0, pr = 0; const partZanka = t => { if (!partV || document.hidden || mir.matches) return; partRisi(Math.min(.05, Math.max(0, (t - pz) / 1000))); pz = t; pr = requestAnimationFrame(partZanka); };
+  let pz = 0, pr = 0; const partZanka = t => { if (!partV || stoji || document.hidden || mir.matches) return; partRisi(Math.min(.05, Math.max(0, (t - pz) / 1000))); pz = t; pr = requestAnimationFrame(partZanka); };
   const partZazeni = () => { cancelAnimationFrame(pr); pz = performance.now(); pr = requestAnimationFrame(partZanka); };
   new IntersectionObserver(([e]) => { const p = partV; partV = e.isIntersecting; if (mir.matches) { partP = 1; partRisi(0); } else if (partV && !p) partZazeni(); }).observe(part);
   document.addEventListener('visibilitychange', () => { if (!document.hidden && partV && !mir.matches) partZazeni(); });
   mir.addEventListener('change', () => { del = -1; fVid = null; if (mir.matches) { partP = 1; partRisi(0); } else if (partV) partZazeni(); osvezi(); });
 
   // drsenje
-  const prvi = $('.prvi'); let caka = false; const osvezi = () => { caka = false; const y = scrollY, d = y - prejY; if (Math.abs(d) > 6) { glava.classList.toggle('skrij', sidro || (d > 0 && y > 90)); prejY = y; } glava.classList.toggle('dol', y > innerHeight * .75); const zas = omeji(y / innerHeight); prvi.style.setProperty('--zas', mir.matches ? 0 : zas.toFixed(3)); prvi.classList.toggle('umik', !mir.matches && zas > .34); vstKorak(); kajKorak(); filmKorak(); const r = part.getBoundingClientRect(); partP = omeji((innerHeight - r.top) / innerHeight); };
+  const prvi = $('.prvi'); let caka = false; const osvezi = () => { caka = false; const y = scrollY, d = y - prejY; if (Math.abs(d) > 6) { glava.classList.toggle('skrij', sidro || (d > 0 && y > 90)); prejY = y; } glava.classList.toggle('dol', y > innerHeight * .75); const zas = omeji(y / innerHeight); prvi.style.setProperty('--zas', mir.matches ? 0 : zas.toFixed(3)); prvi.classList.toggle('umik', zas > (mir.matches ? .6 : .34)); vstKorak(); kajKorak(); filmKorak(); const r = part.getBoundingClientRect(); partP = omeji((innerHeight - r.top) / innerHeight); };
   addEventListener('scroll', () => { if (!caka) { caka = true; requestAnimationFrame(osvezi); } }, { passive: true });
   new ResizeObserver(partMeri).observe(karta); addEventListener('resize', osvezi); document.addEventListener('outly-stanje', osvezi); partMeri(); osvezi();
 })();

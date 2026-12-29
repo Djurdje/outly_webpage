@@ -45,7 +45,7 @@ void main(){
 }`;
   const ATLAS = { src: '/stran/slike/posnetek.webp', st: 12, vr: 7, n: 84, fps: 12, w: 150, h: 267 };
   const miruj = matchMedia('(prefers-reduced-motion: reduce)');
-  const stene = []; let tece = false, slika = null;
+  const stene = []; let tece = false, stoji = false, slika = null;
   const slikaPripravljena = new Promise((d, n) => { const i = new Image(); i.decoding = 'async'; i.crossOrigin = 'anonymous'; i.onload = () => d(slika = i); i.onerror = n; i.src = ATLAS.src; }); slikaPripravljena.catch(() => { });
 
   function Led(cv, moz) {
@@ -93,18 +93,23 @@ void main(){
     };
     cv.addEventListener('webglcontextlost', e => { e.preventDefault(); s.mrtva = true; cv.closest('[data-led]')?.classList.remove('sveti'); });
     cv.addEventListener('webglcontextrestored', () => { try { pripravi(); } catch { return; } s.mrtva = false; kljuc = ''; cv.width = 1; s.meri(); cv.closest('[data-led]')?.classList.add('sveti'); zazeni(); });
-    new ResizeObserver(() => s.meri()).observe(cv); new IntersectionObserver(([e]) => { s.vidna = e.isIntersecting; zazeni(); }, { rootMargin: '80px' }).observe(cv);
+    // opazujemo tudi crke: ko se besedilo pod njimi podaljsa (podatki o dogodku), se premaknejo, platno pa ostane enako veliko
+    const mere = new ResizeObserver(() => s.meri()); [cv, ...cv.closest('[data-led]').querySelectorAll('.crke,.noga__logo')].forEach(e => mere.observe(e));
+    new IntersectionObserver(([e]) => { s.vidna = e.isIntersecting; zazeni(); }, { rootMargin: '80px' }).observe(cv);
     stene.push(s); s.meri(); return s;
   }
 
   let prej = 0;
-  const zanka = t => { if (miruj.matches) { tece = false; return; } const dt = Math.min(.05, (t - prej) / 1000 || .016); prej = t; let dela = false; for (const s of stene) if (s.vidna && !s.mrtva) { dela = true; s.pred?.(t / 1000, dt); s.korak(dt); s.risi(); } if (dela && !document.hidden) requestAnimationFrame(zanka); else tece = false; };
-  const zazeni = () => { if (tece || miruj.matches || document.hidden) return; tece = true; prej = performance.now(); requestAnimationFrame(zanka); };
+  const zanka = t => { if (miruj.matches || stoji) { tece = false; return; } const dt = Math.min(.05, (t - prej) / 1000 || .016); prej = t; let dela = false; for (const s of stene) if (s.vidna && !s.mrtva) { dela = true; s.pred?.(t / 1000, dt); s.korak(dt); s.risi(); } if (dela && !document.hidden) requestAnimationFrame(zanka); else tece = false; };
+  const zazeni = () => { if (tece || stoji || miruj.matches || document.hidden) return; tece = true; prej = performance.now(); requestAnimationFrame(zanka); };
   document.addEventListener('visibilitychange', zazeni); miruj.addEventListener('change', zazeni);
 
   window.LedStena = async (cv, moz) => {
     try { await slikaPripravljena; } catch { return null; } let s = null;
     try { s = Led(cv, moz); } catch (e) { console.warn('LED-stena ne dela:', e.message); }
-    if (!s) return null; if (miruj.matches) { s.cas = moz.mirniCas ?? 0; s.val = 1; s.teze = s.cilj.slice(); s.luc = s.lucC.slice(); s.risi(); } zazeni(); return s;
+    if (!s) return null; if (miruj.matches) { s.cas = moz.mirniCas ?? 0; s.val = 1; s.teze = s.cilj.slice(); s.luc = s.lucC.slice(); s.risi(); } zazeni(); if (stoji) umiri(); return s;
   };
+  // ustavljeno: cas stoji, vrstice so takoj na svojem mestu
+  const umiri = () => stene.forEach(s => { if (s.mrtva || !s.w) return; s.teze = s.cilj.slice(); s.hitr.fill(0); s.luc = s.lucC.slice(); s.risi(); });
+  window.LedStena.ustavi = v => { stoji = v; if (v) umiri(); else zazeni(); };
 })();

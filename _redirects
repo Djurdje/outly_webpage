@@ -13,6 +13,7 @@
 # Spletna aplikacija (/app): vsak zaslon ima svoj URL (/app/event/12 ...), vse streze ena lupina.
 # Cilj mora biti /app/, NE /app/index.html: pravilo s ciljem index.html Cloudflare zavrze kot zanko (sam odreze "index.html"), zato
 # 29. 9. 2026 v produkciji ni delalo in je neznana pot dobila koren. webapp/vstop.js v index.html ostane kot varovalo.
+/app/index.html     /app/  301
 /app/*              /app/  200
 
 # Delovni prostor ekipe je locena stran (Pages projekt outly-ekipa, mapa ekipa/) na ekipa.outly.si s svojim CSP;

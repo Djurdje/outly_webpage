@@ -12,10 +12,13 @@
   var PRIJAVA = ["ref", "code", "token_hash", "error", "error_code", "error_description"];
   var p = location.pathname, h = location.hash.slice(1), q = new URLSearchParams(location.search);
   function pojdi(kam) { document.documentElement.hidden = true; location.replace(kam); }   // stran naj ne blisne pred preusmeritvijo
+  function staro(s) { return !!s && RAZDELKI.indexOf(s) < 0; }
 
   if (p.indexOf("/app/") === 0 && p !== "/app/") return;
-  if ((h && RAZDELKI.indexOf(h) < 0) || PRIJAVA.some(function (k) { return q.has(k); })) return pojdi("/about" + location.search + location.hash);
+  if (staro(h) || PRIJAVA.some(function (k) { return q.has(k); })) return pojdi("/about" + location.search + location.hash);
   try { if ((window.matchMedia && matchMedia("(display-mode: standalone)").matches) || navigator.standalone === true) return pojdi("/app/" + location.search); } catch (e) { /* brez */ }
   if (["/", "/index.html", "/en", "/en/", "/en.html"].indexOf(p) < 0) return pojdi("/" + location.search);
+  // ista povezava, vpisana v zavihek, kjer je stran ze odprta: brskalnik je ne nalozi znova (brez hidden: Nazaj lahko stran vrne iz spomina)
+  addEventListener("hashchange", function () { if (staro(location.hash.slice(1))) location.replace("/about" + location.search + location.hash); });
   document.documentElement.classList.add("caka");   // naslednji dogodek se pokaze, ko so podatki tu (stran/dogodek.js; slog.css ima varovalo)
 })();
