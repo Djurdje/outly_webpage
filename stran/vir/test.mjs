@@ -151,12 +151,22 @@ const led = (async () => {
   await p.click(".prvi__g"); const [n1, g1] = [await tece(), await gumb()]; await p.click(".prvi__g"); const [n2, g2] = [await tece(), await gumb()];
   ok("LED: gumb ustavi in spet zazene gibanje", n1 === 0 && n2 > 0 && /^Zaženi .*,paused$/.test(g1) && /^Ustavi /.test(g2), JSON.stringify({ n1, n2, g1, g2 })); await g.close();
 })();
+const brezJs = (async () => {   // brez skriptov (ali ko se stran.js ne nalozi) mora biti vsebina na telefonu vsa vidna
+  const c = await b.newContext({ viewport: { width: 393, height: 760 }, javaScriptEnabled: false }), p = await c.newPage(); await p.goto(O + "/", { waitUntil: "load" });
+  const o = await p.evaluate(() => { const dno = document.querySelector(".kaj__oder").getBoundingClientRect().bottom; return [...document.querySelectorAll(".kaj__deli li")].map(e => { const r = e.getBoundingClientRect(); return [getComputedStyle(e).opacity, Math.round(r.left), Math.round(r.top), r.bottom <= dno].join(); }); });
+  ok("videz: brez skriptov so na telefonu vidni vsi stirje opisi", o.length === 4 && o.every(x => /^1,.*,true$/.test(x)) && new Set(o).size === 4, o.join(" | ")); await c.close();
+})();
+const kontrast = (async () => {   // visoki kontrast sistema: gumb za ustavitev lezi na temni LED tudi v svetli paleti
+  const v = await Promise.all(["light", "dark"].map(async colorScheme => { const c = await b.newContext({ viewport: { width: 393, height: 760 }, serviceWorkers: "block", forcedColors: "active", colorScheme }), p = await c.newPage(); await p.route(u => !u.href.startsWith(O), r => r.abort()); await p.goto(O + "/", { waitUntil: "load" });
+    const x = await p.evaluate(() => { const g = getComputedStyle(document.querySelector(".prvi__g")), f = getComputedStyle(document.querySelector(".film")); return [matchMedia("(forced-colors:active)").matches, g.color, g.backgroundColor, f.forcedColorAdjust].join(" "); }); await c.close(); return x; }));
+  ok("videz: gumb za ustavitev je viden v visokem kontrastu", v.every(x => x === "true rgb(255, 255, 255) rgb(10, 13, 24) none"), v.join(" | "));
+})();
 const zemljevid = (async () => {   // ustavljeno gibanje: ljudje na zemljevidu mirujejo, ne izginejo (tudi ko se okno spremeni)
   const s = await odpri("/", { cakaj: 500 }), pike = sirina => pocakaj(s.p, w => { const c = document.querySelector(".part__karta canvas"); if (innerWidth !== w || c.clientWidth !== w) return false; const d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i]) n++; return n > 500; }, sirina);
   await s.p.click(".prvi__g"); await s.p.evaluate(() => document.querySelector(".part").scrollIntoView({ behavior: "instant" })); const prej = await pike(393);
   await s.p.setViewportSize({ width: 500, height: 760 }); const potem = await pike(500), miruje = await s.p.evaluate(() => document.documentElement.classList.contains("miruje"));
   ok("videz: ob ustavljenem gibanju so ljudje na zemljevidu", prej && potem && miruje && !s.napake.length, [prej, potem, miruje, s.napake].join(" | ")); await s.zapri();
 })();
-await Promise.all([gumbi, nizek, zemljevid, led]);
+await Promise.all([gumbi, nizek, brezJs, kontrast, zemljevid, led]);
 
 await b.close(); streznik.close(); console.log(slabo ? `\nNE DELA: ${slabo}` : "\nVse v redu."); process.exit(slabo ? 1 : 0);
