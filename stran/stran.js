@@ -63,8 +63,9 @@
   fv.addEventListener('error', async () => { if (fCel || !fv.src) return; fCel = true; try { const r = await fetch(fv.src); if (!r.ok) return; fv.src = URL.createObjectURL(await r.blob()); if (fVid && fHoce()) fv.play().catch(() => { }); } catch { /* ostane slika */ } });
   fv.addEventListener('playing', () => film.classList.add('tece')); fg.addEventListener('click', () => { fRocno = !fHoce(); filmNastavi(); });
 
-  // gumb na prvem zaslonu ustavi vse, kar se giblje samo: LED, risbe, posnetek in zemljevid
-  const gib = $('.prvi__g'); gib.addEventListener('click', () => { stoji = !stoji; k.classList.toggle('miruje', stoji); gib.setAttribute('aria-label', stoji ? gib.dataset.zazeni : gib.dataset.ustavi); window.LedStena?.ustavi(stoji); fRocno = stoji ? false : null; filmNastavi(); if (partV && !stoji) partZazeni(); });
+  // gumb na prvem zaslonu ustavi vse, kar se giblje samo: LED, risbe, posnetek in zemljevid.
+  // »?.«: med objavo se za nekaj sekund stara stran (brez gumba) lahko pomesa z novo kodo, ostalo mora delati naprej
+  const gib = $('.prvi__g'); gib?.addEventListener('click', () => { stoji = !stoji; k.classList.toggle('miruje', stoji); gib.setAttribute('aria-label', stoji ? gib.dataset.zazeni : gib.dataset.ustavi); window.LedStena?.ustavi(stoji); fRocno = stoji ? false : null; filmNastavi(); if (partV && !stoji) partZazeni(); });
 
   // zemljevid: ljudje pridejo po cestah do enega prostora
   const part = $('.part'), karta = $('.part__karta'), pcv = $('canvas', karta), px = pcv.getContext('2d'), SRED = [880, 700];

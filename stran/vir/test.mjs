@@ -1,5 +1,5 @@
 // Regresijski test domace strani (/ in /en): vhodi (stran/vhod.js), naslednji dogodek (stran/dogodek.js), videz (stran/slog.css) in LED (stran/led.js).
-// Raba (iz korena repozitorija): node stran/vir/test.mjs      Playwright + Chromium, ~40 s, izhod 1 = nekaj ne dela.
+// Raba (iz korena repozitorija): node stran/vir/test.mjs      Playwright + Chromium, ~1 min, izhod 1 = nekaj ne dela.
 // Lokalni streznik posnema Cloudflare Pages: brez koncnice, neznana pot = koren z 200, /app/* = lupina aplikacije, glave iz _headers (CSP).
 // Backend je nadomescen; uro v brskalniku ustavimo na 10. 1. 2027, da so datumi vedno isti.
 import { createRequire } from "node:module";
@@ -33,8 +33,11 @@ async function odpri(pot, { dogodki = [], izpad = false, namescena = false, caka
   p.on("pageerror", e => napake.push(e.message)); p.on("dialog", d => { napake.push("OKNO " + d.message()); d.dismiss(); });
   p.on("console", m => { if (m.type() === "error" && !((izpad || ura) && /Failed to load/.test(m.text()))) napake.push(m.text().slice(0, 200)); });
   p.on("framenavigated", f => { if (f === p.mainFrame()) obiskano.push(f.url().replace(O, "")); });
+  // na obremenjenem racunalniku branje dogodkov traja dlje: ne merimo, dokler zahteva se tece
+  let teceBranje = 0; const jeBranje = r => /\/events\?/.test(r.url()); p.on("request", r => { if (jeBranje(r)) teceBranje++; }); for (const d of ["requestfinished", "requestfailed"]) p.on(d, r => { if (jeBranje(r)) teceBranje--; });
+  const mirno = async cez => { await p.waitForTimeout(cez); for (let i = 0; i < 40 && teceBranje > 0; i++) await p.waitForTimeout(100); await p.waitForTimeout(50); };
   await p.route(u => !u.href.startsWith(O), r => { const d = /\/events\?clubId=6&upcoming=true&lite=true$/.test(r.request().url()) ? odgovor() : null; return d ? r.fulfill({ status: 200, contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: JSON.stringify(d) }) : r.abort(); });
-  await p.goto(O + pot, { waitUntil: "load" }).catch(() => { }); await p.waitForTimeout(cakaj); return { p, napake, obiskano, zapri: () => c.close() };
+  await p.goto(O + pot, { waitUntil: "load" }).catch(() => { }); await mirno(cakaj); return { p, napake, obiskano, mirno, zapri: () => c.close() };
 }
 
 /* ---------- vhodi ---------- */
@@ -74,6 +77,13 @@ const STANJA = [
 ];
 await Promise.all([0, 1].map(async k => { for (const [ime, dogodki, besedilo, gumb, kam] of STANJA.filter((_, i) => i % 2 === k)) { const s = await odpri("/", { dogodki, cakaj: 700 }), v = await vidno(s); ok("dogodek: " + ime, besedilo.test(v.prvi) && gumb.test(v.prvi) && v.kam === kam && !v.sirse && !s.napake.length, JSON.stringify({ ...v, napake: s.napake })); await s.zapri(); } }));
 { const s = await odpri("/en", { dogodki: [D()], cakaj: 700 }), v = await vidno(s); ok("dogodek: anglesko", /Saturday, 13 February, 11 pm/.test(v.prvi) && /Buy a ticket, €10/.test(v.prvi) && !s.napake.length, JSON.stringify({ ...v, napake: s.napake })); await s.zapri(); }
+// ovoj proti prelomu (<span class="nl">) ne sme spremeniti pisave: "Line-up" je bil 29. 12. 2026 manjsi od sosednjih napisov
+for (const pot of ["/", "/en"]) { const s = await odpri(pot, { cakaj: 200 }), v = await s.p.evaluate(() => [...document.querySelectorAll(".nl")].map(e => { const a = getComputedStyle(e), c = getComputedStyle(e.parentElement); return [e.textContent, a.display, a.fontSize === c.fontSize && a.fontWeight === c.fontWeight && a.color === c.color]; })); ok("besede brez preloma imajo pisavo okolice " + pot, v.length > 1 && v.every(x => x[1] === "inline" && x[2]), JSON.stringify(v)); await s.zapri(); }
+// med objavo se lahko pomesata star HTML (brez gumba za ustavitev) in nova koda: preostalo mora delati
+{ const c = await b.newContext({ viewport: { width: 393, height: 760 }, serviceWorkers: "block" }), p = await c.newPage(), napake = []; p.on("pageerror", e => napake.push(e.message)); await p.route(u => !u.href.startsWith(O), r => r.abort());
+  await p.route(O + "/", async r => { const o = await r.fetch(), t = await o.text(), n = t.replace(/<button class="prvi__g"[^]*?<\/button>/, ""); napake.push(...(n === t ? ["gumba ni v HTML"] : [])); await r.fulfill({ response: o, body: n }); });
+  await p.goto(O + "/", { waitUntil: "load" }); await p.evaluate(() => document.querySelector(".nasl__okno").scrollIntoView({ behavior: "instant" })); await p.waitForTimeout(400); const v = await p.evaluate(() => [document.querySelectorAll(".prvi__g").length, document.querySelector(".vst").style.getPropertyValue("--p"), document.querySelector(".glava").className]);
+  ok("star HTML in nova koda: stran dela brez gumba", v[0] === 0 && v[1] === "1.0000" && !napake.length, JSON.stringify({ v, napake })); await c.close(); }
 { const s = await odpri("/", { izpad: true, cakaj: 3000 }), v = await vidno(s); ok("dogodek: izpad backenda = nevtralno besedilo", /Datume in vstopnice objavljamo na Instagramu\./.test(v.prvi) && v.kam === "#posnetek" && !s.napake.length, JSON.stringify({ ...v, napake: s.napake })); await s.zapri(); }
 { const s = await odpri("/", { dogodki: [D({ ticket_price_cents: 0 })], cakaj: 700 }), v = await vidno(s); ok("dogodek: pri brezplacni vstopnici ne obljubimo e-poste", /Pokaže se takoj/.test(v.vst) && !/po e-pošti/.test(v.vst), JSON.stringify(v)); await s.zapri(); }
 
@@ -93,12 +103,12 @@ const TEK = [   // ime, ura naprave ob odprtju, odgovor streznika, premiki ure v
   ["ura naprave prehiteva, dogodek se ni zacel", "2027-02-13T22:30:00Z", () => [D()], [], /Kupi vstopnico, 10 €/, /že poteka/],
 ];
 await Promise.all([0, 1, 2].map(async k => { for (const [ime, ura, dogodki, premiki, je, ni] of TEK.filter((_, i) => i % 3 === k)) {
-  const s = await odpri("/", { dogodki, ura, cakaj: 700 }); for (const x of premiki) { await s.p.clock.fastForward(x * 1000); await s.p.waitForTimeout(250); }
+  const s = await odpri("/", { dogodki, ura, cakaj: 700 }); for (const x of premiki) { await s.p.clock.fastForward(x * 1000); await s.mirno(200); }
   const v = await vidno(s); ok("cas: " + ime, je.test(v.prvi) && !ni.test(v.prvi) && !s.napake.length, JSON.stringify({ ...v, napake: s.napake })); await s.zapri();
 } }));
 { // vrnitev na zavihek: konec dogodka je minil, medtem ko strani nihce ni gledal
   const s = await odpri("/", { dogodki: n => (n > 1 ? null : [D(TECE)]), ura: "2027-01-15T23:00:00Z", cakaj: 700 }), vidnost = x => s.p.evaluate(x => { Object.defineProperty(document, "visibilityState", { value: x, configurable: true }); document.dispatchEvent(new Event("visibilitychange")); }, x);
-  await vidnost("hidden"); await s.p.clock.fastForward(12 * 36e5); await s.p.waitForTimeout(200); await vidnost("visible"); await s.p.waitForTimeout(200);
+  await vidnost("hidden"); await s.p.clock.fastForward(12 * 36e5); await s.mirno(200); await vidnost("visible"); await s.mirno(200);
   const v = await vidno(s); ok("cas: vrnitev na zavihek naslednji dan, streznik ne odgovarja", /objavljamo na Instagramu/.test(v.prvi) && !/Kupi/.test(v.prvi) && !s.napake.length, JSON.stringify({ ...v, napake: s.napake })); await s.zapri();
 }
 

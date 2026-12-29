@@ -73,6 +73,7 @@ ekipa/                                DELOVNI PROSTOR EKIPE (ekipa.outly.si): sa
   spremembi v `stran/` pozeni `node stran/vir/zgradi.mjs` (oznaka `?v=`, ker Cloudflare kodo hrani do 4 h); preverba: `--preveri`, nato
   test `node stran/vir/test.mjs` (~1 min: stari vhodi, stanja dogodka, cas, gumbi, LED). Slike, posnetki in
   pisave oznake nimajo: spremenjena datoteka = novo ime. Nova velika beseda: `python3 stran/vir/crke.py "BESEDA"` (paketi so v glavi datoteke).
+  Med objavo se nekaj sekund mesata star HTML in nova koda (videno na predogledu 29. 12. 2026): nov element v `stran.js` naslovi z `?.`.
 - Trije skripti v `<head>` v tem vrstnem redu: `webapp/apex.js`, `webapp/vstop.js`, `stran/vhod.js`. **Nov razdelek z `id` dopisi v `RAZDELKI` v
   `stran/vhod.js`**, sicer gre povezava nanj na `/about`. Povratek iz mailov (`#access_token`, `#error`), `?ref=` in stari `#hash` gredo na `/about`.
 - Naslednji dogodek, cena in stanje prodaje pridejo sami iz javnega `GET /events?clubId=6` (Outlyjev profil), rocno se ne pise nic. Nepotrjenih datumov ni na strani.
