@@ -20,9 +20,12 @@ preberi jih (ali zahtevaj njihovo vsebino), preden spreminjaš karkoli, kar se d
 ## Kaj je kje
 
 ```
-index.html                            koren outly.si: samo preusmeri na /app/ ali /about (webapp/koren.js); skripti v tem vrstnem redu:
-                                      webapp/apex.js (www -> brez www), webapp/vstop.js (globoke povezave /app/...), webapp/koren.js
-about.html / styles.css / script.js   landing (/about) + waitlist + "How it works" (User/Creator preklop); kmalu.js = klubi "Coming soon"
+index.html, en.html                   DOMACA STRAN outly.si (/ slovensko, /en anglesko). GENERIRANI - ne urejaj rocno; vir je stran/vir/, glej razdelek spodaj
+stran/                                koda domace strani: vhod.js (stare povezave -> /about), dogodek.js (naslednji dogodek iz GET /events),
+                                      led.js (LED napisi, WebGL), stran.js (gibanje), slog.css, pisave/, slike/, video/
+stran/vir/                            stran.html (zgradba), besedilo.json (vsa besedila sl/en), deli/ (risbe), crke.json + crke.py (velike crke
+                                      Quickie kot SVG), zgradi.mjs (zgradi index.html in en.html)
+about.html / styles.css / script.js   stran aplikacije (/about, brez povezave z domace strani) + waitlist + "How it works"; kmalu.js = klubi "Coming soon"
 navodila.html, support.html           navodila in podpora; placilo.html / placilo.js = povratek iz Stripe Checkouta
 seja-fetch.js                         varovalo seje Supabase pred napacno odjavo (skupno za /about in /app)
 waitlist.js                           prijava na waitlist (Supabase RPC join_waitlist, ?ref=KODA -> localStorage outly_ref)
@@ -40,7 +43,7 @@ vendor/maplibre-*, protomaps-basemaps-*   zemljevid (faza 3); CSP gradnja MapLib
 karta/v<datum>/{slo,mesta}/           ploscice zemljevida (OSM prek Protomaps, gzip .pbf + seznam.json): slo = Slovenija z0-10,
                                       mesta = Ljubljana + Maribor z11-15. Izrez (.pmtiles) naredi workflow na veji `karta-izrez`,
                                       v ploscice ga razpakira `karta/razpakiraj.mjs`. karta/pisave/ = Noto (OFL)
-CNAME, _redirects, _headers           domena, preusmeritve, glave (CSP za /app)
+CNAME, _redirects, _headers           domena, preusmeritve, glave (CSP za domaco stran in /app)
 
 app/index.html                        SPLETNA APLIKACIJA (PWA, od 29. 9. 2026): lupina; _redirects streze vse /app/* z njo
 webapp/app.css, webapp/js/            koda aplikacije (Preact + htm, ES moduli, brez builda) - NAMENOMA zunaj /app
@@ -61,6 +64,25 @@ ekipa/                                DELOVNI PROSTOR EKIPE (ekipa.outly.si): sa
                                       config.js, _headers (strogi CSP); ne uporablja kode iz webapp/ ali korena
 ```
 
+## Domaca stran (/ in /en) - posebna pravila
+
+- Odlocitev (Martin, 28. 12. 2026): **outly.si je navadna spletna stran** (Outly organizira dogodke), aplikacija ostane na `outly.si/app`, brez nove
+  domene. `/about` ostane dosegljiv (waitlist, povratek iz potrditvenih mailov), a z domace strani nanj ni povezave (`support.html`,
+  `Creator.html`, `confirm.html` in /app jo se imajo).
+- `index.html` in `en.html` sta zgrajena: besedilo v `stran/vir/besedilo.json` (oba jezika, isti kljuci), zgradba v `stran/vir/stran.html`. Po **vsaki**
+  spremembi v `stran/` pozeni `node stran/vir/zgradi.mjs` (oznaka `?v=`, ker Cloudflare kodo hrani do 4 h); preverba: `--preveri`, nato
+  test `node stran/vir/test.mjs` (~1 min: stari vhodi, stanja dogodka, cas, gumbi, LED). Slike, posnetki in
+  pisave oznake nimajo: spremenjena datoteka = novo ime. Nova velika beseda: `python3 stran/vir/crke.py "BESEDA"` (paketi so v glavi datoteke).
+  Med objavo se nekaj sekund mesata star HTML in nova koda (videno na predogledu 29. 12. 2026): nov element v `stran.js` naslovi z `?.`.
+- Trije skripti v `<head>` v tem vrstnem redu: `webapp/apex.js`, `webapp/vstop.js`, `stran/vhod.js`. **Nov razdelek z `id` dopisi v `RAZDELKI` v
+  `stran/vhod.js`**, sicer gre povezava nanj na `/about`. Povratek iz mailov (`#access_token`, `#error`), `?ref=` in stari `#hash` gredo na `/about`.
+- Naslednji dogodek, cena in stanje prodaje pridejo sami iz javnega `GET /events?clubId=6` (Outlyjev profil), rocno se ne pise nic. Nepotrjenih datumov ni na strani.
+  Podatki gredo v DOM samo prek `textContent`. Nakup je v aplikaciji (`/app/event/ID`); na strani ni prijave, Supabase, obrazcev in analitike.
+- CSP v `_headers` ne dovoli vgrajenega sloga ali skripta (`zgradi.mjs` to ustavi) niti tujih virov.
+- Dogodki so vseh vrst, QUICKIE je ena serija (Martin): naslov in opis naj se ne vezeta na eno serijo ali en kraj.
+- Posnetek (`stran/video/`): iPhone ga predvaja samo, ce streznik posilja po delih. `outly.si` to dela (206, preverjeno 28. 12. 2026), predogled
+  `*.pages.dev` ne (200), zato rezervna pot v `stran.js`.
+
 ## Spletna aplikacija (/app) - posebna pravila
 
 - Odlocitev (29. 9. 2026, Martin): **ista stran, isti repo, brez builda** (backend `docs/DECISIONS.md`). Isti backend, baza in
@@ -72,13 +94,12 @@ ekipa/                                DELOVNI PROSTOR EKIPE (ekipa.outly.si): sa
 - Slike: Cloudinary URL dobi `f_auto,q_auto,w_N` (`oblika.js` `slika()`), `loading="lazy"`, fiksno razmerje. Animacije samo
   `transform`/`opacity`; **brez `backdrop-filter`** (87bc106).
 - Datoteke aplikacije ne smejo biti pod `/app/` (pravilo 200 v `_redirects` bi jih prekrilo).
-- **Globoke povezave (`/app/event/12`) resuje `webapp/vstop.js`, ne `_redirects`**: Cloudflare pravila
-  `/app/* /app/index.html 200` v produkciji ni uporabil (29. 9. 2026, Martinov posnetek: osvezitev `/app/map` = domaca stran).
-  Brez `404.html` Cloudflare za neznano pot vrne korensko `index.html`; ta ima takoj za `apex.js` skript `vstop.js`, ki preusmeri na
-  `/app/?pot=...`, `usmerjanje.js` pa pot obnovi. Zato: `index.html` naj ostane z absolutnimi potmi (`/styles.css`), vrstni red
-  `apex.js`, `vstop.js`, `koren.js` naj ostane in **ne dodajaj `404.html`** (pokvaril bi globoke povezave).
-- Zemljevid (`webapp/js/karta.js`): brez tujih streznikov ploscic. **Cloudflare Pages ne podpira HTTP Range** (preverjeno
-  29. 9. 2026: vrne 200 s celo datoteko), zato NE `.pmtiles` na Pages - samo staticne ploscice. Klub zunaj LJ/MB ima ulice
+- **Globoke povezave (`/app/event/12`)** streze pravilo `/app/*  /app/  200` v `_redirects`. Cilj mora biti `/app/`: pravilo s ciljem
+  `/app/index.html` Cloudflare zavrze kot zanko (zato prej ni delalo). Varovalo je `webapp/vstop.js`: brez `404.html` Cloudflare za neznano pot
+  vrne korensko `index.html`, `vstop.js` v njem preusmeri na `/app/?pot=...`, `usmerjanje.js` pa pot obnovi. Zato: poti v `index.html` naj ostanejo
+  absolutne in **ne dodajaj `404.html`** (pokvaril bi varovalo).
+- Zemljevid (`webapp/js/karta.js`): brez tujih streznikov ploscic. **Cloudflare Pages za `.pmtiles` ne podpira HTTP Range** (preverjeno
+  29. 9. 2026: vrne 200 s celo datoteko; 206 dobijo samo vrste, ki jih predpomni CDN, npr. mp4, png, woff2), zato NE `.pmtiles` na Pages - samo staticne ploscice. Klub zunaj LJ/MB ima ulice
   sele z novim izrezom mesta (ploscice v `mesta/` + vnos v `MESTA`); Pages dovoli 20.000 datotek na objavo.
   Nova razlicica podatkov: (1) izrez na veji `karta-izrez`, (2) `karta/razpakiraj.mjs` (navodila v glavi) v novo mapo
   `karta/v<datum>/` - slo iz slovenija 0-10, vsa mesta 11-15 v isto `mesta/`, (3) `PODATKI` v `webapp/js/karta.js`,

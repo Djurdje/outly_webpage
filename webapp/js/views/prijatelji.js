@@ -147,7 +147,7 @@ export async function naloziNacrte() {
 }
 
 async function deliPovabilo() {
-  const url = "https://outly.si";
+  const url = "https://outly.si/app/";   // koren je spletna stran, povabilo vodi v aplikacijo
   const besedilo = t("Join me on Outly — see where we're going out.");
   if (navigator.share) { try { await navigator.share({ text: besedilo, url }); } catch { /* preklicano */ } return; }
   try { await navigator.clipboard.writeText(`${besedilo} ${url}`); alert(t("Link copied")); } catch { prompt(t("Copy this link"), url); }

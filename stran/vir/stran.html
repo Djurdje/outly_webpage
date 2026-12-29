@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<!-- GENERIRANO: ne urejaj rocno. Vir je stran/vir/ (stran.html, besedilo.json, deli/), zgradi: node stran/vir/zgradi.mjs -->
+<html lang="{{lang}}" data-stanje="neznano">
+<head>
+  <meta charset="utf-8">
+  <!-- Vrstni red treh skriptov mora ostati: apex.js (www -> brez www), vstop.js (globoke povezave /app/...), vhod.js (stare povezave -> /about). -->
+  <script src="/webapp/apex.js"></script>
+  <script src="/webapp/vstop.js"></script>
+  <script src="/stran/vhod.js"></script>
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>{{naslov_strani}}</title>
+  <meta name="description" content="{{opis_strani}}">
+  <link rel="canonical" href="https://outly.si{{pot}}">
+  <link rel="alternate" hreflang="sl" href="https://outly.si/">
+  <link rel="alternate" hreflang="en" href="https://outly.si/en">
+  <link rel="alternate" hreflang="x-default" href="https://outly.si/">
+  <link rel="icon" href="/favicon.ico" sizes="any">
+  <link rel="icon" type="image/png" sizes="32x32" href="/assets/icon-32.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="/assets/icon-192.png">
+  <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
+  <meta name="theme-color" content="#0A0D18">
+  <meta name="color-scheme" content="dark">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Outly">
+  <meta property="og:url" content="https://outly.si{{pot}}">
+  <meta property="og:title" content="{{naslov_strani}}">
+  <meta property="og:description" content="{{opis_strani}}">
+  <meta property="og:image" content="https://outly.si/stran/slike/deli-{{lang}}.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="{{slika_opis}}">
+  <meta property="og:locale" content="{{og_jezik}}">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="preload" href="/stran/pisave/quickie.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/stran/slike/posnetek.webp" as="image" type="image/webp" crossorigin>
+  <!-- Seznam prihajajocih dogodkov Outly (club_id 6); isti naslov prebere stran/dogodek.js. -->
+  <link rel="preload" id="vir-dogodkov" href="https://outly-backend-roy3.onrender.com/events?clubId=6&amp;upcoming=true&amp;lite=true" as="fetch" crossorigin>
+  <link rel="stylesheet" href="/stran/slog.css">
+</head>
+<body>
+<a class="preskoci" href="#vsebina">{{preskoci}}</a>
+
+<header class="glava">
+  <a class="glava__logo" href="#vrh"><img src="/stran/slike/logo-bel.svg" alt="Outly" width="130" height="49"></a>
+  <nav class="glava__nav" aria-label="{{meni}}">
+    <a href="#dogodki">{{meni_dogodki}}</a>
+    <a href="#kaj-delamo">{{meni_kaj}}</a>
+    <a href="#partnerji">{{meni_sod}}</a>
+    <a href="#vstopnice">{{meni_vst}}</a>
+  </nav>
+  <a class="glava__app" href="{{povezave.aplikacija}}">{{aplikacija}}</a>
+  <a class="glava__jezik" href="{{drugi_href}}" hreflang="{{drugi}}" lang="{{drugi}}" aria-label="{{jezik_aria}}">{{jezik}}</a>
+  <button class="glava__meni" type="button" aria-haspopup="dialog">{{meni}}</button>
+</header>
+
+<dialog class="meni" aria-label="{{meni}}">
+  <button class="meni__zapri" type="button">{{zapri}}</button>
+  <nav class="meni__seznam">
+    <a href="#dogodki"><span class="sr">{{meni_dogodki}}</span>{{raz:@m_dogodki}}</a>
+    <a href="#kaj-delamo"><span class="sr">{{meni_kaj}}</span>{{raz:@m_kaj}}</a>
+    <a href="#partnerji"><span class="sr">{{meni_sod}}</span>{{raz:@m_sod}}</a>
+    <a href="#vstopnice"><span class="sr">{{meni_vst}}</span>{{raz:@m_vst}}</a>
+    <p><a class="g g--svetla" href="{{povezave.aplikacija}}">{{odpri_app}}</a></p>
+  </nav>
+</dialog>
+
+<main id="vsebina">
+
+<div class="uvod" id="vrh">
+<section class="prvi" data-led>
+  <canvas class="led" aria-hidden="true"></canvas>
+  <h1 class="crke prvi__crke"><span class="sr">{{h1}}</span><span class="crke__v sir">{{vrste:@led_sir}}</span><span class="crke__v oz">{{vrste:@led_oz}}</span></h1>
+  <div class="prvi__dno">
+    <div class="prvi__kdo"><p>{{prvi_pod}}</p>
+      <div class="prvi__op"><button class="prvi__g" type="button" aria-label="{{gib_ustavi}}" data-ustavi="{{gib_ustavi}}" data-zazeni="{{gib_zazeni}}"><svg viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path class="ip" d="M4 2h4v16H4zM12 2h4v16h-4z"/><path class="ig" d="M5 2l13 8-13 8z"/></svg></button><p class="drobno">{{posnetek_opomba}}</p></div></div>
+    <div class="prvi__nasl" data-ce="brez"><p><b>{{brez_naslov}}</b><br><span data-brez="{{brez_besedilo}}">{{neznano_besedilo}}</span></p><a class="g" href="#posnetek">{{film_gumb}}</a></div>
+    <div class="prvi__nasl" data-ce="dogodek"><p><b data-d="ime"></b><br><span data-d="kdaj"></span><span class="stanje" data-d="stanje"></span></p><a class="g" data-d="gumb" href="{{povezave.aplikacija}}"></a></div>
+  </div>
+</section>
+
+<section class="nasl" id="naslednji">
+  <div class="nasl__reza" aria-hidden="true"></div>
+  <div class="nasl__okno">
+    <article class="vst">
+      <div class="vst__senca" aria-hidden="true"></div>
+      <div class="vst__telo">
+        <div class="vst__a">
+          <p class="pres"><img src="/stran/slike/logo-temen.svg" alt="Outly" width="130" height="49"><span lang="en">presents</span></p>
+          <div class="vst__v" data-ce="brez">
+            <h2 class="vst__h"><span class="sr">{{brez_naslov}}</span>{{vrste:@nasl_vrste}}</h2>
+            <div class="vst__dno"><p data-brez="{{brez_besedilo}}">{{neznano_besedilo}}</p><a class="g" href="{{povezave.instagram}}">{{brez_gumb}}</a></div>
+          </div>
+          <div class="vst__v" data-ce="dogodek">
+            <h2 class="vst__h vst__h--dog"><span class="sr" data-d="ime"></span><span class="vst__napis" data-d="napis" aria-hidden="true"></span><span class="trak" data-d="trak" aria-hidden="true"></span></h2>
+            <div class="vst__dno"><p class="vst__pod"><b data-d="podnaslov" hidden></b><b data-d="kdaj"></b><span data-d="kje"></span><span data-d="starost"></span></p><div class="vst__nakup"><p class="stanje" data-d="stanje"></p><a class="g" data-d="gumb" href="{{povezave.aplikacija}}"></a><p class="drobno" data-d="opomba"></p></div></div>
+          </div>
+        </div>
+        <div class="vst__b" aria-hidden="true">
+          <span class="vst__z" data-ce="brez"><i class="sir">{{raz:@vprasaj}}</i><i class="oz">{{raz:@vprasaj_oz}}</i></span>
+          <span class="vst__z" data-ce="dogodek" data-d="datum"></span>
+        </div>
+      </div>
+    </article>
+  </div>
+  <p class="nasl__vec" data-ce="dogodek"><a data-d="vec" href="{{povezave.vsi_dogodki}}" hidden></a></p>
+</section>
+</div>
+
+<section class="listi" id="dogodki" aria-labelledby="h-dogodki">
+  <article class="list quickie">
+    <h2 class="quickie__h2" id="h-dogodki">{{dogodki_naslov}}</h2>
+    <p class="pres"><img src="/stran/slike/logo-bel.svg" alt="Outly" width="130" height="49"><span lang="en">presents</span></p>
+    <h3 class="quickie__ime"><span class="sr">QUICKIE</span>{{odmev:QUICKIE}}</h3>
+    <p class="sr">{{opis_risb}}</p>
+    {{>kaseta}}
+    {{>obesek}}
+    {{>telefon}}
+    <p class="quickie__opis">{{serija_opis}}</p>
+  </article>
+  <article class="list film" id="posnetek">
+    <video muted loop playsinline preload="none" data-lezece="/stran/video/lezece.mp4" data-pokoncno="/stran/video/pokoncno.mp4" aria-label="{{film_opis}}"></video>
+    <button class="film__g" type="button" aria-label="{{film_ustavi}}" data-ustavi="{{film_ustavi}}" data-predvajaj="{{film_predvajaj}}"><svg viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path class="ip" d="M4 2h4v16H4zM12 2h4v16h-4z"/><path class="ig" d="M5 2l13 8-13 8z"/></svg></button>
+    <div class="film__v">
+      <h3 class="crke"><span class="sr">{{film_h}}</span><span class="crke__v sir">{{vrste:@film_vrste}}</span><span class="crke__v oz">{{vrste:@film_vrste_oz}}</span></h3>
+      <p>{{film_pod}}</p>
+    </div>
+  </article>
+</section>
+
+<section class="kaj" id="kaj-delamo" data-led>
+  <div class="kaj__oder">
+    <canvas class="led" aria-hidden="true"></canvas>
+    <div class="crke kaj__crke" aria-hidden="true"><span class="crke__v">{{vrste:@kaj_vrste}}</span></div>
+    <div class="kaj__dno">
+      <div class="kaj__uvod"><h2 class="q">{{kaj_h}}</h2><p>{{kaj_besedilo}}</p></div>
+      <ul class="kaj__deli">
+        <li><b>{{del1}}</b><span>{{del1_opis}}</span></li>
+        <li><b>{{del2}}</b><span>{{del2_opis}}</span></li>
+        <li><b>{{del3}}</b><span>{{del3_opis}}</span></li>
+        <li><b>{{del4}}</b><span>{{del4_opis}}</span></li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section class="part" id="partnerji">
+  <div class="part__karta" aria-hidden="true">{{>zemljevid}}<canvas></canvas><span class="zebljicek"><i></i><i></i><b></b></span></div>
+  <div class="part__v">
+    <h2 class="part__h"><span class="sr">{{sod_h}}</span>{{vrste:@sod_vrste}}</h2>
+    <p>{{sod_besedilo}}</p>
+    <p class="part__k"><b>{{sod_ime}}</b><a href="{{povezave.posta}}">{{sod_posta}}</a><a href="{{povezave.telefon}}">{{sod_telefon}}</a></p>
+  </div>
+</section>
+
+<section class="pomoc" id="vstopnice">
+  <h2 class="pomoc__h"><span class="sr">{{vst_h}}</span>{{vrste:@vst_vrste}}</h2>
+  <div class="klepet">
+    <div class="odg"><p>{{o0a}}</p>
+      <p class="posta"><b>{{zadeva}}</b> <span>{{zadeva_primer}}</span></p>
+      <p>{{o0b}}</p>
+      <p><a class="g g--obroba" href="{{povezave.vstopnice}}">{{vst_gumb}}</a></p>
+      <p class="drobno">{{vst_drobno}}</p></div>
+    <h3 class="vpr">{{v1}}</h3><div class="odg"><p>{{o1}}</p></div>
+    <h3 class="vpr">{{v2}}</h3><div class="odg"><p>{{o2}}</p></div>
+    <h3 class="vpr">{{v3}}</h3><div class="odg"><p>{{o3}}</p></div>
+  </div>
+</section>
+</main>
+
+<footer class="noga" data-led>
+  <div class="noga__led"><canvas class="led" aria-hidden="true"></canvas>{{>logotip}}</div>
+  <div class="noga__v">
+    <nav aria-label="{{kontakt}}">
+      <a class="noga__ig" href="{{povezave.instagram}}">{{noga_instagram}}</a>
+      <a href="{{povezave.aplikacija}}">{{noga_splet}}</a>
+      <a href="{{povezave.appstore}}">{{noga_iphone}}</a>
+      <a href="{{povezave.podpora}}" hreflang="en">{{noga_podpora}}</a>
+      <a href="{{povezave.pogoji}}" hreflang="sl">{{noga_pogoji}}</a>
+      <a href="{{#sl}}{{povezave.zasebnost_sl}}{{/sl}}{{#en}}{{povezave.zasebnost_en}}{{/en}}">{{noga_zasebnost}}</a>
+    </nav>
+    <p>{{noga_podjetje}}</p>
+    <p><a href="#vrh">{{na_vrh}}</a></p>
+  </div>
+</footer>
+
+<script type="application/json" id="besede">{{json:dogodek}}</script>
+<script src="/stran/dogodek.js"></script>
+<script src="/stran/led.js"></script>
+<script src="/stran/stran.js"></script>
+</body>
+</html>

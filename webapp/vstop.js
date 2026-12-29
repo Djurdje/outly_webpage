@@ -1,6 +1,6 @@
-/* Globoke povezave spletne aplikacije (outly.si/app/event/12 ...). Cloudflare Pages pravila
-   "/app/* /app/index.html 200" iz _redirects v praksi NE uporabi (29. 9. 2026: osvezitev /app/map je
-   vrnila domaco stran) - za neznano pot vrne korensko index.html (nacin SPA, ker ni 404.html).
+/* Globoke povezave spletne aplikacije (outly.si/app/event/12 ...). VAROVALO: streze jih pravilo "/app/* /app/ 200" iz _redirects.
+   Do 28. 12. 2026 je bil cilj pravila /app/index.html, tako pravilo pa Cloudflare zavrze (29. 9. 2026: osvezitev /app/map je
+   vrnila domaco stran) - za neznano pot vrne korensko index.html (nacin SPA, ker ni 404.html). Ce pravilo spet kdaj ne dela, pomaga to.
    Ta skript je prvi v index.html (takoj za webapp/apex.js, ki preusmeri www.outly.si na outly.si; na outly.si ne naredi nic): ce se domaca stran nalozi na poti /app/..., takoj preusmeri v
    lupino aplikacije, ki pot prebere iz ?pot= (usmerjanje.js). Zunanja datoteka zaradi CSP. */
 (function () {
