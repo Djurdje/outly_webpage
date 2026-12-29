@@ -72,7 +72,7 @@
   const ceste = $$('.cesta', karta).slice(0, 9).map(c => { const L = c.getTotalLength(); return Array.from({ length: 91 }, (_, i) => { const q = c.getPointAtLength(L * (1 - i / 90)); return [q.x, q.y]; }).concat([SRED]); });
   const ST = 170, ljudje = Array.from({ length: ST }, (_, i) => ({ c: i % 9, v: .125 + (i * 37 % 41) / 620, z: (i * 61 % ST) / ST, r: 30 + Math.sqrt(i % 97 + 1) * 11.5, k: i * 2.39996, s: (i * 17 % 11 - 5) * 1.25, m: i % 4 === 0 }));
   let pw = 0, ph = 0, pm = 1, partV = false, partT = 0, partP = 0;
-  const partMeri = () => { pw = karta.clientWidth; ph = karta.clientHeight; const d = Math.min(2, devicePixelRatio || 1, Math.max(1, Math.sqrt(3e6 / (pw * ph || 1)))); pcv.width = pw * d; pcv.height = ph * d; px.setTransform(d, 0, 0, d, 0, 0); pm = Math.max(pw / 1800, ph / 1350); const [x, y] = naZaslon(SRED); $('.zebljicek').style.transform = `translate(${x}px,${y}px)`; if (mir.matches) { partP = 1; partRisi(0); } };
+  const partMeri = () => { pw = karta.clientWidth; ph = karta.clientHeight; const d = Math.min(2, devicePixelRatio || 1, Math.max(1, Math.sqrt(3e6 / (pw * ph || 1)))); pcv.width = pw * d; pcv.height = ph * d; px.setTransform(d, 0, 0, d, 0, 0); pm = Math.max(pw / 1800, ph / 1350); const [x, y] = naZaslon(SRED); $('.zebljicek').style.transform = `translate(${x}px,${y}px)`; if (mir.matches || stoji) { partP = 1; partRisi(0); } };
   const naZaslon = ([x, y]) => [(x - 900) * pm + pw / 2, (y - 675) * pm + ph / 2];
   // vsak pride po svoji cesti, nekaj časa stoji v gneči ob prostoru, nato pride nov
   const partRisi = dt => {
@@ -85,7 +85,7 @@
   };
   let pz = 0, pr = 0; const partZanka = t => { if (!partV || stoji || document.hidden || mir.matches) return; partRisi(Math.min(.05, Math.max(0, (t - pz) / 1000))); pz = t; pr = requestAnimationFrame(partZanka); };
   const partZazeni = () => { cancelAnimationFrame(pr); pz = performance.now(); pr = requestAnimationFrame(partZanka); };
-  new IntersectionObserver(([e]) => { const p = partV; partV = e.isIntersecting; if (mir.matches) { partP = 1; partRisi(0); } else if (partV && !p) partZazeni(); }).observe(part);
+  new IntersectionObserver(([e]) => { const p = partV; partV = e.isIntersecting; if (mir.matches || stoji) { partP = 1; partRisi(0); } else if (partV && !p) partZazeni(); }).observe(part);
   document.addEventListener('visibilitychange', () => { if (!document.hidden && partV && !mir.matches) partZazeni(); });
   mir.addEventListener('change', () => { del = -1; fVid = null; if (mir.matches) { partP = 1; partRisi(0); } else if (partV) partZazeni(); osvezi(); });
 

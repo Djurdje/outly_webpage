@@ -88,6 +88,8 @@ main>*{position:relative;z-index:1}
 /* vstopnica pride iz reže */
 /* stena ostane prižgana za vstopnico, samo potemni */
 .prvi__crke{opacity:calc(1 - .78*var(--zas,0))}.prvi__dno{opacity:calc(1 - 3*var(--zas,0))}.prvi.umik .prvi__dno{visibility:hidden}
+/* na nizkem zaslonu prvi del ne ostane pod vstopnico (glej zgoraj), zato gumb ne sme zbledeti */
+@media(max-height:539px){.prvi__dno{opacity:1}.prvi.umik .prvi__dno{visibility:visible}}
 .nasl{position:relative;z-index:2;padding:clamp(64px,11svh,120px) var(--rob) clamp(48px,8svh,84px);display:flex;flex-direction:column;align-items:center}
 .nasl__reza{position:relative;z-index:2;width:min(max(1290px,82vw),100%);height:18px;border-radius:9px;background:#03050D;box-shadow:inset 0 -2px 0 #2A3560,0 0 0 1px #1C2440}
 .nasl__okno{width:min(max(1220px,78vw),100% - 22px);margin-top:-9px;padding:0 14px 22px 0;clip-path:inset(0 -40px -60px -40px);perspective:1800px}

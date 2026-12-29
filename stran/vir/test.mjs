@@ -24,6 +24,7 @@ const O = "http://127.0.0.1:" + streznik.address().port;
 let slabo = 0; const ok = (ime, prav, videno = "") => { if (!prav) slabo++; console.log(`${prav ? "OK " : "NE "} ${ime}${prav ? "" : "\n     " + videno}`); };
 
 const b = await chromium.launch();
+const pocakaj = (p, pogoj, arg) => p.waitForFunction(pogoj, arg, { timeout: 8000 }).then(() => true, () => false);   // pogoj namesto fiksnega casa: na obremenjenem racunalniku izris zamuja
 // dogodki: seznam ali funkcija (stevilka klica -> seznam; null = streznik ne odgovori). ura: ura naprave, ki tece (premakne jo clock.fastForward); brez nje stoji
 async function odpri(pot, { dogodki = [], izpad = false, namescena = false, cakaj = 500, ura = null } = {}) {
   const c = await b.newContext({ viewport: { width: 393, height: 760 }, serviceWorkers: "block" }), p = await c.newPage(), napake = [], obiskano = [];
@@ -89,11 +90,15 @@ for (const pot of ["/", "/en"]) { const s = await odpri(pot, { cakaj: 200 }), v 
 
 /* ---------- odprta stran: cas tece, ura naprave je lahko napacna ---------- */
 const ODPRTJE = "2027-01-15T11:00:00.000Z", TECE = { lifecycle: "live", start_at: "2027-01-15T20:00:00.000Z", end_at: "2027-01-16T03:00:00.000Z" };
-const TEK = [   // ime, ura naprave ob odprtju, odgovor streznika, premiki ure v sekundah, kaj pise, cesa ne pise
+const TEK = [   // ime, ura naprave ob odprtju, odgovor streznika, premiki ure (stevilo = toliko sekund mine, niz = naprava popravi uro), kaj pise, cesa ne pise
   ["prodaja se odpre na odprti strani", "2027-01-15T10:59:30Z", n => [D(n > 1 ? { sales_open_at: ODPRTJE } : { on_sale: false, sales_open_at: ODPRTJE })], [30, 10], /Kupi vstopnico, 10 €/, /Prodaja se začne/],
   ["ura naprave malo prehiteva odprtje", "2027-01-15T10:59:30Z", n => [D(n > 2 ? { sales_open_at: ODPRTJE } : { on_sale: false, sales_open_at: ODPRTJE })], [30, 10, 30], /Kupi vstopnico, 10 €/, /Prodaja se začne/],
   ["nalozeno tik po odprtju, streznik se ne ve", "2027-01-15T11:00:01Z", () => [D({ on_sale: false, sales_open_at: ODPRTJE })], [], /Prodaja se začne 15\. januarja ob 12\.00\./, /ni v prodaji/],
   ["prodaja zaprta", "2027-01-15T12:00:00Z", () => [D({ on_sale: false, sales_open_at: "2027-01-10T11:00:00Z", sales_close_at: ODPRTJE })], [], /Vstopnic trenutno ni v prodaji\./, /Prodaja se začne|Kupi/],
+  ["ura naprave zaostaja, prodaja se je pravkar zaprla", "2027-01-15T10:58:30Z", () => [D({ on_sale: false, sales_open_at: "2027-01-10T11:00:00Z", sales_close_at: ODPRTJE })], [], /Vstopnic trenutno ni v prodaji\./, /Prodaja se začne|Kupi/],
+  ["ura naprave prehiteva, prodaja se ni odprta", "2027-01-15T11:30:00Z", () => [D({ on_sale: false, sales_open_at: ODPRTJE, sales_close_at: "2027-02-13T20:00:00Z" })], [], /Prodaja se začne 15\. januarja ob 12\.00\./, /ni v prodaji|Kupi/],
+  ["ni naprodaj, ceprav je odprtje davno mimo", "2027-01-20T12:00:00Z", () => [D({ on_sale: false, sales_open_at: ODPRTJE })], [], /Vstopnic trenutno ni v prodaji\./, /Prodaja se začne|Kupi/],
+  ["naprava popravi uro nazaj, stran bere naprej", "2027-01-15T10:59:30Z", n => [D(n > 1 ? { sales_open_at: ODPRTJE } : { on_sale: false, sales_open_at: ODPRTJE })], ["2027-01-15T10:58:30Z", 40, 10], /Kupi vstopnico, 10 €/, /Prodaja se začne/],
   ["razprodano medtem, ko je stran odprta", "2027-01-15T12:00:00Z", n => [D(n > 1 ? { availability: "sold_out", on_sale: true } : {})], [301], /Razprodano/, /Kupi/],
   ["dogodek se zacne na odprti strani", "2027-02-13T21:59:00Z", n => [D(n > 1 ? { lifecycle: "live" } : {})], [70], /Dogodek že poteka\./, /Prodaja/],
   ["konec dogodka na odprti strani", "2027-01-16T02:59:00Z", n => (n > 1 ? [] : [D(TECE)]), [70], /Datum bomo objavili na Instagramu\./, /Kupi|že poteka/],
@@ -103,7 +108,7 @@ const TEK = [   // ime, ura naprave ob odprtju, odgovor streznika, premiki ure v
   ["ura naprave prehiteva, dogodek se ni zacel", "2027-02-13T22:30:00Z", () => [D()], [], /Kupi vstopnico, 10 €/, /že poteka/],
 ];
 await Promise.all([0, 1, 2].map(async k => { for (const [ime, ura, dogodki, premiki, je, ni] of TEK.filter((_, i) => i % 3 === k)) {
-  const s = await odpri("/", { dogodki, ura, cakaj: 700 }); for (const x of premiki) { await s.p.clock.fastForward(x * 1000); await s.mirno(200); }
+  const s = await odpri("/", { dogodki, ura, cakaj: 700 }); for (const x of premiki) { await (typeof x === "string" ? s.p.clock.setSystemTime(x) : s.p.clock.fastForward(x * 1000)); await s.mirno(200); }
   const v = await vidno(s); ok("cas: " + ime, je.test(v.prvi) && !ni.test(v.prvi) && !s.napake.length, JSON.stringify({ ...v, napake: s.napake })); await s.zapri();
 } }));
 { // vrnitev na zavihek: konec dogodka je minil, medtem ko strani nihce ni gledal
@@ -123,7 +128,10 @@ const gumbi = Promise.all([["/", "brezplacno", D({ ticket_price_cents: 0 })], ["
   ok(`videz ${pot} (${ime}): napisi so v gumbih na ${MERE.length} velikostih`, !slabi.length, slabi.join(" | ")); await s.zapri();
 }));
 const nizek = (async () => {
-  const s = await odpri("/", { dogodki: [D()], cakaj: 700 }); await s.p.setViewportSize({ width: 844, height: 390 }); await s.p.evaluate(() => document.querySelector(".kaj__deli").scrollIntoView({ block: "center", behavior: "instant" })); await s.p.waitForTimeout(500);
+  const s = await odpri("/", { dogodki: [D()], cakaj: 700 }); await s.p.setViewportSize({ width: 844, height: 390 }); await s.p.evaluate(() => scrollTo({ top: 200, behavior: "instant" })); const drsi = await pocakaj(s.p, () => document.querySelector(".prvi").classList.contains("umik"));
+  const dno = await s.p.evaluate(() => { const e = document.querySelector(".prvi__dno"), c = getComputedStyle(e), r = [...e.querySelectorAll(".g")].find(x => x.offsetParent)?.getBoundingClientRect(); return [c.opacity, c.visibility, !!r && r.top > 0 && r.bottom < innerHeight].join(); });
+  ok("videz: na nizkem zaslonu gumb prvega zaslona med drsenjem ne izgine", drsi && dno === "1,visible,true", drsi + " " + dno);
+  await s.p.evaluate(() => document.querySelector(".kaj__deli").scrollIntoView({ block: "center", behavior: "instant" })); await pocakaj(s.p, () => [...document.querySelectorAll(".kaj__deli li")].every(e => getComputedStyle(e).opacity === "1"));
   const o = await s.p.evaluate(() => [...document.querySelectorAll(".kaj__deli li")].map(e => { const r = e.getBoundingClientRect(); return [getComputedStyle(e).opacity, Math.round(r.left), Math.round(r.top)].join(); }));
   ok("videz: na nizkem zaslonu so vsi stirje opisi vidni in vsak na svojem mestu", o.length === 4 && o.every(x => x.startsWith("1,")) && new Set(o).size === 4, o.join(" | "));
   await s.p.keyboard.press("Tab"); const f = await s.p.evaluate(() => [".vst__nakup .g", ".odg .g", ".glava__logo"].map(q => { const e = document.querySelector(q); e.focus({ preventScroll: true }); const c = getComputedStyle(e); return c.outlineStyle + " " + c.outlineColor; }));
@@ -143,6 +151,12 @@ const led = (async () => {
   await p.click(".prvi__g"); const [n1, g1] = [await tece(), await gumb()]; await p.click(".prvi__g"); const [n2, g2] = [await tece(), await gumb()];
   ok("LED: gumb ustavi in spet zazene gibanje", n1 === 0 && n2 > 0 && /^Zaženi .*,paused$/.test(g1) && /^Ustavi /.test(g2), JSON.stringify({ n1, n2, g1, g2 })); await g.close();
 })();
-await Promise.all([gumbi, nizek, led]);
+const zemljevid = (async () => {   // ustavljeno gibanje: ljudje na zemljevidu mirujejo, ne izginejo (tudi ko se okno spremeni)
+  const s = await odpri("/", { cakaj: 500 }), pike = sirina => pocakaj(s.p, w => { const c = document.querySelector(".part__karta canvas"); if (innerWidth !== w || c.clientWidth !== w) return false; const d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i]) n++; return n > 500; }, sirina);
+  await s.p.click(".prvi__g"); await s.p.evaluate(() => document.querySelector(".part").scrollIntoView({ behavior: "instant" })); const prej = await pike(393);
+  await s.p.setViewportSize({ width: 500, height: 760 }); const potem = await pike(500), miruje = await s.p.evaluate(() => document.documentElement.classList.contains("miruje"));
+  ok("videz: ob ustavljenem gibanju so ljudje na zemljevidu", prej && potem && miruje && !s.napake.length, [prej, potem, miruje, s.napake].join(" | ")); await s.zapri();
+})();
+await Promise.all([gumbi, nizek, zemljevid, led]);
 
 await b.close(); streznik.close(); console.log(slabo ? `\nNE DELA: ${slabo}` : "\nVse v redu."); process.exit(slabo ? 1 : 0);

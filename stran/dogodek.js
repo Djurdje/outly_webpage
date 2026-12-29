@@ -67,7 +67,9 @@
     const odprto = (e.on_sale !== false || minilo(odprtje)) && !minilo(zaprtje);
     if (e.availability === "sold_out") return { stanje: B.razprodano };
     if (e.ticket_price_cents == null) return { stanje: poteka };   // vstopnic ne prodajamo tu (na vratih ali drugje), pove stran dogodka
-    if (!odprto && e.sales_paused !== true && odprtje && !(zaprtje && zaprtje.d <= Date.now())) return { stanje: z(B.kmalu, { kdaj: kdajKratko(odprtje) }) };
+    // ni naprodaj: se ni odprto ali je ze zaprto? Ura naprave lahko zaostaja ali prehiteva, zato je meja sredina prodaje (najvec dan po odprtju)
+    const meja = odprtje ? +odprtje.d + Math.min(864e5, zaprtje ? (zaprtje.d - odprtje.d) / 2 : 864e5) : 0;
+    if (!odprto && e.sales_paused !== true && Date.now() < meja) return { stanje: z(B.kmalu, { kdaj: kdajKratko(odprtje) }) };
     if (!odprto || e.sales_paused === true || e.payment_mode === "unavailable") return { stanje: B.zaprto };
     const zastonj = e.ticket_price_cents === 0;
     return { opomba: zastonj ? B.opomba_brezplacno : B.opomba, stanje: [poteka, e.availability === "few_left" ? B.malo : ""].filter(Boolean).join(" "), gumb: zastonj ? B.brezplacno : z(B.kupi, { cena: cena(e.ticket_price_cents, e.currency) }) };
@@ -88,7 +90,8 @@
 
   /* ---------- branje: ob napaki se dvakrat; dokler je stran odprta in vidna, na 5 minut ter malo po zacetku in koncu prodaje in dogodka ---------- */
   let bere = false, poskus = 0, ponovno = 0, opomnik = 0; const RAZMIK = Math.random() * 4000;   // odprte strani ne berejo vse v isti sekundi
-  const nacrtuj = cez => { ponovno = Date.now() + cez; clearTimeout(opomnik); opomnik = setTimeout(osvezi, cez); };
+  // ko se opomnik sprozi, je cas za branje, tudi ce je naprava medtem popravila uro nazaj
+  const nacrtuj = cez => { ponovno = Date.now() + cez; clearTimeout(opomnik); opomnik = setTimeout(() => { ponovno = 0; osvezi(); }, cez); };
   // streznik odgovor hrani 3 s, ura naprave pa lahko malo prehiteva: po vsaki meji beremo trikrat
   const doMeje = () => Math.min(STARO, ...zadnji.flatMap(e => [cas(e.sales_open_at), cas(e.sales_close_at), cas(e.start_at), konec(e)]).filter(Boolean)
     .flatMap(t => [5e3, 3e4, 12e4].map(x => +t.d + x + RAZMIK - Date.now())).filter(x => x > 0));
