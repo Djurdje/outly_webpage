@@ -4,7 +4,7 @@
 /.claude/*          /  302
 /.gitignore         /  302
 /.github/*          /  302
-# Vir domace strani (predloga, besedila, orodje za gradnjo) ni stran; streze se samo zgrajeno (index.html, en.html, stran/*).
+# Vir domace strani (predloga, besedila, orodje za gradnjo) ni stran; streze se samo zgrajeno (*.html v korenu in v sl/, stran/*).
 /stran/vir/*        /  302
 # SQL sheme za Supabase (RLS, RPC, GRANT, sluzbeni naslovi) so v repu za Martina (SQL Editor), ne za javnost.
 # Splat na koncu ujame supabase-schema.sql in vse supabase-schema-N-*.sql (tudi prihodnje); supabase-config.js ostane javen.
@@ -20,3 +20,7 @@
 # mapa ekipa/ se na outly.si ne sme streci brez njega.
 /ekipa        https://ekipa.outly.si/         301
 /ekipa/*      https://ekipa.outly.si/:splat   301
+
+# Anglescina je od 29. 12. 2026 na korenu, slovenscina pod /sl. /en je bil ze objavljen; #sidro ohrani brskalnik, ?poizvedbo Cloudflare.
+/en           /  301
+/en/          /  301

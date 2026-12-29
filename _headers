@@ -14,15 +14,42 @@
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
 
-# Domaca stran (/ in /en, mapa stran/): vse z nase domene, povezava navzven samo na javni seznam dogodkov (stran/dogodek.js). Brez tujih
+# Domaca stran in podstrani (mapa stran/, vse poti enako): vse z nase domene, povezava navzven samo na javni seznam dogodkov (stran/dogodek.js). Brez tujih
 # skriptov, analitike in obrazcev; vgrajen slog ali skript ustavi ze stran/vir/zgradi.mjs. blob: = rezervna pot posnetka (stran/stran.js).
+# >>> poti strani: blok do <<< naredi stran/vir/zgradi.mjs (anglesko na korenu, slovensko pod /sl)
 /
   Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; media-src 'self' blob:; font-src 'self'; connect-src 'self' https://outly-backend-roy3.onrender.com; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
   Permissions-Policy: camera=(), geolocation=(), microphone=(), payment=()
 
-/en
+/sl
   Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; media-src 'self' blob:; font-src 'self'; connect-src 'self' https://outly-backend-roy3.onrender.com; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
   Permissions-Policy: camera=(), geolocation=(), microphone=(), payment=()
+
+/team
+  Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; media-src 'self' blob:; font-src 'self'; connect-src 'self' https://outly-backend-roy3.onrender.com; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
+  Permissions-Policy: camera=(), geolocation=(), microphone=(), payment=()
+
+/sl/ekipa
+  Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; media-src 'self' blob:; font-src 'self'; connect-src 'self' https://outly-backend-roy3.onrender.com; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
+  Permissions-Policy: camera=(), geolocation=(), microphone=(), payment=()
+
+/tickets
+  Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; media-src 'self' blob:; font-src 'self'; connect-src 'self' https://outly-backend-roy3.onrender.com; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
+  Permissions-Policy: camera=(), geolocation=(), microphone=(), payment=()
+
+/sl/vstopnice
+  Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; media-src 'self' blob:; font-src 'self'; connect-src 'self' https://outly-backend-roy3.onrender.com; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
+  Permissions-Policy: camera=(), geolocation=(), microphone=(), payment=()
+
+/quickie
+  Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; media-src 'self' blob:; font-src 'self'; connect-src 'self' https://outly-backend-roy3.onrender.com; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
+  Permissions-Policy: camera=(), geolocation=(), microphone=(), payment=()
+
+/sl/quickie
+  Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; media-src 'self' blob:; font-src 'self'; connect-src 'self' https://outly-backend-roy3.onrender.com; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
+  Permissions-Policy: camera=(), geolocation=(), microphone=(), payment=()
+
+# <<<
 
 # CSP za /app: skripte samo z nase domene (brez inline, brez eval, brez CDN-jev); povezave samo na backend, Sentry (porocila napak)
 # in Supabase; slike/video https (klubi nalagajo Cloudinary in druge https URL-je).

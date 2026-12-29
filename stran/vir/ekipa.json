@@ -1,0 +1,10 @@
+{
+ "navodilo": "Ekipa na /nasa-ekipa in na domaci strani. Slika: datoteko (najbolje 800 x 1000, .webp ali .jpg, do 200 kB) daj v stran/slike/ in dodaj \"slika\": \"/stran/slike/ime.webp\". Nato: node stran/vir/zgradi.mjs",
+ "ljudje": [
+  { "ime": "Luka Rakuša Đurđević", "vloga": "Co-founder & CEO" },
+  { "ime": "Fedja Bogataj Čufer", "vloga": "Co-founder & Head of Marketing" },
+  { "ime": "Martin Božič", "vloga": "CTO" },
+  { "ime": "David Bajrektarević", "vloga": "Head of Events" },
+  { "ime": "Alem Halilbašić", "vloga": "Head of Events" }
+ ]
+}

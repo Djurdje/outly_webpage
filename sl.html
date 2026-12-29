@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<!-- GENERIRANO: ne urejaj rocno. Vir je stran/vir/ (osnova.html, strani/, besedilo.json, deli/), zgradi: node stran/vir/zgradi.mjs -->
+<html lang="sl" data-stanje="neznano">
+<head>
+  <meta charset="utf-8">
+  <!-- Vrstni red treh skriptov mora ostati: apex.js (www -> brez www), vstop.js (globoke povezave /app/...), vhod.js (stare povezave -> /about). -->
+  <script src="/webapp/apex.js"></script>
+  <script src="/webapp/vstop.js"></script>
+  <script src="/stran/vhod.js?v=ae55a880dd"></script>
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Outly – dogodki in vstopnice</title>
+  <meta name="description" content="Outly organizira dogodke in zanje prodaja vstopnice v svoji aplikaciji.">
+  <link rel="canonical" href="https://outly.si/sl">
+  <link rel="alternate" hreflang="en" href="https://outly.si/">
+  <link rel="alternate" hreflang="sl" href="https://outly.si/sl">
+  <link rel="alternate" hreflang="x-default" href="https://outly.si/">
+  <link rel="icon" href="/favicon.ico" sizes="any">
+  <link rel="icon" type="image/png" sizes="32x32" href="/assets/icon-32.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="/assets/icon-192.png">
+  <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
+  <meta name="theme-color" content="#0A0D18">
+  <meta name="color-scheme" content="dark">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Outly">
+  <meta property="og:url" content="https://outly.si/sl">
+  <meta property="og:title" content="Outly – dogodki in vstopnice">
+  <meta property="og:description" content="Outly organizira dogodke in zanje prodaja vstopnice v svoji aplikaciji.">
+  <meta property="og:image" content="https://outly.si/stran/slike/deli-logotip.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Logotip Outly, za njim množica in luči na našem dogodku.">
+  <meta property="og:locale" content="sl_SI">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="preload" href="/assets/fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/stran/pisave/big-shoulders-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+
+  <!-- Seznam prihajajocih dogodkov Outly (club_id 6); isti naslov prebere stran/dogodek.js. -->
+  <link rel="preload" id="vir-dogodkov" href="https://outly-backend-roy3.onrender.com/events?clubId=6&amp;upcoming=true&amp;lite=true" as="fetch" crossorigin>
+  <link rel="stylesheet" href="/stran/slog.css?v=8e5a0b70c0">
+</head>
+<body class="s-domov">
+<a class="preskoci" href="#vsebina">Preskoči na vsebino</a>
+
+<header class="glava">
+  <a class="glava__logo" href="/sl" aria-current="page"><img src="/stran/slike/logo-bel.svg" alt="Outly" width="130" height="49"></a>
+  <nav class="glava__nav" aria-label="Meni">
+    <a href="/sl#events">Naši dogodki</a>
+    <a href="/sl#sodelovanja">Sodelovanja</a>
+    <a href="/sl/ekipa">Ekipa</a>
+    <a href="/sl/vstopnice">Moje vstopnice</a>
+    <a class="glava__jezik" href="/" hreflang="en" lang="en" aria-label="EN, English">EN</a>
+  </nav>
+  <a class="g g--glava" href="/app/">Odpri aplikacijo</a>
+  <button class="glava__meni" type="button" aria-haspopup="dialog">Meni</button>
+</header>
+
+<dialog class="meni" aria-label="Meni">
+  <button class="meni__zapri" type="button">Zapri</button>
+  <nav class="meni__seznam" aria-label="Meni">
+    <a href="/sl#events">Naši dogodki</a>
+    <a href="/sl#sodelovanja">Sodelovanja</a>
+    <a href="/sl/ekipa">Ekipa</a>
+    <a href="/sl/vstopnice">Moje vstopnice</a>
+    <a class="meni__jezik" href="/" hreflang="en" lang="en">English</a>
+  </nav>
+</dialog>
+
+<main id="vsebina">
+<section class="prvi" id="vrh">
+  <div class="karta" aria-hidden="true"><svg class="karta__ceste" viewBox="0 0 1800 1350" preserveAspectRatio="xMidYMid slice" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M-60 980 Q200 930 310 970 Q420 1010 520 955 Q620 900 710 830 Q800 760 890 740 Q980 720 1080 760 Q1180 800 1280 780 Q1380 760 1490 700 Q1600 640 1740 620 L1880 600" stroke="#24356E" stroke-width="46"/><path d="M-60 980 Q200 930 310 970 Q420 1010 520 955 Q620 900 710 830 Q800 760 890 740 Q980 720 1080 760 Q1180 800 1280 780 Q1380 760 1490 700 Q1600 640 1740 620 L1880 600" stroke="#121A36" stroke-width="40"/><path d="M774 394 Q815 461 831 497 Q847 533 858 571 L870 608 M1767 222 Q1792 135 1814 96 Q1835 56 1850 14 M645 871 Q657 937 663 971 Q669 1005 671 1039 Q673 1073 668 1106 L663 1140 M1780 632 Q1868 620 1909 604 M197 1156 Q208 1092 211 1060 Q213 1027 216 995 Q220 962 223 930 Q227 897 237 867 Q248 836 257 804 L265 773 M956 734 Q871 729 829 727 Q786 725 744 728 L701 730 M876 842 Q849 907 838 941 Q827 975 820 1010 Q813 1045 812 1080 L810 1116 M716 336 Q658 367 634 389 Q609 410 590 437 Q571 463 547 486 L524 509 M1440 1298 Q1513 1283 1550 1277 Q1587 1270 1624 1263 Q1660 1255 1697 1250 L1735 1245 M442 726 Q446 834 441 888 Q436 942 419 993 Q402 1044 384 1095 Q365 1146 351 1199 Q337 1251 320 1302 L302 1353 M160 1048 Q189 1128 206 1167 Q222 1206 246 1241 Q270 1275 302 1304 Q333 1332 368 1356 M132 209 Q153 290 154 333 Q154 375 158 417 Q162 459 163 501 Q165 543 167 585 L169 627 M237 624 Q148 614 105 603 Q62 591 18 580 Q-25 569 -68 556 M74 893 Q59 785 61 730 Q63 676 76 623 Q89 570 93 515 Q96 460 110 408 Q124 355 136 302 L148 249 M308 1026 Q232 1039 195 1049 Q158 1058 123 1075 Q89 1092 52 1102 Q15 1112 -19 1130 M4 704 Q92 732 135 746 Q179 761 223 775 L267 789 M1768 395 Q1797 313 1809 271 Q1821 229 1831 186 M429 944 Q383 856 352 818 Q320 781 292 739 Q265 698 248 652 L231 605 M1388 1365 Q1426 1314 1441 1285 Q1455 1257 1473 1230 Q1491 1204 1512 1179 L1533 1155 M462 1373 Q466 1310 469 1279 Q473 1248 480 1218 Q487 1188 490 1156 Q493 1125 493 1094 Q492 1063 496 1032 L499 1001 M1440 160 Q1513 189 1549 204 Q1585 220 1617 242 L1649 265 M368 161 Q286 202 245 222 Q204 243 161 260 Q119 277 74 286 Q29 295 -13 314 M13 1064 Q59 993 78 956 Q97 918 109 877 L121 837 M1070 670 Q1096 593 1112 555 Q1128 518 1147 482 Q1165 446 1190 413 Q1215 381 1242 351 Q1269 321 1296 290 L1322 260 M423 1191 Q408 1103 401 1059 Q395 1015 392 970 L390 925 M1464 330 Q1392 326 1357 317 Q1322 308 1289 293 Q1257 278 1222 268 Q1187 258 1152 253 L1116 247 M253 1384 Q347 1358 390 1335 Q432 1312 475 1288 L517 1264 M1779 122 Q1741 61 1723 29 Q1704 -2 1685 -32 M1193 1341 Q1293 1358 1340 1376 M1223 1104 Q1253 1198 1265 1245 Q1277 1293 1286 1341 Q1294 1390 1296 1439 M233 443 Q286 407 314 392 Q342 376 367 356 Q392 337 414 314 L436 290 M1021 443 Q996 544 991 597 Q986 649 989 701 L991 753 M491 1316 Q596 1290 645 1269 Q695 1247 747 1232 Q799 1217 850 1200 Q901 1183 950 1161 L999 1138 M718 511 Q730 612 743 661 Q756 710 760 761 L763 811 M200 779 Q198 681 194 633 Q189 584 189 536 Q189 487 199 439 L209 392 M1436 1344 Q1506 1346 1541 1342 Q1576 1339 1611 1342 Q1646 1346 1681 1349 M1661 835 Q1619 901 1591 929 Q1564 957 1542 990 Q1520 1022 1507 1059 L1493 1096 M698 821 Q677 925 657 974 Q636 1022 618 1072 Q600 1122 579 1171 Q558 1219 538 1268 Q518 1317 497 1366 M262 1101 Q318 1006 337 955 Q356 904 378 853 L399 803 M551 287 Q566 354 578 386 Q590 418 609 447 Q627 476 641 508 L655 539 M11 648 Q114 651 165 646 Q216 641 266 627 Q315 614 366 608 Q417 603 469 604 L520 606 M39 1281 Q41 1211 38 1176 Q35 1141 27 1106 Q18 1072 11 1038 Q4 1003 -1 968 Q-6 933 -8 898 M1199 965 Q1219 1059 1219 1107 Q1218 1155 1228 1202 L1238 1249 M1688 509 Q1676 421 1669 377 Q1662 334 1660 289 Q1659 245 1664 201 Q1668 157 1676 113 M675 870 Q686 942 695 977 Q703 1013 717 1047 Q731 1080 752 1110 Q773 1140 794 1170 L814 1200 M1664 705 Q1602 681 1572 668 Q1542 655 1510 648 Q1478 641 1447 630 Q1416 619 1384 611 Q1352 604 1320 597 L1287 591 M1053 1149 Q1048 1081 1051 1047 Q1055 1014 1059 980 L1063 946 M362 47 Q342 153 320 203 Q298 252 282 304 L267 355 M923 672 Q938 748 942 786 Q946 825 946 863 L946 902 M1152 433 Q1250 435 1299 441 Q1347 448 1395 458 Q1443 467 1488 487 Q1532 508 1580 518 Q1628 528 1677 530 L1726 532 M1549 134 Q1584 220 1611 259 Q1637 297 1671 330 Q1704 363 1729 402 L1753 442 M570 216 Q570 316 567 365 Q563 415 553 464 Q543 512 526 559 Q508 605 500 654 Q492 703 486 753 L481 802 M37 1114 Q136 1092 185 1085 Q235 1077 285 1071 Q336 1064 383 1048 L431 1032" stroke="#222C52" stroke-width="3"/><g stroke="#34437F" stroke-width="7"><path class="cesta" d="M940 703 Q1079 719 1146 738 Q1213 758 1282 770 Q1351 782 1421 783 Q1491 784 1561 793 Q1630 803 1700 808 Q1770 813 1840 815"/><path class="cesta" d="M921 744 Q1017 846 1072 889 Q1127 932 1175 983 Q1223 1034 1270 1086 Q1316 1138 1371 1183 Q1425 1227 1473 1278 Q1521 1329 1564 1384"/><path class="cesta" d="M882 760 Q910 897 912 967 Q914 1037 913 1107 Q911 1177 916 1247 Q921 1317 923 1387"/><path class="cesta" d="M856 755 Q807 886 786 953 Q766 1020 740 1085 Q714 1150 678 1210 Q642 1270 600 1326 Q559 1383 517 1438"/><path class="cesta" d="M821 712 Q688 756 619 766 Q550 776 483 799 Q417 821 349 836 Q280 852 213 871 Q146 890 78 908 Q10 925 -57 945"/><path class="cesta" d="M826 674 Q696 621 630 598 Q564 574 501 544 Q438 514 372 492 Q305 469 238 450 Q170 431 103 412 Q36 393 -31 373"/><path class="cesta" d="M850 648 Q762 539 716 487 Q669 435 614 391 Q560 347 503 306 Q446 265 384 232 Q322 200 258 173 Q193 146 129 118 Q65 89 3 57"/><path class="cesta" d="M890 641 Q913 503 927 434 Q941 366 965 300 Q988 234 1005 166 Q1022 98 1046 32 Q1069 -34 1094 -99"/><path class="cesta" d="M920 656 Q1025 563 1074 513 Q1123 463 1174 415 Q1225 367 1268 312 Q1312 257 1357 203 Q1401 149 1444 94 Q1487 39 1529 -17"/><path class="cesta" d="M1421 700 Q1375 841 1320 915 Q1264 989 1200 1028 Q1135 1066 1055 1090 Q974 1114 879 1110 Q785 1105 697 1083 Q609 1062 554 1018 Q498 975 436 907 Q373 839 364 769 Q354 700 386 627 Q418 553 454 489 Q490 425 550 378 Q610 331 701 312 Q792 294 883 296 Q974 297 1060 300 Q1146 302 1217 355 Q1287 408 1317 479 Q1347 551 1377 625 L1406 700"/></g></svg><canvas></canvas><span class="tocka"><i></i><i></i><b></b></span></div>
+  <h1 lang="en"><span>Slovenian</span> <br><span>nightlife</span> <br class="ozek"><span>is</span> <br class="sirok"><span>about</span> <br class="ozek"><span>to change.</span></h1>
+  <div class="prvi__v">
+    <p class="uvod">Organiziramo dogodke in vstopnice prodajamo v svoji aplikaciji. Odpreš jo v brskalniku, brez nalaganja.</p>
+    <div class="prvi__gumba"><a class="g g--velik" href="/app/">Odpri aplikacijo</a><a class="g g--obroba" href="https://apps.apple.com/si/app/id6812742331">Prenesi za iPhone</a></div>
+    <button class="gib" type="button" aria-label="Ustavi gibanje na strani" data-ustavi="Ustavi gibanje na strani" data-zazeni="Zaženi gibanje na strani"><svg viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path class="ip" d="M4 2h4v16H4zM12 2h4v16h-4z"/><path class="ig" d="M5 2l13 8-13 8z"/></svg></button>
+  </div>
+</section>
+
+<section class="nasl" id="naslednji">
+  <p class="nasl__brez" data-ce="brez"><span data-brez="Datum naslednjega dogodka bomo objavili na Instagramu.">Datume in vstopnice objavljamo na Instagramu.</span> <a href="https://www.instagram.com/outly.si/">@outly.si</a></p>
+  <article class="dog" data-ce="dogodek">
+  <p class="dog__dan" aria-hidden="true"><b data-d="dan"></b><span data-d="mesec"></span></p>
+  <div class="dog__kaj">
+    <h2><span class="dog__oznaka">Naslednji dogodek<span class="sr">: </span></span><span class="dog__ime" data-d="ime"></span></h2>
+    <p class="dog__pod" data-d="podnaslov"></p>
+    <p class="dog__kdaj" data-d="kdaj"></p>
+    <p><span data-d="kje"></span><span class="dog__starost" data-d="starost"></span></p>
+  </div>
+  <div class="dog__nakup"><p class="dog__stanje" data-d="stanje"></p><a class="g" data-d="gumb" href="/app/"></a><p class="drobno" data-d="opomba"></p>
+    <a class="vec" data-d="vec" href="/app/club/6" hidden></a></div>
+</article>
+</section>
+
+<section class="mdog" id="events"><span id="dogodki"></span>
+  <div class="mdog__v"><h2>Naši dogodki</h2><p class="uvod">Pripravljamo še tri serije. Zaenkrat jih ne izdamo.</p></div>
+  <ul class="stena">
+    <li><a class="ser" href="/sl/quickie"><span class="plakat"><img src="/stran/slike/quickie-plakat-720.webp" srcset="/stran/slike/quickie-plakat-720.webp 720w, /stran/slike/quickie-plakat-1086.webp 1086w" sizes="(max-width:900px) 50vw, 25vw" width="1086" height="1448" loading="lazy" decoding="async" alt="Plakat za QUICKIE: It's Complicated"></span><span class="ser__ime"><span class="q">QUICKIE</span></span></a></li>
+    <li><button class="ser" type="button" aria-label="Nerazkrita serija"><span class="plakat plakat--1"><canvas></canvas></span><span class="ser__ime" aria-hidden="true">?</span></button></li>
+    <li><button class="ser" type="button" aria-label="Nerazkrita serija"><span class="plakat plakat--2"><canvas></canvas></span><span class="ser__ime" aria-hidden="true">?</span></button></li>
+    <li><button class="ser" type="button" aria-label="Nerazkrita serija"><span class="plakat plakat--3"><canvas></canvas></span><span class="ser__ime" aria-hidden="true">?</span></button></li>
+  </ul>
+</section>
+
+<section class="kaj" id="kaj-delamo">
+  <div class="listek" data-tu>
+    <div class="listek__v"><h2>Kaj je Outly</h2><p class="uvod">Outly smo pet ljudi, ki organiziramo dogodke. Naredili smo tudi svojo aplikacijo: v njej kupiš vstopnico, na vratih pa jo z isto aplikacijo skeniramo. Kupiš lahko tudi brez računa.</p></div>
+    <div class="listek__k" aria-hidden="true"></div>
+  </div>
+</section>
+
+<section class="sod" id="sodelovanja"><span id="partnerji"></span>
+  <div class="sod__v">
+    <h2>Sodelovanja</h2>
+    <p class="uvod">Imate prostor za dogodek ali bi se radi predstavili z znamko? Pišite ali pokličite.</p>
+    <p>Napišite, kje je prostor in koliko ljudi sprejme, ali kaj bi z znamko radi naredili.</p>
+    <div class="sod__k"><p>Luka Rakuša Đurđević</p><a href="mailto:luka@outly.si">luka@outly.si</a><a href="tel:+38640650224">+386 40 650 224</a></div>
+  </div>
+  <div class="prostor" aria-hidden="true"><canvas></canvas></div>
+  </section>
+
+<section class="mekipa" id="ekipa">
+  <div class="mekipa__v"><h2>Ekipa</h2><a class="vec" href="/sl/ekipa">Spoznaj ekipo</a></div>
+  <ul class="figure" data-tu><li><span>Luka Rakuša Đurđević</span></li><li><span>Fedja Bogataj Čufer</span></li><li><span>Martin Božič</span></li><li><span>David Bajrektarević</span></li><li><span>Alem Halilbašić</span></li></ul>
+</section>
+</main>
+
+<footer class="noga">
+  <div class="noga__stolpci">
+    <nav aria-labelledby="n-outly"><h2 id="n-outly">Outly</h2>
+      <a href="/sl#events">Naši dogodki</a>
+      <a href="/sl#sodelovanja">Sodelovanja</a>
+      <a href="/sl/ekipa">Ekipa</a></nav>
+    <nav aria-labelledby="n-vstopnice"><h2 id="n-vstopnice">Vstopnice</h2>
+      <a href="/app/">Odpri aplikacijo</a>
+      <a href="https://apps.apple.com/si/app/id6812742331">Aplikacija za iPhone</a>
+      <a href="/sl/vstopnice">Kje je moja vstopnica?</a></nav>
+    <nav aria-labelledby="n-kontakt"><h2 id="n-kontakt">Kontakt</h2>
+      <a href="mailto:luka@outly.si">luka@outly.si</a>
+      <a href="tel:+38640650224">+386 40 650 224</a>
+      <a href="https://www.instagram.com/outly.si/">Instagram</a></nav>
+    <nav aria-labelledby="n-pravno"><h2 id="n-pravno">Pravno</h2>
+      <a href="/terms" hreflang="sl">Pogoji uporabe</a>
+      <a href="/privacy-app">Politika zasebnosti</a>
+      <a href="/support" hreflang="en">Podpora</a></nav>
+  </div>
+  <div class="noga__podjetje"><p>Outly upravlja podjetje NEXT DIMENSIONS, družba za marketing, d.o.o., Trebče 81, 3256 Bistrica ob Sotli. Vpisano v Poslovni register Slovenije, matična številka 7238274000, davčna številka 57469911. Podjetje ni zavezanec za DDV.</p><button class="gib" type="button" aria-label="Ustavi gibanje na strani" data-ustavi="Ustavi gibanje na strani" data-zazeni="Zaženi gibanje na strani"><svg viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path class="ip" d="M4 2h4v16H4zM12 2h4v16h-4z"/><path class="ig" d="M5 2l13 8-13 8z"/></svg></button></div>
+  <div class="noga__klub" aria-hidden="true"><svg class="klub" viewBox="0 0 440 250"><path d="M8 250V52H432V250" fill="#111732"/><rect x="0" y="40" width="440" height="14" fill="#34437F"/><path d="M118 82H410V216H118Z" fill="#0A0D18"/><path d="M30 250V146H88V250Z" fill="#DCE5FF"/><g stroke="#34437F" stroke-width="3" fill="none"><path d="M9.500 54V250M430.500 54V250"/><path d="M118 82H410V216H118Z"/><path d="M28.500 250V144.500H89.500V250"/></g></svg><canvas></canvas></div>
+</footer>
+
+
+<script type="application/json" id="besede">{"kupi":"Kupi vstopnico, {cena}","brezplacno":"Vzemi brezplačno vstopnico","poglej":"Poglej dogodek","opomba":"Kupiš v brskalniku, brez registracije. Vstopnico dobiš po e-⁠pošti.","opomba_brezplacno":"Vzameš jo v brskalniku, brez registracije. Pokaže se takoj, zato si jo shrani.","malo":"Na voljo je le še malo vstopnic.","razprodano":"Razprodano","kmalu":"Prodaja se začne {kdaj}.","zaprto":"Vstopnic trenutno ni v prodaji.","poteka":"Dogodek že poteka.","vec":"Vsi prihajajoči dogodki ({n})","dnevi":["nedelja","ponedeljek","torek","sreda","četrtek","petek","sobota"],"meseci":["januar","februar","marec","april","maj","junij","julij","avgust","september","oktober","november","december"],"meseci_rod":["januarja","februarja","marca","aprila","maja","junija","julija","avgusta","septembra","oktobra","novembra","decembra"]}</script>
+<script src="/stran/stran.js?v=6c380374f2"></script>
+<script src="/stran/klub.js?v=6f3dc33f72"></script>
+<script src="/stran/dogodek.js?v=5b803c6d98"></script>
+<script src="/stran/zemljevid.js?v=64a81b7bcf"></script>
+<script src="/stran/plakati.js?v=825fee5668"></script>
+<script src="/stran/prostor.js?v=f6a1d83649"></script>
+</body>
+</html>
