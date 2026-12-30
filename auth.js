@@ -851,7 +851,11 @@
   // povezavo iz maila), takrat je treba najprej izbrati novo geslo.
   let pendingRecovery = false;
 
+  // supabase-js za obnovljeno sejo sprozi SIGNED_IN PRED INITIAL_SESSION: to ni nova prijava (#114, tekma s POVEZAVA).
+  let zaceto = false;
   client.auth.onAuthStateChange(async (event, session) => {
+    const obnovljena = !zaceto;
+    if (event === "INITIAL_SESSION") zaceto = true;
     // Znamenje ponovne prijave za izbris racuna (webapp/js/oauth.js) ne preživi odjave ali nove prijave.
     if (event === "SIGNED_OUT" || event === "SIGNED_IN") { try { sessionStorage.removeItem("outly_oauth_izbris" /* enako kot KLJUC_IZBRIS v webapp/js/supabase.js (klasicen skript ne more uvoziti) */); } catch (_) { /* brez */ } }
     const before = user && user.id;
@@ -881,7 +885,8 @@
 
       // Nova prijava: brez usernama → vprasaj zanj.
       const fresh = event === "SIGNED_IN" && before !== user.id;
-      if (fresh) {
+      // Ob prihodu s povezavo za obnovljeno sejo plosco odpre SAMO blok POVEZAVA spodaj, sicer povozi obrazec in sporocilo.
+      if (fresh && !(POVEZAVA && obnovljena)) {
         if (!drawer.hidden) route("profile");
         else if (profile && !profile.username) open("username");
       }
