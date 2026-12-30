@@ -83,6 +83,8 @@ async function telefon(brskalnik, svet, { sirina = 393, jezik = "en", kontekst =
       localStorage.setItem("outly_jezik", JSON.stringify(jez));
       if (!localStorage.getItem("sb-zbewqcxnvrwebxonvebx-auth-token")) localStorage.setItem("sb-zbewqcxnvrwebxonvebx-auth-token", JSON.stringify({ access_token: "a.b.c", refresh_token: "r", token_type: "bearer", expires_in: 36000, expires_at: Math.floor(Date.now() / 1000) + 36000, user: { id: "u1", email: "v@example.com", app_metadata: { provider: "email" }, user_metadata: {} } }));
       window.__kode = []; window.__detect = "ok";
+      // premik stenske ure (vratar popravi uro): samo Date, ne performance.now
+      { const D0 = Date; window.__premik = 0; window.Date = class extends D0 { constructor(...a) { if (a.length) super(...a); else super(D0.now() + window.__premik); } static now() { return D0.now() + window.__premik; } }; }
       if (sessionStorage.getItem("__detect")) window.__detect = sessionStorage.getItem("__detect");
       window.BarcodeDetector = class {
         static async getSupportedFormats() { return ["qr_code"]; }
@@ -133,10 +135,13 @@ async function telefon(brskalnik, svet, { sirina = 393, jezik = "en", kontekst =
           tickets: t.naSeznamu ? [...svet.vstopnice.values()].filter(v => v.naSeznamu) : [] });
       }
       if (p === "/business/tickets/scan-batch") {
-        const { scans } = route.request().postDataJSON(), nacin = t.nacin;
+        const { scans } = route.request().postDataJSON();
+        const p2 = (t.pravilo && t.pravilo(scans, t.paketi.length + 1)) || {};   // { nacin, zamik, pred } za ta klic
+        const nacin = p2.nacin || t.nacin;
         t.paketi.push({ ob: Date.now(), scans, nacin });
         const obdelaj = () => scans.map(s => {
           const serial = serialOd(s.qr), v = svet.vstopnice.get(serial), kljuc = s.device_id + "|" + s.client_scan_id;
+          if (t.napakaZa && t.napakaZa.has(serial)) return { client_scan_id: s.client_scan_id, serial, result: "error", used_at: null };
           if (svet.ids.has(kljuc)) return { client_scan_id: s.client_scan_id, serial, ...svet.ids.get(kljuc) };
           let r;
           if (!v) r = { result: "unknown", used_at: null };
@@ -151,7 +156,10 @@ async function telefon(brskalnik, svet, { sirina = 393, jezik = "en", kontekst =
         if (nacin === "prazen") return json(200, { results: [] });
         if (nacin === "smet") return route.fulfill({ status: 200, headers: glave, body: "<html>" }).catch(() => {});
         if (/^\d+$/.test(nacin)) return json(Number(nacin), { message: nacin === "404" ? "Club not found." : nacin === "403" ? "Forbidden." : "Too many." });
-        if (t.zamik) await zakasni(t.zamik);
+        const zamik = p2.zamik ?? t.zamik;
+        if (zamik) await zakasni(zamik);
+        if (p2.status) return json(p2.status, { message: "gateway" });
+        if (p2.pred) await p2.pred();
         return json(200, { results: obdelaj() });
       }
       return json(200, []);
@@ -435,16 +443,19 @@ S("S14 izid z zamikom v brskalniku: ONE GUEST ONLY in PREVIOUS GUEST: LET IN", a
   if (POSNETKI) await A.page.screenshot({ path: `${POSNETKI}/prejsnji-1280-en.png` });
   return [A];
 });
-S("S17 obvisel IndexedDB ne podaljsa cakanja (D4)", async b => {
-  const svet = novSvet(), v = svet.nova();
+S("S17 obvisele VSE transakcije IndexedDB in mrtvo omrezje: prvi <= 2,6 s, naslednji ~2 s (S11)", async b => {
+  const svet = novSvet(), [v, v2] = [svet.nova(), svet.nova()];
   const A = await telefon(b, svet);
   A.nacin = "hang";
-  await A.page.evaluate(() => {   // zapisovalne transakcije vrste se nikoli ne koncajo
-    const o = IDBDatabase.prototype.transaction;
-    IDBDatabase.prototype.transaction = function (s, m, ...r) { return m === "readwrite" && String(s) === "skeni" ? { objectStore: () => ({ put: () => ({}) }) } : o.call(this, s, m, ...r); };
+  await A.page.evaluate(() => {   // nobena transakcija (tudi branje) se nikoli ne konca
+    const nic = new Proxy(function () {}, { get: (_, k) => (k === "then" ? undefined : nic), apply: () => nic, set: () => true });
+    IDBDatabase.prototype.transaction = () => nic;
   });
   const a = await skeniraj(A, v.qr);
-  trdi(a.barva === "zelena" && a.ms < 3200, j(a));
+  trdi(a.barva === "zelena" && a.ms <= 2600, "prvi " + j(a));
+  await zakasni(1200);
+  const c = await skeniraj(A, v2.qr);
+  trdi(c.barva === "zelena" && c.ms <= 2000, "drugi " + j(c));
   return [A];
 });
 /* P8: bralnik */
@@ -477,13 +488,209 @@ S("S16 brez jsQR: viden napis in Try again", async b => {
   return [A];
 });
 
+/* ---------- pregled, 1. krog (S1-S10) ---------- */
+const uporabi = (svet, v) => { const x = svet.vstopnice.get(v.serial); x.status = "used"; x.used_at = new Date().toISOString(); };
+const kopijaRdeca = async (t, svet, v, kaj) => { uporabi(svet, v); const k = await skeniraj(t, v.qr); trdi(k.barva === "rdeca" && /ALREADY SCANNED/.test(k.besedilo), kaj + ": " + j(k)); };
+S("N1 po enem pocasnem odgovoru (nato 150 / 1300 ms) kopija ni zelena (S1a)", async b => {
+  const vse = [];
+  await Promise.all([150, 1300].map(async hitrost => {
+    const svet = novSvet(), v1 = svet.nova(), kopija = svet.nova();
+    const B = await telefon(b, svet);
+    B.pravilo = (scans, n) => ({ zamik: n === 1 ? 2400 : hitrost });
+    await skeniraj(B, v1.qr);
+    await zakasni(9000);
+    await kopijaRdeca(B, svet, kopija, hitrost + " ms");
+    vse.push(B);
+  }));
+  return vse;
+});
+S("N9 paket iz vrste 2,3 s izprazni vrsto, nato kopija ni zelena (S1a)", async b => {
+  const svet = novSvet(), v1 = svet.nova(), kopija = svet.nova();
+  const B = await telefon(b, svet);
+  B.pravilo = (scans, n) => (n === 1 ? { nacin: "500" } : n === 2 ? { zamik: 2300 } : {});
+  await skeniraj(B, v1.qr);
+  await cakaj(B, "caka", /: 0/, 20000);
+  await zakasni(7000);
+  await kopijaRdeca(B, svet, kopija, "N9");
+  return [B];
+});
+S("M mrtvo omrezje 60 s: naslednji takoj, <= 15 zahtev, v 6 s spet streznik (S1b, S1e)", async b => {
+  const svet = novSvet(), v = [1, 2, 3, 4].map(() => svet.nova()), kopija = svet.nova();
+  const A = await telefon(b, svet);
+  A.nacin = "hang";
+  const prvi = await skeniraj(A, v[0].qr), od = Date.now();
+  trdi(prvi.ms <= 2600, "prvi " + prvi.ms);
+  for (const i of [1, 2, 3]) { await zakasni(i === 1 ? 1500 : 6000); const x = await skeniraj(A, v[i].qr); trdi(x.barva === "zelena" && x.ms < 500, i + ": " + j(x)); }
+  await zakasni(60000 - (Date.now() - od));
+  const n = A.paketi.filter(p => p.ob >= od).length;
+  trdi(n <= 15, "zahtev v 60 s: " + n);
+  A.nacin = "ok";
+  await zakasni(6000);
+  await kopijaRdeca(A, svet, kopija, "po okrevanju");
+  return [A];
+});
+S("C stalno pocasen streznik: prvi caka, naslednji ne; po zaprtju ni zahtev (S1c, S1d)", async b => {
+  const svet = novSvet(), v1 = svet.nova(), v2 = svet.nova(), v3 = svet.nova();
+  const A = await telefon(b, svet);
+  A.zamik = 2500;
+  await skeniraj(A, v1.qr);
+  for (const v of [v2, v3]) { await zakasni(3000); const x = await skeniraj(A, v.qr); trdi(x.barva === "zelena" && x.ms < 500, "naslednji " + j(x)); }
+  await cakaj(A, "caka", /: 0/, 20000);
+  await A.page.evaluate(() => { history.pushState({}, "", "/app"); dispatchEvent(new PopStateEvent("popstate")); });
+  await A.page.locator("video.skener-video").waitFor({ state: "detached" });
+  await zakasni(1000);
+  const n = A.paketi.length;
+  await zakasni(7000);
+  trdi(A.paketi.length === n, "zahteve po zaprtju: " + (A.paketi.length - n));
+  return [A];
+});
+S("F prazen paket hiter, pravi skeni 2,5 s: v 60 s caka najvec 5 gostov (S1f)", async b => {
+  const svet = novSvet(), v = Array.from({ length: 15 }, () => svet.nova());
+  const A = await telefon(b, svet);
+  A.pravilo = scans => ({ zamik: scans.length ? 2500 : 0 });
+  let cakali = 0;
+  for (const x of v) { const od = Date.now(), k = await skeniraj(A, x.qr); if (k.ms >= 1500) cakali++; await zakasni(Math.max(0, 4000 - (Date.now() - od))); }
+  trdi(cakali >= 1 && cakali <= 5, "cakalo " + cakali);
+  return [A];
+});
+for (const [ime, pravilo] of [["obvisi", { nacin: "hang" }], ["504 po 8 s", { zamik: 8000, status: 504 }]]) {
+  S(`G samo prvi klic ${ime}: zapis v ~5 s na strezniku, kopiji rdeci, ostane Online (S2g)`, async b => {
+    const svet = novSvet(), v1 = svet.nova(), naB = svet.nova();
+    const A = await telefon(b, svet), B = await telefon(b, svet);
+    A.pravilo = (scans, n) => (n === 1 ? pravilo : {});
+    const od = Date.now();
+    await skeniraj(A, v1.qr);
+    await pocakaj(() => svet.vstopnice.get(v1.serial).status === "used", "zapis na strezniku", 5000 - (Date.now() - od));
+    await zakasni(Math.max(0, 8000 - (Date.now() - od)));
+    const b1 = await skeniraj(B, v1.qr);
+    trdi(b1.barva === "rdeca", "B ob 8 s " + j(b1));
+    await zakasni(Math.max(0, 15800 - (Date.now() - od)));
+    trdi(/Online/.test(await besedilo(A, "povezava")), "napis " + await besedilo(A, "povezava"));
+    await kopijaRdeca(A, svet, naB, "A ob 16 s");
+    return [A, B];
+  });
+}
+S("H dvojni izid istega zapisa: N in, Waiting, Conflicts pravilni (S2h)", async b => {
+  const vse = [];
+  for (const zavrni of [undefined, "unpaid"]) {
+    const svet = novSvet(), v = svet.nova(zavrni ? { zavrni } : {});
+    const A = await telefon(b, svet);
+    A.pravilo = (scans, n) => (n === 1 ? { zamik: 4500 } : n === 2 && scans.length ? { zamik: 300 } : {});
+    await skeniraj(A, v.qr);
+    await zakasni(5000);
+    trdi(/: 0/.test(await besedilo(A, "caka")), "Waiting");
+    trdi(await stevilo(A, "stevec-noter") === 1, "N in " + await besedilo(A, "stevec-noter"));
+    trdi(await ima(A, "konflikti") === (zavrni ? 1 : 0), "konflikti");
+    if (zavrni) trdi(/Conflicts: 1/.test(await besedilo(A, "znacka-konflikti")), "en konflikt");
+    vse.push(A); await A.page.close();
+  }
+  return vse;
+});
+S("N4 zgreseno branje tik pred izidom v brskalniku (S4)", async b => {
+  const vse = [];
+  for (const [zavrni, tip] of [[undefined, "prejsnji-spuscen"], ["unpaid", "prejsnji-zavrnjen"]]) {
+    const svet = novSvet(), x = svet.nova(zavrni ? { zavrni } : {}), y = svet.nova();
+    const A = await telefon(b, svet);
+    A.pravilo = (scans, n) => (n === 1 ? { zamik: 1500, pred: async () => { await A.page.evaluate(() => { window.__kode = []; }); await zakasni(150); } } : {});
+    await A.page.evaluate(k => { window.__kode = [k]; }, x.qr);
+    await pocakaj(() => A.paketi.length === 1, "klic");
+    await A.page.evaluate(k => { window.__kode = [k]; }, y.qr);
+    await A.page.locator(`[data-testid="rezultat"][data-tip="${tip}"]`).waitFor({ timeout: 4000 });
+    vse.push(A);
+  }
+  return vse;
+});
+S("Q1 ista koda na dveh telefonih med cakanjem ni zelena (S5)", async b => {
+  const svet = novSvet(), v = svet.nova();
+  const A = await telefon(b, svet);
+  A.zamik = 1600;
+  await A.page.evaluate(k => { window.__kode = [k]; }, v.qr);
+  await pocakaj(() => A.paketi.length === 1, "klic");
+  await A.page.evaluate(k => { window.__kode = [k, k]; }, v.qr);
+  await zakasni(700);
+  await A.page.evaluate(k => { window.__kode = [k]; }, v.qr);
+  await A.page.locator('[data-testid="rezultat"][data-tip="ena-oseba"]').waitFor({ timeout: 4000 });
+  trdi(!(await A.page.evaluate(() => window.__kartice.some(k => k.barva === "zelena"))), "zelena");
+  return [A];
+});
+S("Z drug zavihek drzi zaklep 8 s: sodba <= 2,9 s, brez povezave < 1,5 s (S6)", async b => {
+  const vse = [];
+  for (const brez of [false, true]) {
+    const svet = novSvet(), v = svet.nova();
+    const A = await telefon(b, svet);
+    if (brez) { await A.ctx.setOffline(true); await cakaj(A, "povezava", /Offline/); }
+    await A.page.evaluate(() => { navigator.locks.request("outly-sken-odlocitev-1", () => new Promise(r => setTimeout(r, 8000))); });
+    const a = await skeniraj(A, v.qr);
+    trdi(a.barva === "zelena" && a.ms < (brez ? 1500 : 2900), j(a));
+    vse.push(A);
+  }
+  return vse;
+});
+S("U 503 in ura -1 h: vrsta se izprazni, hitra pot se vrne (S7)", async b => {
+  const svet = novSvet(), v1 = svet.nova(), kopija = svet.nova();
+  const A = await telefon(b, svet);
+  A.nacin = "503";
+  await skeniraj(A, v1.qr);
+  await A.page.evaluate(() => { window.__premik = -3600000; });
+  A.nacin = "ok";
+  await cakaj(A, "caka", /: 0/, 9000);
+  await zakasni(1000);
+  await kopijaRdeca(A, svet, kopija, "po skoku ure");
+  return [A];
+});
+S("P3 zaslon ugasne med cakanjem: gost ni spuscen, po vrnitvi zelena (S8)", async b => {
+  const svet = novSvet(), v = svet.nova();
+  const A = await telefon(b, svet);
+  A.zamik = 900;
+  const vidnost = s => A.page.evaluate(s => { Object.defineProperty(document, "visibilityState", { configurable: true, get: () => s }); document.dispatchEvent(new Event("visibilitychange")); }, s);
+  await A.page.evaluate(k => { window.__kode = [k]; }, v.qr);
+  await pocakaj(() => A.paketi.length === 1, "klic");
+  await vidnost("hidden");
+  await zakasni(1500);
+  await A.page.evaluate(() => { window.__kode = []; });
+  trdi(await A.page.evaluate(() => window.__kartice.length) === 0 && await stevilo(A, "stevec-noter") === 0, "kartica ob ugasnjenem zaslonu");
+  await vidnost("visible");
+  await A.page.locator("video.skener-video:not(.skrito-video)").waitFor();
+  await zakasni(1000);
+  const a = await skeniraj(A, v.qr);
+  trdi(a.barva === "zelena", "po vrnitvi " + j(a));
+  return [A];
+});
+S("P2 error enega zapisa v vrsti ne izklopi streznika in ne zadrzi drugih (S9)", async b => {
+  const svet = novSvet(), v1 = svet.nova(), v2 = svet.nova(), kopija = svet.nova();
+  const A = await telefon(b, svet);
+  A.napakaZa = new Set([v1.serial]);
+  await skeniraj(A, v1.qr);
+  await zakasni(1500);
+  await skeniraj(A, v2.qr);
+  await pocakaj(() => svet.vstopnice.get(v2.serial).status === "used", "v2 poslan", 4000);
+  await zakasni(1500);
+  await kopijaRdeca(A, svet, kopija, "ob error zapisu");
+  trdi(/: 1/.test(await besedilo(A, "caka")), "v1 ostane v vrsti");
+  return [A];
+});
+S("L zivo obmocje kartice se po izrisu ne spreminja (S10)", async b => {
+  const svet = novSvet(), v = svet.nova({ zavrni: "unpaid" }), k = svet.nova();
+  const A = await telefon(b, svet);
+  await skeniraj(A, v.qr);
+  await zakasni(2200);
+  uporabi(svet, k);
+  await skeniraj(A, k.qr, { drzi: true });
+  const n = await A.page.evaluate(() => new Promise(ok => { let n = []; const m = new MutationObserver(x => { for (const r of x) n.push(r.type + ":" + JSON.stringify(r.target.textContent) + " v " + (r.target.parentElement?.outerHTML || "").slice(0, 120)); }); m.observe(document.querySelector(".skener-rezultat-mesto"), { subtree: true, childList: true, characterData: true }); setTimeout(() => { m.disconnect(); ok(n); }, 5000); }));
+  trdi(n.length === 0, "sprememb " + n.length + " " + j(n.slice(0, 2)));
+  return [A];
+});
+
 (async () => {
   await new Promise(ok => streznik.listen(PORT, "127.0.0.1", ok));
   const brskalnik = await chromium.launch();
   const izbrani = Object.entries(scenariji).filter(([ime]) => !samo || samo.includes(ime.split(" ")[0]));
   let pade = 0;
   const zacetek = Date.now();
-  const vrsta = [...izbrani];
+  // dolgi (casovni) scenariji najprej, da cel tek ostane kratek
+  const dolgi = ["M", "F", "G", "C", "N1", "N9"];
+  const vrsta = [...izbrani].sort((a, b) => dolgi.includes(b[0].split(" ")[0]) - dolgi.includes(a[0].split(" ")[0]));
+  const VZPOREDNO = Number(process.env.SKEN_VZPOREDNO || 5);
   const delavec = async () => {
     for (let s; (s = vrsta.shift());) {
       const [ime, f] = s, t0 = Date.now();
@@ -498,7 +705,7 @@ S("S16 brez jsQR: viden napis in Try again", async b => {
       } catch (e) { pade++; console.log(`PADE   ${ime} - ${String(e.message).split("\n")[0].slice(0, 260)}`); }
     }
   };
-  await Promise.all(Array.from({ length: 4 }, delavec));
+  await Promise.all(Array.from({ length: VZPOREDNO }, delavec));
   console.log(`\n${pade ? pade + " od " + izbrani.length + " padlo" : "VSE OK (" + izbrani.length + ")"} v ${((Date.now() - zacetek) / 1000).toFixed(0)} s${ref ? " (--ref " + ref + ")" : ""}`);
   await brskalnik.close();
   streznik.close();

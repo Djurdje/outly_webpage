@@ -173,7 +173,7 @@ export function ustvariMotor({ klub }) {
   /* Ko je hitra izklopljena, povezavo preizkusa casovnik (vrsta, ce ima kaj, sicer prazen paket) - nikoli naslednji gost.
      zamude = zaporedni pravi skeni brez sodbe v roku: po drugem prazen preizkus hitre poti ne vrne takoj (streznik je lahko
      hiter za prazen paket in pocasen za pravega). */
-  let zamude = 0, hitraNajprej = 0, preizkusCasovnik = 0, preizkusam = false, zadnjiUspehOd = 0, dolgRok = false;
+  let zamude = 0, hitraNajprej = 0, preizkusCasovnik = 0, preizkusam = false, zadnjiUspehOd = 0, zadnjiPraviOd = 0, dolgRok = false;
   const odlozeni = new Map();   // id zapisa z "error" -> kdaj (mono) ga spet poslati
   const vLetu = new Set();          // id zapisov, katerih klic (hitra pot) v tej strani se tece
   const poslusalci = new Set();     // obKonfliktu (zaslon: pozna zavrnitev)
@@ -200,7 +200,8 @@ export function ustvariMotor({ klub }) {
     if (!preizkusCasovnik && zivo && !priprava) preizkusCasovnik = setTimeout(preizkusi, cez);
   }
   /* Popoln odgovor v roku za klic, zacet ob `od`. */
-  function uspeh(od) { zadnjiUspehOd = Math.max(zadnjiUspehOd, od); hitra = true; clearTimeout(preizkusCasovnik); preizkusCasovnik = 0; }
+  /* pravi = klic z vstopnico (prazen preizkus ne pove, ali je streznik hiter za prave skene). */
+  function uspeh(od, pravi) { zadnjiUspehOd = Math.max(zadnjiUspehOd, od); if (pravi) zadnjiPraviOd = Math.max(zadnjiPraviOd, od); hitra = true; clearTimeout(preizkusCasovnik); preizkusCasovnik = 0; }
   async function preizkusi() {
     preizkusCasovnik = 0;
     if (hitra || !zivo) return;
@@ -571,8 +572,8 @@ export function ustvariMotor({ klub }) {
           }
         }
         // hitra pove samo, ali streznik odgovarja v roku (element z "error" je odgovor).
-        if (odgovoril(kos, odg) && mono() - od <= SODBA_MS) { napakPoslji = 0; uspeh(od); }
-        else izklopiHitro();
+        if (odgovoril(kos, odg) && mono() - od <= SODBA_MS) { napakPoslji = 0; uspeh(od, true); }
+        else if (od >= zadnjiUspehOd) izklopiHitro();
         objavi({ napakaSinh: "" });
       }
     };
@@ -781,7 +782,7 @@ export function ustvariMotor({ klub }) {
     clearTimeout(t);
     const r = izid && izid.r;
     if (!izid) {
-      if (zadnjiUspehOd <= od) {
+      if (zadnjiPraviOd <= od) {   // tudi ce je vmes uspel prazen preizkus
         zamude++;
         hitraNajprej = mono() + (zamude < 2 ? 0 : zamude === 2 ? 10000 : 25000);
         izklopiHitro();
@@ -789,7 +790,7 @@ export function ustvariMotor({ klub }) {
     } else if (izid.e) napakaKlica(izid.e, od);
     else {
       omrezjeJe(true);
-      if (izid.ok) { zamude = 0; hitraNajprej = 0; uspeh(od); if (stanje.get().napakaSinh) objavi({ napakaSinh: "" }); }
+      if (izid.ok) { zamude = 0; hitraNajprej = 0; uspeh(od, true); if (stanje.get().napakaSinh) objavi({ napakaSinh: "" }); }
       else izklopiHitro();
       if (r) napakPoslji = 0;
     }

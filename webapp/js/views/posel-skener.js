@@ -608,7 +608,7 @@ function SkenerDogodkov({ motor, ms, zdaj, rezerva }) {
           <div class="kv-besedilo">
             <strong>${naslovR}</strong>
             ${opisR ? html`<span>${opisR}</span>` : null}
-            <span class="skener-ura" data-testid="ura-odlocitve">${uraSekunde(new Date(kartica.od))}${kartica.kaj === "znova" ? " · " + t("Shown again") : ""}</span>
+            <span class="skener-ura" data-testid="ura-odlocitve">${uraSekunde(new Date(kartica.od)) + (kartica.kaj === "znova" ? " · " + t("Shown again") : "")}</span>
             ${prejRdeca ? html`<span class="skener-prejsnji-sken" data-testid="prejsnji-sken">${prejRdeca}</span>` : null}
           </div>
           <button type="button" class="krog-gumb majhen skener-zapri" onClick=${e => { e.stopPropagation(); zapriKartico(); }} aria-label=${t("Close")}><${Ikona} ime="x" velikost=${16} /></button>
