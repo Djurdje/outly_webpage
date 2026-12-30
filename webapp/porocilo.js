@@ -21,6 +21,7 @@
     // Najprej skrajsaj: regex nad dolgim nizom brez presledkov bi bil pocasen.
     return String(s == null ? "" : s).slice(0, 1000)
       .replace(/[^\s@"'<>]+@[^\s@"'<>]+\.[a-z]{2,}/gi, "[email]")
+      .replace(/((?:access|refresh|provider|provider_refresh)_token=|token_hash=)[^&\s"'<>]+/gi, "$1[skrito]")
       .replace(/[A-Za-z0-9_\-.]{32,}/g, "[skrito]")
       .replace(/\b\d{6,10}\b/g, "[koda]");
   }

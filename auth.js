@@ -32,7 +32,8 @@
       zetonAliNapaka.concat("expires_in", "expires_at", "token_type", "type").forEach((k) => q.delete(k));
       poizvedba = q.toString() ? "?" + q.toString() : "";
     }
-    history.replaceState(history.state, "", location.pathname + poizvedba + (vHashu ? "" : location.hash));
+    // //about (Cloudflare vrne 200): pot z dvema posevnicama bi bila naslov drugega gostitelja in replaceState vrze SecurityError.
+    try { history.replaceState(history.state, "", location.pathname.replace(/^\/{2,}/, "/") + poizvedba + (vHashu ? "" : location.hash)); } catch (_) { /* brez */ }
     return vrsta;
   })();
 
@@ -395,7 +396,11 @@
   ---------------------------------------------------------------- */
   const $ = (sel, root) => (root || drawer).querySelector(sel);
 
+  // Sporocilo pogleda, ki ga zapuscamo ali zapiramo, ne sme pocakati na naslednji racun (sporocila, nastavljena na cilju pred view(), ostanejo).
+  const pocisti = (seznam) => seznam.forEach((v) => { const m = v.querySelector("[data-msg]"); if (m) { m.textContent = ""; m.classList.remove("is-error", "is-ok"); } });
+
   function view(name) {
+    pocisti(views.filter((v) => v.classList.contains("is-active") && v.dataset.view !== name));
     if (name !== "delete") { const df = drawer.querySelector('form[data-form="delete"]'); if (df) { df.reset(); setMsg(df, ""); } }
     if (name === "delete") {   // racun iz Googla/Appla gesla nima: namesto polja za geslo povezava na izbris v /app (ponovna prijava pri ponudniku)
       const oa = !!(user && user.app_metadata && user.app_metadata.provider && user.app_metadata.provider !== "email");
@@ -478,6 +483,7 @@
     if (drawer.hidden || zapiralniCas !== null) return;   // ze skrita ali ze v zapiranju
     zaprtoOzadje.forEach((el) => { el.inert = false; });   // pred vrnitvijo fokusa (lastFocus je bil v inertnem ozadju)
     zaprtoOzadje = [];
+    pocisti(views);
     drawer.classList.remove("is-open");
     drawer.classList.add("is-closing");
     document.body.classList.remove("drawer-open");
@@ -870,6 +876,7 @@
     }
 
     if (event === "SIGNED_OUT") {
+      pocisti(views.filter((v) => ["profile", "personal", "password", "username"].includes(v.dataset.view)));
       profile = null;
       paintAvatar();
       document.dispatchEvent(new CustomEvent("outly:auth", { detail: { user: null, profile: null } }));
@@ -895,19 +902,22 @@
     }
   });
 
-  // Prihod s povezavo (stara povezava iz maila): seja ostane, kakrsna je; povemo, kako naprej.
-  if (POVEZAVA) client.auth.getSession().then(async ({ data }) => {
+  // Prihod s povezavo (stara povezava iz maila): seja ostane, kakrsna je; povemo, kako naprej. Ce seje v 5 s ne dobimo
+  // (potekel zeton, Supabase ne odgovarja) ali ob napaki, plosce ne odpremo: cez pol minute bi skocila cez stran.
+  if (POVEZAVA) Promise.race([client.auth.getSession(), new Promise((_, ne) => setTimeout(() => ne(new Error("timeout")), 5000))]).then(async ({ data, error }) => {
+    if (error) return;
     user = data && data.session ? data.session.user : null;
-    const [cilj, besedilo] = user
-      ? (POVEZAVA === "geslo"
-        ? ["password", "That link didn't change your account. You're still logged in, so you can set a new password here."]
-        : ["profile", "That link didn't change anything. You're still logged in with this account."])
-      : POVEZAVA === "geslo" ? ["forgot", "For your security, this link no longer works. Enter your email and we'll send you a new reset link."]
-      : POVEZAVA === "napaka" ? ["login", "That email link has expired or was already used. Log in, or tap “Forgot your password?” to get a new one."]
-      : ["login", "For your security, email links don't log you in. If you were confirming your email, log in with your password."];
-    await open(cilj);
-    setMsg(drawer.querySelector(".drawer__view.is-active"), besedilo);
-  });
+    await open(user ? (POVEZAVA === "geslo" ? "password" : "profile") : POVEZAVA === "geslo" ? "forgot" : "login");
+    const pogled = drawer.querySelector(".drawer__view.is-active"), ime = pogled.dataset.view;   // besedilo po pogledu, ki se res pokaze
+    const besedilo = user
+      ? (ime === "password" ? "That link didn't change your account. You're still logged in, so you can set a new password here."
+        : ime === "login" ? "We couldn't load your account right now. Try again in a moment."
+        : "That link didn't change anything. You're still logged in with this account.")
+      : POVEZAVA === "geslo" ? "For your security, this link no longer works. Enter your email and we'll send you a new reset link."
+      : POVEZAVA === "napaka" ? "That link has expired or was already used. Log in, or tap “Forgot your password?” to get a new one."
+      : "For your security, email links don't log you in. If you were confirming your email, log in with your password.";
+    setMsg(pogled, besedilo);
+  }).catch(() => {});
 
   window.OutlyAuth = {
     open, close,

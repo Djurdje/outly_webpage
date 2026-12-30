@@ -100,7 +100,8 @@ export function razcleni(pathname) {
   if (!vPoizvedbi && !vHashu) return;
   kljuci.forEach(k => q.delete(k));
   const poizvedba = vPoizvedbi ? (q.toString() ? "?" + q.toString() : "") : location.search;
-  history.replaceState(history.state, "", location.pathname + poizvedba + (vHashu ? "" : location.hash));
+  // //app/...: pot z dvema posevnicama bi bila naslov drugega gostitelja (SecurityError).
+  try { history.replaceState(history.state, "", location.pathname.replace(/^\/{2,}/, "/") + poizvedba + (vHashu ? "" : location.hash)); } catch { /* brez */ }
 })();
 
 /* /app brez posevnice ni v obsegu service workerja (/app/) - kanonicni naslov je /app/ (sicer brez povezave ne dela). */
