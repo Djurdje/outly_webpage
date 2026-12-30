@@ -3,7 +3,7 @@
 // kod je testni par Ed25519, ustvarjen ob zagonu (brez skrivnosti). Nic ne gre v produkcijo: vse tuje je prestrezeno.
 //   node webapp/orodja/sken/dva-telefona.mjs                 # trenutna koda
 //   node webapp/orodja/sken/dva-telefona.mjs --ref <commit>  # isti scenariji proti kodi s commita (c42ebee: mora PASTI)
-//   ... --samo S1,S4    SKEN_PORT=8772    SKEN_POSNETKI=/pot/mapa
+//   ... --samo S1,S4    --ref c42ebee --datoteke sken/motor.js (mesanica razlicic)    SKEN_PORT=8772    SKEN_POSNETKI=/pot/mapa
 import { execFileSync } from "node:child_process";
 import crypto from "node:crypto";
 import fs from "node:fs";
@@ -21,6 +21,7 @@ const KOREN = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../
 const arg = i => (process.argv.indexOf(i) >= 0 ? process.argv[process.argv.indexOf(i) + 1] : null);
 const ref = arg("--ref");
 const samo = arg("--samo") ? arg("--samo").split(",") : null;
+const stare = arg("--datoteke") ? arg("--datoteke").split(",") : null;   // mesanica: s commita --ref samo te datoteke
 const PORT = Number(process.env.SKEN_PORT || 8771);
 const POSNETKI = process.env.SKEN_POSNETKI || "";
 const BAZA = `http://127.0.0.1:${PORT}`;
@@ -33,7 +34,7 @@ const predpomnilnik = new Map();
 function datoteka(p) {
   if (!predpomnilnik.has(p)) {
     let v = null;
-    try { v = ref ? execFileSync("git", ["show", `${ref}:${p}`], { cwd: KOREN, maxBuffer: 1 << 25, stdio: ["ignore", "pipe", "ignore"] }) : fs.readFileSync(path.join(KOREN, p)); } catch { /* 404 */ }
+    try { v = ref && (!stare || stare.some(x => p.endsWith(x))) ? execFileSync("git", ["show", `${ref}:${p}`], { cwd: KOREN, maxBuffer: 1 << 25, stdio: ["ignore", "pipe", "ignore"] }) : fs.readFileSync(path.join(KOREN, p)); } catch { /* 404 */ }
     predpomnilnik.set(p, v);
   }
   return predpomnilnik.get(p);

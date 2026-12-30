@@ -412,7 +412,7 @@ function SkenerDogodkov({ motor, ms, zdaj, rezerva }) {
   const [zavrnjeniOdprt, setZavrnjeniOdprt] = useState(false);   // list "Refused scans" (B3)
   // Stanje, ki ga bere zanka branja (ne sme cakati na izris). zaslon = pravila A v2 (prisotnost kode, ponovni pojav, kartica);
   // pavza = odprt list nad skenerjem (S4): kode se ne odlocajo, okvirji se berejo naprej.
-  const zanka = useRef({ zaseden: false, zaslon: ustvariZaslon() });
+  const zanka = useRef({ zaseden: false, zaslon: ustvariZaslon({ izidZZamikom: true }) });
   const pavzaRef = useRef(false);
   pavzaRef.current = zavrnjeniOdprt;
 
@@ -420,7 +420,7 @@ function SkenerDogodkov({ motor, ms, zdaj, rezerva }) {
     // zagon: vsak zagon kamere dobi svojo stevilko; ustavi() jo poveca, zato zamujen getUserMedia/zanka starega
     // zagona ve, da ne velja vec (dva toka hkrati, kamera prizgana po odhodu - QA).
     let zivo = true, tok = null, casovnik = 0, bralnik = null, budnost = null, zagon = 0;
-    zanka.current = { zaseden: false, zaslon: ustvariZaslon() };
+    zanka.current = { zaseden: false, zaslon: ustvariZaslon({ izidZZamikom: true }) };
     setPogled({ kartica: null, zadnjaZelena: null, namig: "" }); setPreverjam(false);
     // Pogled (kartica, »Previous«, namig) se osvezi po vsaki odlocitvi in ob uri (skrivanje po pravilih); setPogled samo ob spremembi.
     const osveziPogled = () => {

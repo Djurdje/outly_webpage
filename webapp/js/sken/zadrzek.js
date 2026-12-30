@@ -42,7 +42,9 @@ export const PREJSNJA_RDECA_MS = 6000;   // kartica v tolikem casu po rdeci ima 
 /** Pomen barve iz sklepa motorja: zelena | rdeca | rumena (ni odlocitve: rumeno in napaka strezniske poti). */
 export const barvaOdlocitve = s => (s.barva === "zelena" ? "zelena" : s.barva === "rumena" || s.tip === "napaka" ? "rumena" : "rdeca");
 
-export function ustvariZaslon() {
+/* izidZZamikom: zaslon zna izrisati kartice P6 ("ena-oseba", "prejsnji-..."). Star posel-skener.js iz predpomnilnika tega ne poslje
+   in dobi staro vedenje (sicer bi »prejsnji gost je spuscen« izpisal kot REFUSED). */
+export function ustvariZaslon({ izidZZamikom = false } = {}) {
   const spom = new Map();   // koda -> { odl, barva, imetnik, sklep, zadnji, brez, brezTr, prisotna, poskus, zelenaKoncana, rumenaZaprta, vrzelBila }
   let obd = null;           // koda, ki jo trenutno preverja motor: { koda, zadnji, brez }
   let blokadaDo = 0;
@@ -204,7 +206,7 @@ export function ustvariZaslon() {
       const razlika = zdaj - zadnji;
       // Zamik (P6): kateremu gostu pripada izid? Druga koda pred kamero ima prednost pred vrnitvijo.
       let posebno = "";
-      if (ista && rez.barva !== "rumena") {
+      if (izidZZamikom && ista && rez.barva !== "rumena") {
         if (obd.druga) posebno = rez.barva === "zelena" ? "prejsnji-spuscen" : "prejsnji-zavrnjen";
         else if (obd.vrnila && rez.barva === "zelena") posebno = "ena-oseba";
       }

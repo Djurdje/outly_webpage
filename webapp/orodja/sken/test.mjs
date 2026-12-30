@@ -36,7 +36,7 @@ async function naloziModul() {
 
 /* ---------- model pravil: isti tok kot posel-skener.js ---------- */
 function novModel(mod) {
-  const z = mod.ustvariZaslon();
+  const z = mod.ustvariZaslon({ izidZZamikom: true });
   const st = { motor: [], refused: 0, noter: 0, kartice: [] };
   const odlociMotor = (t, koda) => {
     const s = motor(koda);
@@ -407,7 +407,7 @@ zamik("P6d prazen kader ob izidu -> navadna zelena / rdeca", async m => {
 });
 zamik("P7 pozna zavrnitev: kartica tega skena / prazen zaslon / drug gost / starejse od 20 s; D5", async m => {
   const rez = { sklep: { tip: "streznik", streznik: { result: "already_used" } }, imetnik: "Ana", skenCas: 0 };
-  const nov = () => { const z = m.mod.ustvariZaslon(); z.okvir(["X"], 0); z.odlocena("X", 100, { barva: "zelena", imetnik: "Ana", sklep: REZ.ok }); return z; };
+  const nov = () => { const z = m.mod.ustvariZaslon({ izidZZamikom: true }); z.okvir(["X"], 0); z.odlocena("X", 100, { barva: "zelena", imetnik: "Ana", sklep: REZ.ok }); return z; };
   let z = nov(); z.okvir(["X"], 300);
   trdi(z.pozna("X", 400, rez) && z.tik(400).kartica.barva === "rdeca" && z.tik(400).kartica.sklep.tip === "streznik", "kartica tega skena");
   trdi(z.tik(400).zadnjaZelena === null, "D5: Last let in mora izginiti");
