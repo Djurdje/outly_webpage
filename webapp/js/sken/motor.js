@@ -234,6 +234,7 @@ export function ustvariMotor({ klub }) {
     let spremenjeno = false;
     if (nas.stanje === "caka" && r.stanje === "poslan") { Object.assign(nas, r); spremenjeno = true; }
     else if (r.videl && !nas.videl) nas.videl = true;
+    if (nas.stanje === "caka" && !vLetu.has(nas.id)) nas.zadrzan_do = r.zadrzan_do;   // zadrzek drugega zavihka (ali njegov iztek)
     if (spuscen && nas.spuscen === false) { nas.spuscen = true; spremenjeno = true; }
     // En zavihek je gosta spustil, drug je dobil zavrnitev: to je konflikt.
     if (spremenjeno && nas.stanje === "poslan" && jeSpuscen(nas) && nas.rezultat !== "ok") nas.konflikt = true;
@@ -691,7 +692,7 @@ export function ustvariMotor({ klub }) {
       }
       if (prvi.rezultat === "ok") { await spustiLokalno(prvi); return zelenSklep(v, !!seznam); }   // streznik je sprejel prav ta zapis
       if (!hitro) return zavrnitev(prvi.rezultat, prvi.used_at_streznik, v);   // ze zavrnjen, streznika ne moremo vprasati
-      // zavrnjen in s povezavo: vprasamo znova z novim id-jem, seznam ne odloca
+      // zavrnjen in s povezavo: vprasamo znova z novim id-jem, seznam ne odloca (brez odgovora ostane zavrnitev, glej hitraPot)
     } else {
       // Spor (backend #232): seznam ima status "unpaid" + payment_disputed (stari odjemalci kazejo rdece); vratar mora videti pravi razlog.
       if (v && v.payment_disputed === true && (v.status === "valid" || v.status === "unpaid")) return { tip: "placilo-v-sporu", barva: "rdeca" };
@@ -709,13 +710,13 @@ export function ustvariMotor({ klub }) {
     const rec = novZapis(r, koda, v, !hitro);
     if (!hitro) { await spustiLokalno(rec); return zelenSklep(v, !!seznam); }
     await zadrzi(rec);
-    return { zunaj: "hitro", rec, v, imaSeznam: !!seznam };
+    return { zunaj: "hitro", rec, v, imaSeznam: !!seznam, prej: prvi || null };
   }
 
   /* Hitra pot: en sken, en klic, ZUNAJ verige in brez Web Locka (mrtvo omrezje ne sme zadrzati drugih skenov, K1).
      Rok SODBA_MS velja za sodbo, ne za klic. Zeleno dobi natanko eden: zapis se spusti atomno (veriga + Web Lock,
      po ponovnem branju iz shrambe) - dva zavihka z istim id dobita vsak svoj "ok", zeleno samo prvi. */
-  async function hitraPot(rec, v, imaSeznam) {
+  async function hitraPot(rec, v, imaSeznam, prej) {   // prej: ze zavrnjen zapis iste vstopnice
     vLetu.add(rec.id);
     const klic = zMejo(KLIC_MS, signal => posljiPaket([rec], signal)).then(odg => ({ r: rezultatiZa([rec], odg)[0] }), e => ({ e }));
     let t = 0;
@@ -740,6 +741,7 @@ export function ustvariMotor({ klub }) {
       if (r && r.result !== "ok") s = zavrnitev(r.result, r.used_at, v);
       else if (prvi && jeSpuscen(prvi)) s = zeSkeniran(prvi, v);   // isto kodo je medtem spustil drug zavihek
       else if (rec.stanje === "poslan" && rec.rezultat !== "ok") s = zavrnitev(rec.rezultat, rec.used_at_streznik, v);
+      else if (!r && prej) s = zavrnitev(prej.rezultat, prej.used_at_streznik, v);   // streznik je to vstopnico ze zavrnil in zdaj molci: ne spustimo
       else {
         // Vratar je medtem odsel z zaslona: zelene ne bo videl, zato gost ni spuscen (naslednji sken spet vprasa).
         if (zivo) rec.spuscen = true;
@@ -810,7 +812,7 @@ export function ustvariMotor({ klub }) {
         try { await naloziKljuc(); omrezjeJe(true); osvezen = "da"; } catch (e) { if (jeIzpad(e)) omrezjeJe(false); }
         o = await vVerigi(() => odlociLokalno(r, koda, osvezen));
       }
-      if (o.zunaj === "hitro") return await hitraPot(o.rec, o.v, o.imaSeznam);
+      if (o.zunaj === "hitro") return await hitraPot(o.rec, o.v, o.imaSeznam, o.prej);
       if (o.zunaj === "streznik") return await prekoStreznika(koda, "v2");
       return o;
     } catch (e) {
