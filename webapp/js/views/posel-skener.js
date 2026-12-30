@@ -5,7 +5,7 @@
    samo izris in kamera. Vedno vidno: povezava da/ne, koliko skenov caka, cas zadnjega prenosa seznama.
    Kamera: getUserMedia (zadnja kamera). Dekodiranje: BarcodeDetector, kjer ga brskalnik ima (Chrome Android),
    sicer jsQR (vendor/, nalozi se leno). Slike kamere ostanejo na napravi - streznik dobi samo vsebino kode QR. */
-import { html, useEffect, useRef, useState } from "../lib.js";
+import { html, useEffect, useRef, useState, useMemo } from "../lib.js";
 import { t, locale } from "../i18n.js";
 import { GlavaNazaj, Ikona, List } from "../ui.js";
 import { idKluba } from "../posel.js";
@@ -197,9 +197,9 @@ async function ustvariBralnik() {
         napak = 0;
         return Array.isArray(r) ? r.map(x => x && x.rawValue).filter(Boolean) : [];
       } catch (e) {
-        if (!napak) prvaNapaka = Date.now();
+        if (!napak) prvaNapaka = performance.now();
         napak++;
-        if (e && e.rok || napak >= DETECT_NAPAK || (napak >= 3 && Date.now() - prvaNapaka >= 2500)) rezerva = bralnikJsQR();
+        if (e && e.rok || napak >= DETECT_NAPAK || (napak >= 3 && performance.now() - prvaNapaka >= 2500)) rezerva = bralnikJsQR();
         throw e;
       } finally { clearTimeout(t); }
     },
@@ -459,7 +459,7 @@ function SkenerDogodkov({ motor, ms, zdaj, rezerva }) {
       const vrtavka = setTimeout(() => { if (zivo) setPreverjam(true); }, 350);
       try {
         const s = await motor.sken(koda);
-        if (!zivo) { z.zaslon.prekini(); return; }
+        if (!zivo || s.neviden) { z.zaslon.prekini(); return; }   // neviden: zaslon je ugasnil med cakanjem (S8)
         const pokazano = z.zaslon.odlocena(koda, Date.now(), { barva: barvaOdlocitve(s), imetnik: s.imetnik || "", dolga: !!(s.ticket && (s.ticket.is_vip === true || s.ticket.is_guest_list === true)), sklep: s });
         osveziPogled();   // najprej kartica in vibracija, sele nato zapisi (v try)
         // »PREVIOUS GUEST: LET IN« je brez vibracije: zelena bi veljala za novega gosta, zavrnitvena zanj ni.
@@ -482,6 +482,7 @@ function SkenerDogodkov({ motor, ms, zdaj, rezerva }) {
       else if (a.tip === "ista-zelena") zavrni(a.koda, a.sklep, true);
       else if (a.tip === "dvakrat") zavrni(a.koda, a.sklep, true);   // SAME TICKET TWICE: steje v refused enkrat na predstavitev (sled poskusa); koda NI zapisana kot rdeca
       else if (a.tip === "znova-rdeca") zavrni(a.koda, a.sklep, false);   // ista rdeca znova: ne steje
+      else if (a.tip === "ena-oseba-vrnitev") { osveziPogled(); vibriraj(false); }   // S3
       else osveziPogled();
     }
 
@@ -490,7 +491,7 @@ function SkenerDogodkov({ motor, ms, zdaj, rezerva }) {
       const v = video.current;
       if (v && v.readyState >= 2) {
         // Trajanje branja (jsQR ~0,3-1 s) pove pravilom, kaj je vrzel in kaj zastoj (A v3); izjema ali readyState < 2 = branja ni (zastoj > 1 s).
-        try { const t0 = Date.now(); const kode = await bralnik.beri(v); if (moj !== zagon) return; obravnavaj(kode, Date.now() - t0); }
+        try { const t0 = performance.now(); const kode = await bralnik.beri(v); if (moj !== zagon) return; obravnavaj(kode, performance.now() - t0); }
         catch (e) { if (e && e.brezBralnika && zivo && moj === zagon) { ustavi(); setFaza("ni-bralnika"); return; } /* sicer posamezen okvir */ }
       }
       if (zivo && tok && moj === zagon) casovnik = setTimeout(() => beri(moj), PREMOR);
@@ -504,11 +505,11 @@ function SkenerDogodkov({ motor, ms, zdaj, rezerva }) {
         const l = await navigator.wakeLock.request("screen");
         if (!zivo || moj !== zagon) { l.release().catch(() => {}); return; }
         budnost = l;
-        const od = Date.now();
+        const od = performance.now();
         l.addEventListener?.("release", () => {
           if (budnost !== l) return;
           budnost = null;
-          setTimeout(() => { if (zivo && moj === zagon && !budnost && document.visibilityState === "visible") drziBudnost(moj); }, Math.max(0, 5000 - (Date.now() - od)));
+          setTimeout(() => { if (zivo && moj === zagon && !budnost && document.visibilityState === "visible") drziBudnost(moj); }, Math.max(0, 5000 - (performance.now() - od)));
         });
       } catch { /* brez */ }
     }
@@ -562,13 +563,14 @@ function SkenerDogodkov({ motor, ms, zdaj, rezerva }) {
   const zapriKartico = () => { zanka.current.zaslon.zapri(); setPogled(zanka.current.zaslon.tik(Date.now())); };
   const kartica = pogled.kartica, zelena = pogled.zadnjaZelena;
   const rezultat = kartica ? kartica.sklep : null;
-  const [naslovR, opisR] = rezultat ? besedilaSklepa(rezultat) : ["", ""];
+  // Besedilo kartice (aria-live) se po izrisu ne spreminja: »N s ago« velja ob odlocitvi (S10), sicer ga bralnik zaslona bere vsako sekundo.
+  const [naslovR, opisR] = useMemo(() => (rezultat ? besedilaSklepa(rezultat) : ["", ""]), [kartica]);
   // »Last let in: imetnik · VIP/miza · HH:MM:SS (N s ago)« pri stevcih (A v3 3): brez besede sodbe, do naslednje zelene odlocitve.
   const tipZ = zelena && zelena.sklep && zelena.sklep.ticket;
   const zadnjaVrstica = zelena ? t("Last let in: {kaj}", { kaj: [zelena.imetnik, tipZ && tipZ.is_vip ? (tipZ.table_label ? "VIP " + tipZ.table_label : "VIP") : "", tipZ && tipZ.is_guest_list ? t("Guest list") : "",
     uraSekunde(new Date(zelena.od)) + " (" + kajPrej(zelena.od, sek) + ")"].filter(Boolean).join(" · ") }) : "";
   // Kartica v 6 s po rdeci: »Previous scan: REFUSED (razlog) N s ago« (A v3 8).
-  const prejRdeca = kartica && kartica.prejRdeca ? t("Previous scan: REFUSED ({razlog}) {ago}", { razlog: besedilaSklepa(kartica.prejRdeca.sklep || { tip: "" })[0], ago: kajPrej(kartica.prejRdeca.od, sek) }) : "";
+  const prejRdeca = kartica && kartica.prejRdeca ? t("Previous scan: REFUSED ({razlog}) {ago}", { razlog: besedilaSklepa(kartica.prejRdeca.sklep || { tip: "" })[0], ago: kajPrej(kartica.prejRdeca.od, kartica.od) }) : "";
   const namigBesedilo = pogled.namig === "pavza" ? t("Scanning paused") : t("Point the camera at the ticket's QR code");
 
   return html`<div class="zaslon skener-zaslon">
