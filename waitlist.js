@@ -608,7 +608,8 @@
     const cfg = window.OUTLY_SUPABASE;
     // Odjemalca ustvari auth.js (deljena seja); brez njega ga naredimo tukaj.
     client = window.OUTLY_CLIENT || window.supabase.createClient(cfg.url, cfg.anonKey, {
-      realtime: { params: { eventsPerSecond: 5 } }
+      realtime: { params: { eventsPerSecond: 5 } },
+      auth: { detectSessionInUrl: false }
     });
 
     loadList().then(subscribe);

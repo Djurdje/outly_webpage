@@ -213,7 +213,7 @@
   document.addEventListener("DOMContentLoaded", () => {
     const cfg = window.OUTLY_SUPABASE;
     if (cfg && cfg.url && cfg.anonKey && window.supabase) {
-      client = window.OUTLY_CLIENT || window.supabase.createClient(cfg.url, cfg.anonKey);
+      client = window.OUTLY_CLIENT || window.supabase.createClient(cfg.url, cfg.anonKey, { auth: { detectSessionInUrl: false } });
     }
     showStep(currentStep);
   });
