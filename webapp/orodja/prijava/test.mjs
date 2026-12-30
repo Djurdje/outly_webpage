@@ -1,5 +1,5 @@
 // Regresijski test prijave (outly_webpage#114): povezava NE sme ustvariti, zamenjati ali izbrisati seje; poti prijave delajo naprej.
-// Raba (iz korena repozitorija): node webapp/orodja/prijava/test.mjs [--ref <commit>] [--posnetki <mapa>]
+// Raba (iz korena repozitorija): node webapp/orodja/prijava/test.mjs [--ref <commit>] [--posnetki <mapa>] [--sirina 360]
 //   --ref = isti test na stari kodi (git archive v zacasno mapo): tam mora pasti, kjer je luknja. Izhod 1 = nekaj ne dela.
 // Lokalni streznik posnema Cloudflare Pages (cisti URL-ji, /app/*, glave iz _headers). Supabase, backend in Google so nadomesceni,
 // vse ostalo navzven je prekinjeno: nic ne gre v produkcijo.
@@ -80,7 +80,7 @@ function stub(klici) {
 }
 
 const br = await chromium.launch();
-async function odpri(pot, { prijavljen = false, sirina = 393, shramba = {} } = {}) {
+async function odpri(pot, { prijavljen = false, sirina = Number(arg("--sirina") || 393), shramba = {} } = {}) {
   const c = await br.newContext({ viewport: { width: sirina, height: 760 }, serviceWorkers: "block" }), p = await c.newPage(), napake = [], klici = [];
   const zacetek = { ...(prijavljen ? { [KLJUC]: ZRTEV } : {}), ...shramba };
   await c.addInitScript((z) => { if (sessionStorage.getItem("__nastavljeno")) return; sessionStorage.setItem("__nastavljeno", "1"); for (const [k, v] of Object.entries(z)) localStorage.setItem(k, v); }, zacetek);
