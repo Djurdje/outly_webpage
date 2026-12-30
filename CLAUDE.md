@@ -29,7 +29,8 @@ about.html / styles.css / script.js   stran aplikacije (/about, brez povezave z 
 navodila.html, support.html           navodila in podpora; placilo.html / placilo.js = povratek iz Stripe Checkouta
 seja-fetch.js                         varovalo seje Supabase pred napacno odjavo (skupno za /about in /app)
 waitlist.js                           prijava na waitlist (Supabase RPC join_waitlist, ?ref=KODA -> localStorage outly_ref)
-auth.js                               Supabase Auth (registracija, prijava, pozabljeno geslo, profil kot plosca), window.OUTLY_CLIENT
+auth.js                               Supabase Auth (registracija, prijava, pozabljeno geslo, profil kot plosca), window.OUTLY_CLIENT;
+                                      povezava NIKOLI ne ustvari seje: `detectSessionInUrl: false` mora ostati povsod (#114)
 confirm.html / confirm.js             potrditev prijave (token iz maila)
 Creator.html / creator.js / .css      prosnja ustvarjalca -> backend POST /creator-applications
 terms.html / privacy.html / privacy-app.html / pravno.css   pravni dokumenti (spremembe samo po Martinovem DA)
@@ -59,6 +60,8 @@ webapp/app.css, webapp/js/            koda aplikacije (Preact + htm, ES moduli, 
   pwa.js, views/namestitev.js         PWA (faza 5): registracija service workerja, "Add Outly to Home Screen"
 webapp/sw.js, webapp/manifest.webmanifest   service worker (velja za /app/ prek glave Service-Worker-Allowed) in manifest
 webapp/orodja/predhodno-nalaganje.mjs       generira <link rel="modulepreload"> v app/index.html (staticni uvozi main.js)
+webapp/orodja/prijava/test.mjs              vse poti prijave (/about in /app) + napadi s povezavo; pozeni ob vsaki spremembi prijave
+webapp/orodja/sken/test.mjs, dva-telefona.mjs   skener: pravila in dva telefona proti laznemu strezniku; pozeni ob vsaki spremembi skenerja
 
 ekipa/                                DELOVNI PROSTOR EKIPE (ekipa.outly.si): samozadostna stran, svoj index.html, js/, css/, vendor/, fonts/,
                                       config.js, _headers (strogi CSP); ne uporablja kode iz webapp/ ali korena
@@ -75,7 +78,8 @@ ekipa/                                DELOVNI PROSTOR EKIPE (ekipa.outly.si): sa
   pisave oznake nimajo: spremenjena datoteka = novo ime. Nova velika beseda: `python3 stran/vir/crke.py "BESEDA"` (paketi so v glavi datoteke).
   Med objavo se nekaj sekund mesata star HTML in nova koda (videno na predogledu 29. 12. 2026): nov element v `stran.js` naslovi z `?.`.
 - Trije skripti v `<head>` v tem vrstnem redu: `webapp/apex.js`, `webapp/vstop.js`, `stran/vhod.js`. **Nov razdelek z `id` dopisi v `RAZDELKI` v
-  `stran/vhod.js`**, sicer gre povezava nanj na `/about`. Povratek iz mailov (`#access_token`, `#error`), `?ref=` in stari `#hash` gredo na `/about`.
+  `stran/vhod.js`**, sicer gre povezava nanj na `/about`. Povratek iz mailov (`#access_token`, `#error`), `?ref=` in stari `#hash` gredo na `/about`;
+  zeton se tam samo pobrise iz naslova in uporabnik dobi sporocilo, kako naprej (seje ne ustvari, #114).
 - Naslednji dogodek, cena in stanje prodaje pridejo sami iz javnega `GET /events?clubId=6` (Outlyjev profil), rocno se ne pise nic. Nepotrjenih datumov ni na strani.
   Podatki gredo v DOM samo prek `textContent`. Nakup je v aplikaciji (`/app/event/ID`); na strani ni prijave, Supabase, obrazcev in analitike.
 - CSP v `_headers` ne dovoli vgrajenega sloga ali skripta (`zgradi.mjs` to ustavi) niti tujih virov.
@@ -110,6 +114,9 @@ ekipa/                                DELOVNI PROSTOR EKIPE (ekipa.outly.si): sa
   streznik dobi samo vsebino kode. Pri vstopnicah dogodka je rocni "Check in" (kot iOS). Kamera zahteva HTTPS in
   `Permissions-Policy: camera=(self)` v `_headers`. Lokacijo kluba lastnik oznaci s klikom na zemljevid (geokoderja na
   spletu ni). Vloge uveljavlja streznik (403); splet samo skrije gumbe.
+  **S povezavo skener NAJPREJ vprasa streznik (`scan-batch`, rok 2 s), sele nato je zaslon zelen** (#125, 30. 12. 2026); ob molku, napaki ali brez
+  povezave odloci telefon (podpis + seznam), sken gre v trajno vrsto (`webapp/js/sken/motor.js`), povezavo nato preizkusa skener sam. Skener ne sme nikoli obstati: vsak nov `await` v poti
+  skena rabi casovno mejo, omrezje nikoli v verigi (`vVerigi`).
 - Hitrost (faza 5): zasloni izven Home/Search/dogodek/klub/zemljevid se nalozijo leno (`leno()` v `main.js`), prav tako
   slovenski prevodi, knjiznica QR in supabase-js (gost brez seje ga ob zagonu ne rabi). **Po vsakem novem staticnem
   uvozu pozeni `node webapp/orodja/predhodno-nalaganje.mjs`** (sicer brskalnik module odkriva v valovih).
@@ -170,7 +177,8 @@ ekipa/                                DELOVNI PROSTOR EKIPE (ekipa.outly.si): sa
    `supabase-schema-N-ime.sql`, ki jo v Supabase SQL Editorju požene Martin. Vrstni red objave: najprej SQL, potem JS, ki ga uporablja
    (obratno = prijave ne delajo, PGRST202).
 3. En profil z aplikacijo: `auth.js` kliče backend `GET /me` / `PATCH /me` s Supabasovim žetonom. Uporabniško ime 3–20 znakov
-   (črke, števke, podčrtaj). Ne podvajaj logike, ki jo ima backend.
+   (črke, števke, podčrtaj). Ne podvajaj logike, ki jo ima backend. Po spremembi `auth.js`, `confirm.js`, `creator.js` ali `waitlist.js` popravi
+   oznako `?v=` v `about.html`, `confirm.html` in `Creator.html` (Cloudflare kodo hrani do 4 h) in poženi `node webapp/orodja/prijava/test.mjs`.
 4. Točke in vabila: 1 točka na vabilo, šteje šele ob potrditvi maila povabljenega; invite link samo za registrirane (glej DECISIONS.md).
 5. Prijave na waitlisti se javno kažejo z maskiranim e-naslovom oz. delno zakritim imenom + »created a profile«.
 6. Politika zasebnosti in pogoji so pravni dokumenti — besedila ne spreminjaj brez Martina.

@@ -17,7 +17,7 @@ Preveri in poročaj samo najdbe (KRITIČNO / SREDNJE / NIZKO, kot v skillu `preg
 3. Supabase SQL: RLS vklopljen; `using (true)` / `with check (true)` = najdba, razen če je javnost razložena; nova funkcija brez
    `revoke execute ... from public, anon` (in `authenticated`, če je ne rabi) = KRITIČNO; RPC `SECURITY DEFINER` s `search_path`; avtorizacija nikoli iz `user_metadata`;
    nič, kar bi anonimnemu omogočilo branje e-naslovov ali brisanje. Vrstni red objave (SQL pred JS) in poizvedba za preverbo v PR-ju.
-4. Auth tok: registracija, prijava (koda iz maila), pozabljeno geslo (na landingu `type=recovery` odpre obrazec za novo geslo, ne profila),
+4. Auth tok: registracija, prijava (koda iz maila), pozabljeno geslo (na landingu povezava seje ne sme ustvariti, #114; `type=recovery`: prijavljen dobi obrazec za novo geslo, ne profila, gost obrazec za nov mail),
    odjava, brisanje računa, profil-plošča na `/about` se odpre/zapre — brez regresij; 401 → osveži enkrat, 503 ne odjavi; žeton nikoli
    v URL ali v dnevnik.
 5. `_headers` / CSP / service worker: po spremembi konzola brez kršitev CSP na `/app` IN `/about`; nov `connect-src` mora biti utemeljen;
