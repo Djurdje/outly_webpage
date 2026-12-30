@@ -9,6 +9,10 @@
    Veljaven sken gre takoj v TRAJNO vrsto (shramba.js) in se poslje s POST /business/tickets/scan-batch - takoj, nato
    vsakih nekaj sekund, z odlaganjem ob napaki. Streznik ostane razsodnik: ce reci already_used za sken, ki smo ga
    lokalno spustili, je to KONFLIKT (dva telefona brez povezave sta spustila isto vstopnico) in je viden v vmesniku.
+   S POVEZAVO telefon najprej vprasa streznik (outly_webpage#125, kot iOS SkenSeja.sprejmiZeleno): zapis gre v vrsto kot
+   NESPUSCEN in zadrzan, streznik ima 2 s za sodbo; ob molku ali napaki odloci telefon (zeleno kot brez povezave). Polje
+   `spuscen` pove, ali je vratar gosta spustil (star zapis brez polja = da) - samo spusceni stejejo v "N in", konflikte in
+   lokalni "ALREADY SCANNED". `zadrzan_do` = dokler klic tece, zapisa ne posilja vrsta (ne drug zavihek).
    Stara koda v1 se da preveriti samo na strezniku: s povezavo POST /business/tickets/scan, brez nje rumeno opozorilo.
    Vsi klici gredo prek posel.js poslovno() -> api.js send() (zeton, X-Outly-Club, 401 -> osvezi, 503 ne odjavi). */
 import { ustvariTrgovino } from "../store.js";
@@ -22,7 +26,7 @@ import { zapisIzSklepa, jeVeljavenZapis, pocisti as pocistiZavrnjene, dodaj as d
 /* Razlicica povezave motorja s skenerjem (posel-skener.js ga uvozi po imenu): ce service worker ponudi staro motor.js k novemu zaslonu (ali
    obratno), je to napaka povezovanja modulov (ujame jo zagon.js / leno()), ne crn zaslon ob prvem klicu manjkajoce metode. Dvigni ob vsaki
    spremembi vmesnika motorja (stanje, metode). */
-export const RAZLICICA_MOTORJA = 2;
+export const RAZLICICA_MOTORJA = 3;
 
 const URA = 3600 * 1000;
 const PRVI_PRENOS_JITTER_MS = 30000;   // dogodek vstopi v okno med delovanjem: prvi prenos seznama cez 0-30 s (ne vsi skenerji hkrati)
@@ -40,6 +44,14 @@ const BRANJE_SERIAL_MS = 400;          // P3: najdlje cakamo na branje shrambe p
 const BRANJE_VSE_MS = 1000;            // ... in pred posiljanjem vrste; potem naprej iz pomnilnika
 const ZAKAJ_SHRANI_MS = 1500;           // sken potrdimo, ko je trajno zapisan - a nikoli cakamo dlje
 const CAKANJE_STREZNIKA_MS = 8000;      // sken s kodo v1: vratar ne sme cakati 30 s na mrtvo omrezje
+const SODBA_MS = 2000;                 // hitra pot: toliko cakamo na sodbo streznika, potem odloci telefon (klic tece naprej) ...
+const KLIC_MS = 15000;                 // ... do te meje; pozen izid se se uporabi
+const ZADRZI_MS = 6000;                // toliko zapisa s klicem v teku ne posljeta vrsta in drug zavihek (tudi po ponovnem zagonu strani)
+const SHRANI_HITRO_MS = 300;           // hitra pot: na zapis v shrambo cakamo najvec toliko (pise naprej): obvisel IndexedDB ne podaljsa cakanja gosta
+const NOV_SEZNAM_MS = 30000;           // vstopnica, ki je ni bilo na seznamu: osvezitev seznama najvec 1x na toliko
+
+/* Ali je vratar gosta s tem zapisom spustil (star zapis brez polja = da). */
+const jeSpuscen = r => r.spuscen !== false;
 
 /* Skenerji, odprti v TEJ strani (klub -> stevilo), in pot skenerja: priprava vnaprej (pripravi) zanje ne sme klicati scan-lista -
    backend dovoli samo 2 hkratna na vso platformo (outly-backend#411), skener ga prenese sam. Pot zajame tudi skener, ki se sele nalaga. */
@@ -84,16 +96,28 @@ const jeIzpad = e => !(e instanceof ApiError) || e.status === -1 || e.status ===
 async function zMejo(ms, f) {
   const k = new AbortController();
   let t = 0;
-  const rok = new Promise((_, napaka) => { t = setTimeout(() => { k.abort(); napaka(new ApiError(-1, "No response.")); }, ms); });
+  const rok = new Promise((_, napaka) => { t = setTimeout(() => { k.abort(); napaka(Object.assign(new ApiError(-1, "No response."), { rok: true })); }, ms); });
   const klic = Promise.resolve().then(() => f(k.signal));
   klic.catch(() => {});   // pozna napaka klica po izteku meje ne sme postati nezajeta zavrnitev
   try { return await Promise.race([klic, rok]); } finally { clearTimeout(t); }
 }
 
 /* Web Locks (kjer so): ena lokalna odlocitev naenkrat v VSEH zavihkih istega brskalnika. */
+/* Monotona ura za razmike in roke v tej strani: stenska ura telefona lahko skoci (vratar jo popravi) in bi zadrzala vrsto. */
+const mono = () => performance.now();
+/* Zaklep cez zavihke, a cakanje nanj ima mejo: zavihek, ki ga obdrzi, ne sme ustaviti skenerja (ostane veriga v tem zavihku).
+   Po izteku naslednji skeni 10 s cakajo le se ZAKLEP_KRATKO_MS. */
+const ZAKLEP_MS = 500, ZAKLEP_KRATKO_MS = 50;
+let zaklepMrtevDo = 0;
 function zKljucem(ime, f) {
-  try { if (navigator.locks && navigator.locks.request) return navigator.locks.request(ime, f); } catch { /* brez */ }
-  return f();
+  if (!(navigator.locks && navigator.locks.request)) return f();
+  const k = new AbortController();
+  let zacel = false;
+  const t = setTimeout(() => k.abort(), mono() < zaklepMrtevDo ? ZAKLEP_KRATKO_MS : ZAKLEP_MS);
+  let p;
+  try { p = navigator.locks.request(ime, { signal: k.signal }, () => { zacel = true; clearTimeout(t); zaklepMrtevDo = 0; return f(); }); }
+  catch { clearTimeout(t); return f(); }
+  return p.catch(e => { clearTimeout(t); if (zacel) throw e; zaklepMrtevDo = mono() + 10000; return f(); });
 }
 
 const cas = v => { const m = Date.parse(v); return Number.isFinite(m) ? m : null; };
@@ -137,21 +161,76 @@ export function ustvariMotor({ klub }) {
   let zavrnjeniVsi = [];                                          // zapisi zavrnjenih skenov (zavrnjeni.js), najnovejsi prvi; shranjeni v shrambi pod "zavrnjeni:<klub>"
   let omrezje = jeOnline();
   let posiljam = false, osvezujem = false, zivo = false, nalagamDogodke = false, priprava = false;   // priprava: tece pripravi() (brez zaslona)
-  let casovnik = 0, odloziPosiljanje = 0, aktivniKljuc = "", zadnjeOsvezitevNeDanes = 0, dogodkiCas = 0;
+  let casovnik = 0, odloziPosiljanje = 0, aktivniKljuc = "", zadnjeOsvezitevNeDanes = -Infinity, dogodkiCas = 0;
   const zadnjiGen = new Map();   // id dogodka -> zadnji generated_at (predpomnjeno telo ob 304 ne sme biti merilo ure)
   const uraPrejsnja = new Map(); // id dogodka -> predznak prejsnje sveze meritve ure TEGA dogodka (0 = v mejah)
   let naslednjiPoslji = 0, naslednjiOsvezi = 0, napakPoslji = 0, napakOsvezi = 0, naslednjiUskladi = 0, naslednjiDogodki = 0, napakDogodki = 0;
   let veriga = Promise.resolve();
+  /* Ali sken s povezavo caka streznik. Loceno od napisa Online/Offline: napake prenosa seznama ali dogodkov je NE izklopijo;
+     izklopi jo pocasen ali neveljaven odgovor scan-batch, vklopi pravocasen popoln odgovor (tudi iz vrste) in dogodek "online".
+     Ker vsak lokalno spuscen sken pusti zapis v vrsti, povezavo preizkusa vrsta, ne naslednji gost. */
+  let hitra = true, zadnjiNovSeznam = -Infinity;
+  /* Ko je hitra izklopljena, povezavo preizkusa casovnik (vrsta, ce ima kaj, sicer prazen paket) - nikoli naslednji gost.
+     zamude = zaporedni pravi skeni brez sodbe v roku: po drugem prazen preizkus hitre poti ne vrne takoj (streznik je lahko
+     hiter za prazen paket in pocasen za pravega). */
+  let zamude = 0, hitraNajprej = 0, preizkusCasovnik = 0, preizkusam = false, zadnjiUspehOd = 0, zadnjiPraviOd = 0, dolgRok = false;
+  const odlozeni = new Map();   // id zapisa z "error" -> kdaj (mono) ga spet poslati
+  const vLetu = new Set();          // id zapisov, katerih klic (hitra pot) v tej strani se tece
+  const zamujeni = new Set();       // id zapisov, ki so na hitri poti zamudili rok: njihova hitra ponovitev ni dokaz, da je streznik hiter
+  const poslusalci = new Set();     // obKonfliktu (zaslon: pozna zavrnitev)
+  const jeZadrzan = (r, zdaj = Date.now()) => vLetu.has(r.id) || (r.zadrzan_do - zdaj > 0 && r.zadrzan_do - zdaj <= ZADRZI_MS);
+  const neposlani = () => [...skeni.values()].filter(r => r.klub === klub && r.stanje === "caka");
+
+  /* poSerialu: spuscen zapis ima prednost (najstarejsi); sicer odprt ali sprejet pred zavrnjenim, med enakimi najnovejsi. */
+  const rang = r => (jeSpuscen(r) ? 2 : r.stanje === "caka" || r.rezultat === "ok" ? 1 : 0);
+  function postavi(r) {
+    const p = poSerialu.get(r.serial);
+    if (!p || p === r || rang(r) > rang(p) || (rang(r) === rang(p) && (rang(r) === 2 ? r.scanned_at < p.scanned_at : r.scanned_at > p.scanned_at))) poSerialu.set(r.serial, r);
+  }
+  function javiKonflikt(r) {
+    const k = konfliktZaIzris(r);
+    for (const f of poslusalci) { try { f({ qr: r.qr, rezultat: k.rezultat, used_at: k.used_at_streznik, imetnik: k.imetnik, skenCas: Date.parse(r.scanned_at) }); } catch { /* zaslon ne sme podreti vrste */ } }
+  }
+  const obKonfliktu = f => { poslusalci.add(f); return () => poslusalci.delete(f); };
 
   const povezava = () => jeOnline() && omrezje;
+  const sePocaka = r => { const d = (odlozeni.get(r.id) || 0) - mono(); return d > 0; };
+  const zaPoslati = () => neposlani().filter(r => !jeZadrzan(r) && !sePocaka(r));
+  function izklopiHitro(cez = 1000) {
+    hitra = false;
+    if (!preizkusCasovnik && zivo && !priprava) preizkusCasovnik = setTimeout(preizkusi, cez);
+  }
+  /* Popoln odgovor v roku za klic, zacet ob `od`. */
+  /* pravi = klic z vstopnico (prazen preizkus ne pove, ali je streznik hiter za prave skene). */
+  function uspeh(od, pravi) { zadnjiUspehOd = Math.max(zadnjiUspehOd, od); if (pravi) zadnjiPraviOd = Math.max(zadnjiPraviOd, od); hitra = true; clearTimeout(preizkusCasovnik); preizkusCasovnik = 0; }
+  async function preizkusi() {
+    preizkusCasovnik = 0;
+    if (hitra || !zivo) return;
+    preizkusCasovnik = setTimeout(preizkusi, 4200 + Math.random() * 600);
+    if (!jeOnline() || preizkusam) return;
+    if (!posiljam && zaPoslati().length) { naslednjiPoslji = 0; poslji(); return; }
+    preizkusam = true;
+    const od = mono();
+    try {
+      const odg = await zMejo(4000, signal => posljiPaket([], signal));
+      omrezjeJe(true);
+      if (zivo && odg && Array.isArray(odg.results) && mono() - od <= SODBA_MS && mono() >= hitraNajprej) {
+        uspeh(od);
+        if (zaPoslati().length) { naslednjiPoslji = 0; poslji(); }
+      }
+      objavi();
+    } catch (e) { if (zivo && jeIzpad(e) && od > zadnjiUspehOd) omrezjeJe(false); }
+    finally { preizkusam = false; }
+  }
   const objavi = (delno = {}) => {
     let caka = 0;
     const konflikti = [];
     const lokalni = new Set();   // serial vstopnic, ki jih je spustil ta telefon (ali streznik prek POST /scan) za aktivne dogodke
     for (const r of skeni.values()) {
       if (r.klub !== klub) continue;
-      if (r.stanje === "caka") caka++;
-      if (seznami.has(r.dogodek)) lokalni.add(r.serial);
+      // Med obicajnim skenom s povezavo (zapis zadrzan in se nespuscen) stevec "Waiting" ne sme utripniti.
+      if (r.stanje === "caka" && (jeSpuscen(r) || !jeZadrzan(r))) caka++;
+      if (seznami.has(r.dogodek) && jeSpuscen(r)) lokalni.add(r.serial);
       if (r.konflikt && !r.videl) konflikti.push(konfliktZaIzris(r));
     }
     for (const [k, dog] of streznikVstopi) if (dog === null || seznami.has(dog)) lokalni.add(k);
@@ -196,18 +275,33 @@ export function ustvariMotor({ klub }) {
   const vkljuci = r => {
     if (!r || typeof r.id !== "string" || r.klub !== klub) return false;
     const nas = skeni.get(r.id);
-    if (!nas) { skeni.set(r.id, r); }
-    else if (nas.stanje === "caka" && r.stanje === "poslan") Object.assign(nas, r);
-    else { if (r.videl && !nas.videl) nas.videl = true; return false; }
-    const rec = skeni.get(r.id), prvi = poSerialu.get(rec.serial);
-    if (!prvi || rec.scanned_at < prvi.scanned_at) poSerialu.set(rec.serial, rec);
+    if (!nas) { skeni.set(r.id, r); postavi(r); return true; }
+    const bilKonflikt = !!nas.konflikt, spuscen = jeSpuscen(nas) || jeSpuscen(r);
+    let spremenjeno = false;
+    if (nas.stanje === "caka" && r.stanje === "poslan") { Object.assign(nas, r); spremenjeno = true; }
+    else if (r.videl && !nas.videl) nas.videl = true;
+    if (nas.stanje === "caka" && !vLetu.has(nas.id)) nas.zadrzan_do = r.zadrzan_do;   // zadrzek drugega zavihka (ali njegov iztek)
+    if (spuscen && nas.spuscen === false) { nas.spuscen = true; spremenjeno = true; }
+    // En zavihek je gosta spustil, drug je dobil zavrnitev: to je konflikt.
+    if (spremenjeno && nas.stanje === "poslan" && jeSpuscen(nas) && nas.rezultat !== "ok") nas.konflikt = true;
+    if (!spremenjeno) return false;
+    postavi(nas);
+    if (nas.konflikt && !bilKonflikt) javiKonflikt(nas);
     return true;
   };
   /* P3: branje shrambe ima casovno mejo. Obvisel IndexedDB (iOS Safari po vrnitvi iz ozadja) sicer ustavi vse skene v vseh
      zavihkih (uskladiSerial je pod Web Lockom) in posiljanje (posiljam ostane true). Ob izteku odlocimo iz pomnilnika. */
   const meja = (obljuba, ms) => Promise.race([obljuba, zakasni(ms).then(() => { throw new Error("shramba: cas"); })]);
+  let shrambaPocasnaDo = 0;   // shramba je pravkar obvisela: 10 s cakamo nanjo le kratko (hitra pot mora ostati v ~2 s)
   async function uskladiSerial(serial) {
-    try { for (const r of await meja(shramba.skeniPoSerialu(serial), BRANJE_SERIAL_MS)) vkljuci(r); } catch { /* brez: odloci pomnilnik (poSerialu) */ }
+    try { for (const r of await meja(shramba.skeniPoSerialu(serial), mono() < shrambaPocasnaDo ? 50 : BRANJE_SERIAL_MS)) vkljuci(r); }
+    catch { shrambaPocasnaDo = mono() + 10000; /* odloci pomnilnik (poSerialu) */ }
+  }
+  /* Zapis na hitri poti: nanj cakamo najvec SHRANI_HITRO_MS (pise naprej). */
+  async function shraniHitro(rec) {
+    let koncal = false;
+    await Promise.race([shrani(rec).then(() => { koncal = true; }), zakasni(mono() < shrambaPocasnaDo ? 50 : SHRANI_HITRO_MS)]);
+    if (!koncal) shrambaPocasnaDo = mono() + 10000;
   }
   async function uskladi(ms = BRANJE_VSE_MS) {
     let spremenjeno = false;
@@ -270,17 +364,17 @@ export function ustvariMotor({ klub }) {
     if (osvezujem || !zivo) return;
     osvezujem = true;
     stanje.set({ osvezujem: true });
-    let izpad = false, napaka = "";
+    let izpad = false, mehko = false, napaka = "";   // mehko: 503 (streznik zaseden) - napis ostane, kakrsen je
     try {
       if (!kljuc && !(priprava && skenerOdprt(klub))) await naloziKljuc();
       for (const id of [...seznami.keys()]) {
         if (!zivo) break;
         if (priprava && skenerOdprt(klub)) break;   // skener se je medtem odprl: seznam prenese sam
         const vnos = seznami.get(id);
-        if (vnos && vnos.od > Date.now()) continue;   // dogodek, ki je pravkar vstopil v okno: prenos se ni na vrsti (jitter)
+        if (vnos && vnos.od > mono()) continue;   // dogodek, ki je pravkar vstopil v okno: prenos se ni na vrsti (jitter)
         try { await osveziSeznam(id); omrezjeJe(true); objavi(); }
         catch (e) {
-          if (jeIzpad(e)) { izpad = true; break; }
+          if (jeIzpad(e)) { izpad = true; mehko = e.status === 503; break; }
           napaka ||= sporocilo(e);
         }
       }
@@ -293,17 +387,17 @@ export function ustvariMotor({ klub }) {
       napakOsvezi++;
       // Izpad omrezja: hitro ponovno (do 60 s). Trajen odgovor 4xx za dogodek (izbrisan, vloga odvzeta): najmanj 2 min.
       const odlog = Math.min(NAJVEC_ODLASANJA_MS * 2, 5000 * 2 ** napakOsvezi);
-      naslednjiOsvezi = Date.now() + (izpad ? odlog : Math.max(OSVEZI_SEZNAM_MS, odlog)) * (0.8 + Math.random() * 0.4);
-      if (izpad) omrezjeJe(false); else omrezjeJe(true);
+      naslednjiOsvezi = mono() + (izpad ? odlog : Math.max(OSVEZI_SEZNAM_MS, odlog)) * (0.8 + Math.random() * 0.4);
+      if (!izpad) omrezjeJe(true); else if (!mehko) omrezjeJe(false);
       objavi(izpad ? { osvezujem: false } : { osvezujem: false, napakaSeznama: napaka });
     } else {
       omrezjeJe(true); napakOsvezi = 0;
-      naslednjiOsvezi = Date.now() + OSVEZI_SEZNAM_MS + (Math.random() * 2 - 1) * JITTER_MS;
+      naslednjiOsvezi = mono() + OSVEZI_SEZNAM_MS + (Math.random() * 2 - 1) * JITTER_MS;
       objavi({ osvezujem: false, napakaSeznama: "" });
     }
     // Dogodek z odlozenim prvim prenosom: krog ga ni vzel, zato naj pride na vrsto takoj, ko mine njegov jitter.
     let najprej = Infinity;
-    for (const x of seznami.values()) if (x.od > Date.now() && x.cas === null) najprej = Math.min(najprej, x.od);
+    for (const x of seznami.values()) if (x.od > mono() && x.cas === null) najprej = Math.min(najprej, x.od);
     if (najprej < naslednjiOsvezi) naslednjiOsvezi = najprej;
   }
 
@@ -322,7 +416,7 @@ export function ustvariMotor({ klub }) {
     for (const e of akt) {
       if (seznami.has(e.id)) continue;
       // jitter (samo ob tiku, ko dogodek vstopi v okno med vecerom): prvi prenos cez 0-30 s; ob odprtju skenerja in na zahtevo takoj.
-      const vnos = { seznam: null, uporabljene: new Set(), prenesene: new Set(), cas: null, od: jitter ? Date.now() + Math.random() * PRVI_PRENOS_JITTER_MS : 0 };
+      const vnos = { seznam: null, uporabljene: new Set(), prenesene: new Set(), cas: null, od: jitter ? mono() + Math.random() * PRVI_PRENOS_JITTER_MS : 0 };
       seznami.set(e.id, vnos);
       dodan = true;
       if (jitter) naslednjiOsvezi = Math.min(naslednjiOsvezi, vnos.od);
@@ -362,12 +456,13 @@ export function ustvariMotor({ klub }) {
       dogodkiCas = zdaj;
       try { await meja(shramba.kvSet("dogodki:" + klub, { cas: zdaj, dogodki }), 1500); } catch { /* brez: obvisel IndexedDB ne sme zadrzati skena */ }
       ok = true; napakDogodki = 0;
-      naslednjiDogodki = zdaj + OSVEZI_DOGODKE_MS + (Math.random() * 2 - 1) * 5 * 60000;
+      naslednjiDogodki = mono() + OSVEZI_DOGODKE_MS + (Math.random() * 2 - 1) * 5 * 60000;
       omrezjeJe(true);
     } catch (e) {
       napakDogodki++;
-      naslednjiDogodki = Date.now() + Math.min(5 * 60000, 5000 * 2 ** napakDogodki) * (0.8 + Math.random() * 0.4);
-      if (jeIzpad(e)) omrezjeJe(false);
+      naslednjiDogodki = mono() + Math.min(5 * 60000, 5000 * 2 ** napakDogodki) * (0.8 + Math.random() * 0.4);
+      // Rok ali 503 dogodkov (tezka poizvedba) ni dokaz, da povezave ni - to pove vrsta skenov.
+      if (jeIzpad(e) && !e.rok && e.status !== 503) omrezjeJe(false);
     } finally {
       nalagamDogodke = false;
     }
@@ -381,10 +476,10 @@ export function ustvariMotor({ klub }) {
     const zdaj = Date.now();
     if (!zivo || !povezava()) return false;
     // Dogodek je znan in je seznam svez (< 5 min): vstopnica za jutri ne rabi klica. Neznan dogodek ali star seznam: osvezi.
-    if (dogodki.some(e => e.id === dogodekId) && zdaj - dogodkiCas < NE_DANES_SVEZ_MS) return false;
+    if (dogodki.some(e => e.id === dogodekId) && Date.now() - dogodkiCas >= 0 && Date.now() - dogodkiCas < NE_DANES_SVEZ_MS) return false;
     // Najvec 1x na 60 s; ob padcu branja dogodkov z umikom (60, 120, 240 ... 960 s), da padel glavni pool ne dobi klica od vsakega telefona.
-    if (zdaj - zadnjeOsvezitevNeDanes < 60000 * 2 ** Math.min(napakDogodki, 4)) return false;
-    zadnjeOsvezitevNeDanes = zdaj;
+    if (mono() - zadnjeOsvezitevNeDanes < 60000 * 2 ** Math.min(napakDogodki, 4)) return false;
+    zadnjeOsvezitevNeDanes = mono();
     // Trda meja na celoto (omrezje + zapis v shrambo): nobena pot v sken() ne sme cakati dlje kot ~4,5 s.
     return (await Promise.race([osveziDogodke(4000), zakasni(NE_DANES_MEJA_MS).then(() => false)])) === true;
   }
@@ -409,9 +504,45 @@ export function ustvariMotor({ klub }) {
     rec.stanje = "poslan";
     rec.rezultat = rez;
     rec.used_at_streznik = (r && r.used_at) || null;
-    rec.konflikt = rez !== "ok";   // lokalno smo ga spustili (zeleno), streznik pravi drugace
+    rec.konflikt = rez !== "ok" && jeSpuscen(rec);   // gosta smo spustili, streznik pravi drugace
     rec.videl = false;
+    delete rec.zadrzan_do;
     return true;
+  }
+
+  const posljiPaket = (kos, signal) => poslovno(klub, "/business/tickets/scan-batch", {
+    method: "POST", signal,
+    body: { scans: kos.map(r => ({ client_scan_id: r.id, qr: r.qr, scanned_at: r.scanned_at, device_id: r.device_id })) }
+  });
+  /* Rezultati po zapisih paketa (po client_scan_id; brez id-jev po vrstnem redu). null = manjka ali "error". */
+  function rezultatiZa(kos, odg) {
+    const rezultati = odg && Array.isArray(odg.results) ? odg.results : [];
+    const poId = new Map();
+    for (const r of rezultati) if (r && typeof r.client_scan_id === "string") poId.set(r.client_scan_id, r);
+    return kos.map((rec, j) => {
+      let r = poId.get(rec.id);
+      if (!r && rezultati.length === kos.length && rezultati[j] && rezultati[j].client_scan_id == null) r = rezultati[j];
+      return r && typeof r.result === "string" && r.result && r.result !== "error" ? r : null;
+    });
+  }
+  const odgovoril = (kos, odg) => !!odg && Array.isArray(odg.results) && odg.results.length >= kos.length;
+  /* Izid v zapis in shrambo. Atomno z odlocitvami (veriga + Web Lock) in po zdruzitvi s shrambo: drug zavihek je gosta morda
+     medtem spustil (spuscen), te oznake ne smemo povoziti. */
+  const zapisiIzid = (rec, r) => vVerigi(async () => {
+    await uskladiSerial(rec.serial);
+    if (rec.stanje === "poslan") return;
+    if (!uporabiRezultat(rec, r)) return;
+    postavi(rec);
+    await shraniHitro(rec);   // v verigi pred sodbami: obvisel IndexedDB ne sme zadrzati naslednjega gosta (pise naprej)
+    if (rec.konflikt) javiKonflikt(rec);
+  });
+  function napakaKlica(e, od) {   // napaka na ravni klica scan-batch, zacetega ob `od`
+    // Pozen neuspeh starega klica: novejsi je ze uspel v roku, zato o povezavi ne pove nic.
+    if (jeIzpad(e) && od < zadnjiUspehOd) return;
+    napakPoslji++;
+    naslednjiPoslji = mono() + Math.min(NAJVEC_ODLASANJA_MS, 2500 * 2 ** napakPoslji);
+    if (jeIzpad(e)) { izklopiHitro(); omrezjeJe(false); objavi({ napakaSinh: "" }); }
+    else { omrezjeJe(true); objavi({ napakaSinh: sporocilo(e) }); }   // 4xx je odgovor, ne izpad
   }
 
   async function poslji(koncno = false) {   // koncno: zadnji poskus ob odhodu z zaslona (zivo je takrat ze false)
@@ -420,41 +551,35 @@ export function ustvariMotor({ klub }) {
     let cakajoci = [];
     try {
       await uskladi();   // drug zavihek je morda ze poslal (ali dodal) skene
-      cakajoci = [...skeni.values()].filter(r => r.klub === klub && r.stanje === "caka").sort((a, b) => a.scanned_at.localeCompare(b.scanned_at));
+      cakajoci = zaPoslati().sort((a, b) => a.scanned_at.localeCompare(b.scanned_at));
     } catch { /* brez */ }
     if (!cakajoci.length || !jeOnline() || (!zivo && !koncno)) { posiljam = false; if (!jeOnline()) objavi(); return; }
     stanje.set({ sinhroniziram: true });
     const delo = async () => {
       for (let i = 0; i < cakajoci.length; i += KOS_PAKETA) {
         const kos = cakajoci.slice(i, i + KOS_PAKETA);
+        const od = mono();
         let odg;
-        try {
-          odg = await zMejo(15000, signal => poslovno(klub, "/business/tickets/scan-batch", {
-            method: "POST", signal,
-            body: { scans: kos.map(r => ({ client_scan_id: r.id, qr: r.qr, scanned_at: r.scanned_at, device_id: r.device_id })) }
-          }));
-        } catch (e) {
-          napakPoslji++;
-          naslednjiPoslji = Date.now() + Math.min(NAJVEC_ODLASANJA_MS, 2500 * 2 ** napakPoslji);
-          if (jeIzpad(e)) { omrezjeJe(false); objavi({ napakaSinh: "" }); }
-          else { omrezjeJe(true); objavi({ napakaSinh: sporocilo(e) }); }
-          return;
-        }
+        try { odg = await zMejo(kos.length <= 10 && !dolgRok ? 4000 : 15000, signal => posljiPaket(kos, signal)); }
+        catch (e) { if (e && e.rok) dolgRok = true; napakaKlica(e, od); return; }
+        dolgRok = false;
         omrezjeJe(true);
-        const rezultati = odg && Array.isArray(odg.results) ? odg.results : [];
-        const poId = new Map();
-        for (const r of rezultati) if (r && typeof r.client_scan_id === "string") poId.set(r.client_scan_id, r);
-        const spremenjeni = [];
-        kos.forEach((rec, j) => {
-          let r = poId.get(rec.id);
-          if (!r && rezultati.length === kos.length && rezultati[j] && rezultati[j].client_scan_id == null) r = rezultati[j];
-          if (r && uporabiRezultat(rec, r)) spremenjeni.push(rec);
-        });
-        for (const rec of spremenjeni) await shrani(rec);
-        if (spremenjeni.length < kos.length) {   // "error" ali manjkajoc rezultat: vrsta ostane, poskusi znova z odlaganjem
-          napakPoslji++;
-          naslednjiPoslji = Date.now() + Math.min(NAJVEC_ODLASANJA_MS, 2500 * 2 ** napakPoslji);
-        } else napakPoslji = 0;
+        const rezultati = rezultatiZa(kos, odg);
+        for (let j = 0; j < kos.length; j++) {
+          if (rezultati[j]) await zapisiIzid(kos[j], rezultati[j]);
+          else {   // "error" ali manjkajoc rezultat: ta zapis caka z odlogom, drugih ne zadrzi
+            kos[j].poskusi = (kos[j].poskusi || 0) + 1;
+            odlozeni.set(kos[j].id, mono() + Math.min(NAJVEC_ODLASANJA_MS, 2500 * 2 ** kos[j].poskusi));
+          }
+        }
+        // hitra pove samo, ali streznik odgovarja v roku (element z "error" je odgovor).
+        // Sami zamujeni zapisi (streznik jih morda le potrdi po id) veljajo kot prazen preizkus: hitre poti v oknu po zamudi ne vrnejo.
+        if (odgovoril(kos, odg) && mono() - od <= SODBA_MS) {
+          napakPoslji = 0;
+          const dokaz = kos.some(r => !zamujeni.has(r.id));
+          if (dokaz || mono() >= hitraNajprej) uspeh(od, dokaz);
+        }
+        else if (od >= zadnjiUspehOd) izklopiHitro();
         objavi({ napakaSinh: "" });
       }
     };
@@ -469,31 +594,31 @@ export function ustvariMotor({ klub }) {
   /* Takoj po skenu (kratko zdruzevanje hitrih skenov). Ne ob odlaganju zaradi napake: za to skrbi tik(). */
   function sproziPosiljanje() {
     clearTimeout(odloziPosiljanje);
-    odloziPosiljanje = setTimeout(() => { if (povezava() && Date.now() >= naslednjiPoslji) poslji(); }, 250);
+    odloziPosiljanje = setTimeout(() => { if (povezava() && mono() >= naslednjiPoslji) poslji(); }, 250);
   }
 
   function tik() {
     if (!zivo) return;
-    const zdaj = Date.now();
+    const zdaj = mono();
     preracunaj({}, true);   // okno se premika s casom (dogodek vstopi/izstopi) - deluje tudi brez povezave
     osveziZavrnjene();      // zapisi zavrnjenih skenov: pocisti ob izhodu dogodka iz okna / po 24 h
     if (!jeOnline()) { objavi(); return; }
     if (zdaj >= naslednjiDogodki) osveziDogodke();
     if (zdaj >= naslednjiUskladi) { naslednjiUskladi = zdaj + 15000; uskladi(); }
-    if (stanje.get().caka > 0 && zdaj >= naslednjiPoslji) poslji();
+    if (neposlani().length) { objavi(); if (zdaj >= naslednjiPoslji) poslji(); }   // objavi: iztek zadrzka pokaze zapis v "Waiting"
     if (zdaj >= naslednjiOsvezi) osvezi();
     if (stanje.get().povezava !== povezava()) objavi();
   }
   // Povezava je nazaj: skeni se posljejo takoj (vrata), osvezitev seznamov in dogodkov cez 0-15 s (1000 telefonov ne trka hkrati).
   const naPovezavi = () => {
-    omrezje = true; naslednjiPoslji = 0; napakPoslji = 0; napakOsvezi = 0;
-    const zdaj = Date.now();
+    omrezje = true; hitra = true; hitraNajprej = 0; zamude = 0; odlozeni.clear(); naslednjiPoslji = 0; napakPoslji = 0; napakOsvezi = 0;
+    const zdaj = mono();
     naslednjiOsvezi = zdaj + Math.random() * PO_POVEZAVI_JITTER_MS;
     if (napakDogodki > 0) { naslednjiDogodki = zdaj + Math.random() * PO_POVEZAVI_JITTER_MS; napakDogodki = 0; }
     objavi(); tik();
   };
   const naIzpadu = () => objavi();
-  const naVidnosti = () => { if (document.visibilityState === "visible") { naslednjiPoslji = 0; naslednjiOsvezi = Math.min(naslednjiOsvezi, Date.now()); tik(); } };
+  const naVidnosti = () => { if (document.visibilityState === "visible") { naslednjiPoslji = 0; naslednjiOsvezi = Math.min(naslednjiOsvezi, mono()); tik(); } };
 
   /* --- zavrnjeni skeni na tem telefonu (B2-B4, #444) ---
      Shranjeni so v shrambi (preziveti zaprtje skenerja in aplikacije); nic se ne poslje na streznik. Odlocanje o skenu se ne dotika. */
@@ -538,7 +663,7 @@ export function ustvariMotor({ klub }) {
       is_guest_list: v.is_guest_list === true, guest_list_host_username: v.guest_list_host_username || "" }, imetnik: v.holder_username || "" };
   }
 
-  /* Klic strezniku za kodo, ki je telefon ne more preveriti (v1, v2 brez kljuca/Ed25519, v2 ki "ni na seznamu").
+  /* Klic strezniku za kodo, ki je telefon ne more preveriti (v1, v2 brez kljuca/Ed25519).
      TEGA NIKOLI v verigi `veriga` (K1): vratar ne sme zaradi mrtvega omrezja izgubiti lokalnih skenov. */
   async function prekoStreznika(koda, vrsta) {
     const rumeno = { tip: vrsta === "v1" ? "stara-potrebna-povezava" : "potrebna-povezava", barva: "rumena" };
@@ -557,15 +682,45 @@ export function ustvariMotor({ klub }) {
     }
   }
 
+  const zelenSklep = (v, imaSeznam) => (v
+    ? { tip: "dobrodosli", barva: "zelena", ...sklepIzSeznama(v) }
+    : { tip: "dobrodosli-ni-na-seznamu", barva: "zelena", ticket: null, imetnik: "", brezSeznama: !imaSeznam });
+  const zeSkeniran = (prvi, v) => ({ tip: "ze-skenirano", barva: "rdeca", cas: cas(prvi.scanned_at), ...(v ? sklepIzSeznama(v) : {}) });
+  /* Zavrnitev streznika (scan-batch nima `message`: besedilo da zaslon po `result`). */
+  const zavrnitev = (rez, usedAt, v) => ({ tip: "streznik", barva: "rdeca", streznik: { result: rez, used_at: usedAt || null },
+    ...(v ? sklepIzSeznama(v) : { ticket: null, imetnik: "" }) });
+
+  function novZapis(r, koda, v, spuscen) {
+    return {
+      id: uuid(), klub, dogodek: r.dogodek, serial: r.serial, qr: koda.trim(), scanned_at: new Date().toISOString(), device_id: deviceId,
+      stanje: "caka", lokalno: v ? "na-seznamu" : "ni-na-seznamu", rezultat: null, used_at_streznik: null, konflikt: false, videl: false, poskusi: 0, spuscen
+    };
+  }
+  async function spustiLokalno(rec) {   // v verigi: odlocil je telefon, zapis gre v vrsto
+    rec.spuscen = true;
+    skeni.set(rec.id, rec);
+    postavi(rec);
+    objavi();
+    await shrani(rec);
+    sproziPosiljanje();
+  }
+  async function zadrzi(rec) {   // v verigi: zapis je v shrambi (nespuscen), preden gre na streznik
+    rec.zadrzan_do = Date.now() + ZADRZI_MS;
+    skeni.set(rec.id, rec);
+    postavi(rec);
+    await shraniHitro(rec);
+  }
+
   /* Samo LOKALNA odlocitev (brez omrezja) - sme biti v verigi. Vrne sklep ali oznako za nadaljevanje zunaj verige:
-       { zunaj: "streznik", vrsta }  - telefon ne more preveriti, naj odloci streznik (ali rumeno brez povezave; vrsta "seznam": zeleno v vrsto)
-       { zunaj: "kljuc" }            - koda ima drug kid: najprej poskusi osveziti kljuc (omrezje), nato ponovi z kljucOsvezen */
-  async function odlociLokalno(r, koda, kljucOsvezen, brezStreznika = false) {
+       { zunaj: "hitro", rec, v } - koda je dobra in s povezavo: zapis je shranjen (nespuscen), o njem naj odloci streznik
+       { zunaj: "streznik" }      - telefon ne more preveriti, naj odloci streznik (ali rumeno brez povezave)
+       { zunaj: "kljuc" }         - koda ima drug kid: najprej poskusi osveziti kljuc (omrezje), nato ponovi z kljucOsvezen */
+  async function odlociLokalno(r, koda, kljucOsvezen) {
     const ver = await Promise.race([preverjevalnik(), zakasni(4000).then(() => undefined)]);   // dinamicni uvoz knjiznice sme viseti
     if (ver === null) stanje.set({ preverjanje: "ni" }); else if (ver && stanje.get().preverjanje !== ver.ime) stanje.set({ preverjanje: ver.ime });
     if (!ver || !kljuc) {   // brez kljuca / brez Ed25519: kot prej, samo s povezavo - a dogodek je znan (nepodpisan), okno preverimo vseeno
       if (!jeAktivenDogodek(r.dogodek)) return { tip: "ne-danes", barva: "rdeca" };
-      return { zunaj: "streznik", vrsta: "v2" };
+      return { zunaj: "streznik" };
     }
 
     let veljaven = await podpisVeljaven(r, kljuc.javni, ver);
@@ -587,49 +742,113 @@ export function ustvariMotor({ klub }) {
     // Vec zavihkov: sken iste vstopnice je lahko ze v shrambi (M4). Pod kljucem Web Locks, zato je branje+zapis atomarno.
     await uskladiSerial(r.serial);
     const prvi = poSerialu.get(r.serial);
-    if (prvi) return { tip: "ze-skenirano", barva: "rdeca", cas: cas(prvi.scanned_at), ...(seznam && seznam.get(r.serial) ? sklepIzSeznama(seznam.get(r.serial)) : {}) };
     const v = seznam ? seznam.get(r.serial) : null;
-    // Spor (backend #232): seznam ima status "unpaid" + payment_disputed (stari odjemalci kazejo rdece); vratar mora videti pravi razlog.
-    if (v && v.payment_disputed === true && (v.status === "valid" || v.status === "unpaid")) return { tip: "placilo-v-sporu", barva: "rdeca" };
-    if (v && v.status !== "valid") {
-      if (v.status === "used") return { tip: "ze-skenirano", barva: "rdeca", cas: cas(v.used_at), ...sklepIzSeznama(v) };
-      if (v.status === "refunded") return { tip: "vrnjeno", barva: "rdeca" };
-      if (v.status === "void") return { tip: "preklicano", barva: "rdeca" };
-      if (v.status === "unpaid") return { tip: "neplacano", barva: "rdeca" };   // M1: seznam vsebuje tudi neplacana narocila
-      return { tip: "zavrnjeno", barva: "rdeca" };
+    const hitro = jeOnline() && hitra;
+    if (prvi) {
+      if (jeSpuscen(prvi)) return zeSkeniran(prvi, v);
+      // Zapis, za katerega vratar zelene se ni videl (npr. stran osvezena med cakanjem):
+      if (prvi.stanje === "caka") {   // isti id - streznik ga ne steje dvakrat
+        if (!hitro) { await spustiLokalno(prvi); return zelenSklep(v, !!seznam); }
+        await zadrzi(prvi);
+        return { zunaj: "hitro", rec: prvi, v, imaSeznam: !!seznam };
+      }
+      if (prvi.rezultat === "ok") { await spustiLokalno(prvi); return zelenSklep(v, !!seznam); }   // streznik je sprejel prav ta zapis
+      if (!hitro) return zavrnitev(prvi.rezultat, prvi.used_at_streznik, v);   // ze zavrnjen, streznika ne moremo vprasati
+      // zavrnjen in s povezavo: vprasamo znova z novim id-jem, seznam ne odloca (brez odgovora ostane zavrnitev, glej hitraPot)
+    } else {
+      // Spor (backend #232): seznam ima status "unpaid" + payment_disputed (stari odjemalci kazejo rdece); vratar mora videti pravi razlog.
+      if (v && v.payment_disputed === true && (v.status === "valid" || v.status === "unpaid")) return { tip: "placilo-v-sporu", barva: "rdeca" };
+      if (v && v.status !== "valid") {
+        if (v.status === "used") return { tip: "ze-skenirano", barva: "rdeca", cas: cas(v.used_at), ...sklepIzSeznama(v) };
+        if (v.status === "refunded") return { tip: "vrnjeno", barva: "rdeca" };
+        if (v.status === "void") return { tip: "preklicano", barva: "rdeca" };
+        if (v.status === "unpaid") return { tip: "neplacano", barva: "rdeca" };   // M1: seznam vsebuje tudi neplacana narocila
+        return { tip: "zavrnjeno", barva: "rdeca" };
+      }
     }
     // M7: seznam vsebuje VSE vstopnice dogodka (tudi neplacane, vrnjene), zato "ni na seznamu" pomeni novo ali preneseno vstopnico
-    // (nov serial po prenosu seznama). Ugibanje po starosti kode bi taksne vstopnice zavrnilo, zato: s povezavo odloci streznik,
-    // brez povezave (ali ce streznik ne odgovori: brezStreznika) zeleno z opombo in v vrsto - streznik odloci ob posiljanju.
-    if (!v && !brezStreznika && povezava()) return { zunaj: "streznik", vrsta: "seznam" };
-
-    const rec = {
-      id: uuid(), klub, dogodek: dog, serial: r.serial, qr: koda.trim(), scanned_at: new Date().toISOString(), device_id: deviceId,
-      stanje: "caka", lokalno: v ? "na-seznamu" : "ni-na-seznamu", rezultat: null, used_at_streznik: null, konflikt: false, videl: false, poskusi: 0
-    };
-    skeni.set(rec.id, rec);
-    poSerialu.set(rec.serial, rec);
-    objavi();
-    await shrani(rec);
-    sproziPosiljanje();
-    return v
-      ? { tip: "dobrodosli", barva: "zelena", ...sklepIzSeznama(v) }
-      : { tip: "dobrodosli-ni-na-seznamu", barva: "zelena", ticket: null, imetnik: "", brezSeznama: !seznam };
+    // (nov serial po prenosu seznama). Ugibanje po starosti kode bi taksne vstopnice zavrnilo: s povezavo odloci streznik (ista
+    // hitra pot kot za vstopnico s seznama), brez povezave zeleno z opombo in v vrsto - streznik odloci ob posiljanju.
+    const rec = novZapis(r, koda, v, !hitro);
+    if (!hitro) { await spustiLokalno(rec); return zelenSklep(v, !!seznam); }
+    await zadrzi(rec);
+    return { zunaj: "hitro", rec, v, imaSeznam: !!seznam, prej: prvi || null };
   }
 
-  /* Streznik je sprejel vstopnico, ki je ni bilo na seznamu: zabelezimo jo kot ze poslano, da se ponovni sken (tudi brez povezave) zavrne. */
-  async function zabeleziStreznik(r, koda, odg) {
-    await uskladiSerial(r.serial);
-    if (poSerialu.has(r.serial)) return;
-    const rec = {
-      id: uuid(), klub, dogodek: r.dogodek, serial: r.serial, qr: koda.trim(), scanned_at: new Date().toISOString(), device_id: deviceId,
-      stanje: "poslan", lokalno: "ni-na-seznamu", rezultat: "ok", used_at_streznik: (odg.ticket && odg.ticket.used_at) || null, konflikt: false, videl: true, poskusi: 0
-    };
-    skeni.set(rec.id, rec);
-    poSerialu.set(rec.serial, rec);
-    objavi();
-    await shrani(rec);
+  /* Hitra pot: en sken, en klic, ZUNAJ verige in brez Web Locka (mrtvo omrezje ne sme zadrzati drugih skenov, K1).
+     Rok SODBA_MS velja za sodbo, ne za klic. Zeleno dobi natanko eden: zapis se spusti atomno (veriga + Web Lock,
+     po ponovnem branju iz shrambe) - dva zavihka z istim id dobita vsak svoj "ok", zeleno samo prvi. */
+  async function hitraPot(rec, v, imaSeznam, prej, zacetek) {   // prej: ze zavrnjen zapis iste vstopnice
+    vLetu.add(rec.id);
+    const od = mono();
+    const klic = zMejo(KLIC_MS, signal => posljiPaket([rec], signal)).then(odg => ({ r: rezultatiZa([rec], odg)[0], ok: odgovoril([rec], odg) }), e => ({ e }));
+    // Rok za sodbo tece od zacetka skena (obvisela shramba ga ne sme podaljsati), streznik dobi vsaj 500 ms.
+    let t = 0;
+    const izid = await Promise.race([klic, new Promise(ok => { t = setTimeout(() => ok(null), Math.max(500, SODBA_MS - (mono() - zacetek))); })]);
+    clearTimeout(t);
+    const r = izid && izid.r;
+    if (!izid) {
+      zamujeni.add(rec.id);
+      if (zadnjiPraviOd <= od) {   // tudi ce je vmes uspel prazen preizkus
+        zamude++;
+        hitraNajprej = mono() + (zamude < 2 ? 0 : zamude === 2 ? 10000 : 25000);
+        izklopiHitro();
+      }
+    } else if (izid.e) napakaKlica(izid.e, od);
+    else {
+      omrezjeJe(true);
+      if (izid.ok) { zamude = 0; hitraNajprej = 0; uspeh(od, true); if (stanje.get().napakaSinh) objavi({ napakaSinh: "" }); }
+      else izklopiHitro();
+      if (r) napakPoslji = 0;
+    }
+    const sklep = await vVerigi(async () => {
+      await uskladiSerial(rec.serial);
+      // Po roku je zapis takoj prost za vrsto (isti id, streznik je idempotenten); prvotni klic tece naprej, velja prvi izid.
+      vLetu.delete(rec.id);
+      delete rec.zadrzan_do;
+      if (r && rec.stanje !== "poslan") uporabiRezultat(rec, r);
+      let s;
+      const prvi = poSerialu.get(rec.serial);
+      if (r && r.result !== "ok") s = zavrnitev(r.result, r.used_at, v);
+      else if (prvi && jeSpuscen(prvi)) s = zeSkeniran(prvi, v);   // isto kodo je medtem spustil drug zavihek
+      else if (rec.stanje === "poslan" && rec.rezultat !== "ok") s = zavrnitev(rec.rezultat, rec.used_at_streznik, v);
+      else if (!r && prej) s = zavrnitev(prej.rezultat, prej.used_at_streznik, v);   // streznik je to vstopnico ze zavrnil in zdaj molci: ne spustimo
+      else {
+        // Vratar je medtem odsel z zaslona: zelene ne bo videl, zato gost ni spuscen (naslednji sken spet vprasa).
+        // Enako ugasnjen zaslon (S8): gost ni spuscen, zaslon kartico zavrze.
+        const viden = document.visibilityState !== "hidden";
+        if (zivo && viden) rec.spuscen = true;
+        s = r && !v ? { tip: "dobrodosli", barva: "zelena", ticket: null, imetnik: "" } : zelenSklep(v, imaSeznam);
+        if (!viden) s = { ...s, neviden: true };
+      }
+      postavi(rec);
+      objavi();
+      await shraniHitro(rec);   // IndexedDB transakcije tecejo po vrsti: naslednje branje zapis vidi
+      if (rec.konflikt) javiKonflikt(rec);
+      return s;
+    });
+    // Pozen izid sele, ko je zaslon dobil sodbo (setTimeout), da pozna zavrnitev najde njeno kartico.
+    if (!izid) setTimeout(() => klic.then(pozenIzid(rec, od)), 0);
+    if (rec.stanje === "caka") sproziPosiljanje();
+    if (r && r.result === "ok" && !v && mono() - zadnjiNovSeznam > NOV_SEZNAM_MS) {
+      zadnjiNovSeznam = mono();
+      naslednjiOsvezi = Math.min(naslednjiOsvezi, mono() + 1000);
+    }
+    // Strezniski "not_today": telefon ima morda zastarele dogodke - osvezimo v ozadju, rdeca kartica ne caka.
+    if (r && r.result === "not_today" && mono() - zadnjeOsvezitevNeDanes > 60000) { zadnjeOsvezitevNeDanes = mono(); osveziDogodke(4000); }
+    return sklep;
   }
+  const pozenIzid = (rec, od) => async izid => {
+    try {
+      if (izid.e) napakaKlica(izid.e, od);
+      else {
+        omrezjeJe(true);
+        if (izid.r) await zapisiIzid(rec, izid.r);
+        if (!hitra) { clearTimeout(preizkusCasovnik); preizkusi(); }   // pozen odgovor: povezavo preizkusimo takoj
+      }
+      objavi();
+    } catch { /* zapis ostane v vrsti */ }
+  };
 
   /* Lokalna odlocitev (preverjanje + zapis) je atomarna: v verigi (ta zavihek) in pod Web Lock (vsi zavihki). */
   function vVerigi(f) {
@@ -651,6 +870,7 @@ export function ustvariMotor({ klub }) {
   }
 
   async function skenEn(koda) {
+    const zacetek = mono();
     try {
       const r = razcleniQr(koda);
       if (r.vrsta === "neznano") return { tip: "ni-vstopnica", barva: "rdeca" };
@@ -665,17 +885,8 @@ export function ustvariMotor({ klub }) {
         try { await naloziKljuc(); omrezjeJe(true); osvezen = "da"; } catch (e) { if (jeIzpad(e)) omrezjeJe(false); }
         o = await vVerigi(() => odlociLokalno(r, koda, osvezen));
       }
-      if (o.zunaj === "streznik") {
-        const odg = await prekoStreznika(koda, o.vrsta);
-        if (o.vrsta !== "seznam") return odg;
-        if (odg.tip === "streznik" && odg.streznik && odg.streznik.result === "ok") {
-          try { await vVerigi(() => zabeleziStreznik(r, koda, odg.streznik)); } catch { /* brez */ }   // naslednji sken iste kode je lokalno "ze skenirano"
-          return odg;
-        }
-        // Streznik ne odgovori (izpad): vrata ne smejo stati - zeleno z opombo in v vrsto; ce je zahteva vseeno dosegla streznik, se to pokaze kot konflikt.
-        if (odg.barva === "rumena") return await vVerigi(() => odlociLokalno(r, koda, "ne", true));
-        return odg;
-      }
+      if (o.zunaj === "hitro") return await hitraPot(o.rec, o.v, o.imaSeznam, o.prej, zacetek);
+      if (o.zunaj === "streznik") return await prekoStreznika(koda, "v2");
       return o;
     } catch (e) {
       return { tip: "napaka", barva: "rdeca", opis: sporocilo(e) };
@@ -714,7 +925,7 @@ export function ustvariMotor({ klub }) {
       const stara = jeStarPoslan(r, zdaj);   // 3 dni od skena, tudi konflikt (politika zasebnosti); isti pogoj kot ciscenje ob zagonu
       if (stara) { stariId.push(r.id); continue; }
       skeni.set(r.id, r);
-      if (!poSerialu.has(r.serial) || r.scanned_at < poSerialu.get(r.serial).scanned_at) poSerialu.set(r.serial, r);
+      postavi(r);
     }
     if (shranjeniZavrnjeni && Array.isArray(shranjeniZavrnjeni.zapisi)) zavrnjeniVsi = shranjeniZavrnjeni.zapisi.filter(jeVeljavenZapis);
     if (stariId.length) bere(() => shramba.skenDelVec(stariId));   // ena transakcija, ne po en zapis (drug zavihek ne caka)
@@ -753,9 +964,9 @@ export function ustvariMotor({ klub }) {
 
   function ustavi() {
     if (zivo && priprava === false && odprtiSkenerji.get(klub)) { const n = odprtiSkenerji.get(klub) - 1; if (n > 0) odprtiSkenerji.set(klub, n); else odprtiSkenerji.delete(klub); }
-    clearInterval(casovnik); clearTimeout(odloziPosiljanje);
+    clearInterval(casovnik); clearTimeout(odloziPosiljanje); clearTimeout(preizkusCasovnik); preizkusCasovnik = 0;
     // Vratar zapusti zaslon: skeni v vrsti dobijo se en poskus posiljanja (sicer cakajo do naslednjega odprtja skenerja).
-    const koncnoPoslji = zivo && stanje.get().caka > 0 && jeOnline();
+    const koncnoPoslji = zivo && neposlani().length > 0 && jeOnline();
     zivo = false;
     if (koncnoPoslji) poslji(true);
     try { if (kanal) kanal.close(); } catch { /* brez */ }
@@ -773,7 +984,7 @@ export function ustvariMotor({ klub }) {
     objavi();
     await shrani(r);
   }
-  const takojPoslji = () => { naslednjiPoslji = 0; napakPoslji = 0; naslednjiOsvezi = Math.min(naslednjiOsvezi, Date.now()); tik(); };
+  const takojPoslji = () => { naslednjiPoslji = 0; napakPoslji = 0; odlozeni.clear(); naslednjiOsvezi = Math.min(naslednjiOsvezi, mono()); tik(); };
 
-  return { stanje, zacni, pripravi, ustavi, sken, potrdiKonflikt, takojPoslji, znovuNaloziDogodke, zabeleziZavrnitev, zabeleziStreznikVstop };
+  return { stanje, zacni, pripravi, ustavi, sken, potrdiKonflikt, obKonfliktu, takojPoslji, znovuNaloziDogodke, zabeleziZavrnitev, zabeleziStreznikVstop };
 }

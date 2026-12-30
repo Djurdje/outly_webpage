@@ -11,10 +11,14 @@
    - Vec kod: ze spuscene (zelene) prisotne kode se ne stejejo; dve neodlocene -> RUMENA »One ticket at a time« (zelena ugasne); prisotna RDECA koda
      ustavi odlocanje drugih. Ista koda dvakrat v okvirju: RDECA »SAME TICKET TWICE« (steje v refused enkrat na predstavitev; NI odlocitev motorja: koda se ne zapise kot rdeca in se ne pomni).
    - Zastoj branja (> 1 s brez branja; branje > 2 s): vse odlocene kode so odsotne, zelena ugasne.
+   - Izid, ki pride z zamikom (streznik, outly_webpage#125): zelena samo, ce potrjena koda med cakanjem ni bila odsotna in se vrnila
+     (sicer RUMENA »ONE GUEST ONLY«) in ce ob izidu v zadnjem branju ni druge, se neodlocene kode (sicer izid PREJSNJEGA gosta:
+     zelen kot RUMENA »PREVIOUS GUEST: LET IN«, rdec kot »PREVIOUS GUEST REFUSED«).
+   - Pozna zavrnitev (po zeleni): kartico tega skena (ali prazen zaslon) obarva rdece, ce je sken mlajsi od 20 s in se nic ne preverja.
    - Po rdeci ali rumeni (motor) se 2 s ne odloci nobena nova koda; med preverjanjem in pod odprtim listom se okvirji berejo naprej (osvezuje se PRISOTNOST). */
 
 /* Razlicica pravil (posel-skener.js jo uvozi po imenu: mesanica stare in nove datoteke = napaka povezovanja, ne tihi izpad pravil). */
-export const RAZLICICA_ZASLONA = 3;
+export const RAZLICICA_ZASLONA = 4;
 
 export const ODSOTNA_MS = 800;           // koda je odsotna najprej po toliko brez pojava ...
 export const ODSOTNA_BRANJ = 3;          // ... in po toliko zaporednih branjih brez nje
@@ -31,12 +35,17 @@ export const POCASNO_BRANJE_MS = 400;    // ... ali 1 branje, ce traja vsaj toli
 export const ZASTOJ_MS = 1000;           // zastoj: toliko casa med branji (brez trajanja samega branja)
 export const ZASTOJ_BRANJE_MS = 2000;    // ali eno samo branje, ki traja dlje
 export const RDECA_NAJMANJ_MS = 6000;    // rdeca ostane vsaj toliko in dokler je koda prisotna
+export const BLOKADA_PREJSNJI_MS = 1500; // po »PREVIOUS GUEST: LET IN« se naslednja koda odloci po toliko (da se kartica prebere)
+export const VRNITEV_PO_ZAMIKU_MS = 1500;   // zelena z zamikom: vrnitev prej kot toliko = »ONE GUEST ONLY«, ne »SAME TICKET AGAIN«
+export const POZNA_MS = 20000;           // pozna zavrnitev zamenja kartico samo, ce je od skena minilo manj
 export const PREJSNJA_RDECA_MS = 6000;   // kartica v tolikem casu po rdeci ima vrstico »Previous scan«
 
 /** Pomen barve iz sklepa motorja: zelena | rdeca | rumena (ni odlocitve: rumeno in napaka strezniske poti). */
 export const barvaOdlocitve = s => (s.barva === "zelena" ? "zelena" : s.barva === "rumena" || s.tip === "napaka" ? "rumena" : "rdeca");
 
-export function ustvariZaslon() {
+/* izidZZamikom: zaslon zna izrisati kartice P6 ("ena-oseba", "prejsnji-..."). Star posel-skener.js iz predpomnilnika tega ne poslje
+   in dobi staro vedenje (sicer bi »prejsnji gost je spuscen« izpisal kot REFUSED). */
+export function ustvariZaslon({ izidZZamikom = false } = {}) {
   const spom = new Map();   // koda -> { odl, barva, imetnik, sklep, zadnji, brez, brezTr, prisotna, poskus, zelenaKoncana, rumenaZaprta, vrzelBila }
   let obd = null;           // koda, ki jo trenutno preverja motor: { koda, zadnji, brez }
   let blokadaDo = 0;
@@ -47,6 +56,21 @@ export function ustvariZaslon() {
   let zadnjiOkvir = null, zadnjeTrajanje = 0, zadnjiVec = 0, zadnjiDvakrat = -Infinity, dvakratKoda = "";
   let cakajoca = "";       // zelena koda, ki se je vrnila po vrzeli, a je zaslon zaseden (rdeca ...): rumena se pokaze, ko se sprosti
   let povratkiVrzel = [];   // kode, ki so se v tem branju vrnile po vrzeli
+
+  /* Ura telefona skoci nazaj (vratar jo popravi): vse shranjene case premaknemo z njo, sicer bi blokada in roki drzali uro dni. */
+  let zadnjaUra = null;
+  function uskladiUro(zdaj) {
+    if (zadnjaUra !== null && zdaj < zadnjaUra) {
+      const d = zdaj - zadnjaUra;
+      const premakni = (o, ...polja) => { if (o) for (const p of polja) if (typeof o[p] === "number") o[p] += d; };
+      for (const e of spom.values()) premakni(e, "odl", "zadnji", "poskus");
+      premakni(obd, "od", "zadnji", "tujaZadnjic");
+      premakni(kartica, "od"); premakni(zadnjaZelena, "od"); premakni(zadnjaRdeca, "od");
+      blokadaDo += d; zadnjiDvakrat += d; zadnjiVec += d;
+      if (zadnjiOkvir !== null) zadnjiOkvir += d;
+    }
+    zadnjaUra = zdaj;
+  }
 
   const poVrsti = (koda, e) => { spom.delete(koda); spom.set(koda, e); while (spom.size > POMNI_KOD) spom.delete(spom.keys().next().value); };
   const prisotnaPoPravilu = (brez, zadnji, zdaj) => !(brez >= ODSOTNA_BRANJ && zdaj - zadnji >= ODSOTNA_MS);
@@ -91,7 +115,17 @@ export function ustvariZaslon() {
       }
     }
     // I3: koda, ki jo preverja motor, ima svoje PRAVO zadnje branje (tudi med »Checking...«); odlocitev ga ne osvezi.
-    if (obd) { if (videne.has(obd.koda)) { obd.zadnji = zdaj; obd.brez = 0; } else { obd.brez++; obd.brezTr = trajanje; } }
+    if (obd) {
+      if (videne.has(obd.koda)) {
+        if (!prisotnaPoPravilu(obd.brez, obd.zadnji, zdaj)) obd.vrnila = true;   // umaknjena in vrnjena MED cakanjem
+        obd.zadnji = zdaj; obd.brez = 0;
+      } else { obd.brez++; obd.brezTr = trajanje; }
+      // Druga, se neodlocena koda v TEM (zadnjem) branju - tudi ce je nasa hkrati v kadru. Ce zadnje branje ne vidi nicesar od
+      // naju (zgreseno branje), velja se zadnji pojav druge kode.
+      const tuja = [...videne].some(k => { const e = spom.get(k); return k !== obd.koda && !(e && e.barva === "zelena" && e.prisotna); });
+      if (tuja) obd.tujaZadnjic = zdaj;
+      obd.druga = tuja || (!videne.has(obd.koda) && obd.tujaZadnjic >= obd.zadnji && zdaj - obd.tujaZadnjic < ODSOTNA_MS);
+    }
   }
 
   function vrnjena(koda, e, zdaj, kaj, sklep) {
@@ -110,12 +144,14 @@ export function ustvariZaslon() {
         | { tip: "dvakrat", koda, sklep } | { tip: "vec-kod" }. */
     okvir(kode, zdaj, opts = {}) {
       const trajanje = opts.trajanje || 0;
+      uskladiUro(zdaj);
       if (zadnjiOkvir !== null && (zdaj - trajanje - zadnjiOkvir > ZASTOJ_MS || trajanje > ZASTOJ_BRANJE_MS)) zastoj();
       zadnjiOkvir = zdaj; zadnjeTrajanje = trajanje;
       const vse = (Array.isArray(kode) ? kode : []).filter(k => typeof k === "string" && k);
       const videne = new Set(vse);
       povratkiVrzel = [];
       osveziPrisotnost(videne, zdaj, trajanje);
+      if (obd && vse.indexOf(obd.koda) !== vse.lastIndexOf(obd.koda)) obd.dvakrat = true;   // ista koda na dveh telefonih med cakanjem
       namig = "";
       // Zelena: zamenjava (drugo kodo vidimo, njene ne) ali vec kod takoj ugasneta zeleno.
       if (kartica && kartica.barva === "zelena" && videne.size > 0 && (!videne.has(kartica.koda) || videne.size > 1)) koncajZeleno();
@@ -130,6 +166,12 @@ export function ustvariZaslon() {
         for (const k of videne) {
           const e = spom.get(k);
           if (!e || e.prisotna) continue;
+          if (e.barva === "zelena" && e.kratkaVrnitev && zdaj - e.odl < VRNITEV_PO_ZAMIKU_MS) {   // ne steje, brez motorja
+            e.kratkaVrnitev = false; e.prisotna = true; e.zadnji = zdaj; e.brez = 0; e.zelenaKoncana = true; e.rumenaZaprta = true;
+            koncajZeleno();
+            kartica = { koda: k, barva: "rumena", od: zdaj, kaj: "ena-oseba", dolga: false, sklep: { tip: "ena-oseba", barva: "rumena", imetnik: e.imetnik, ticket: null } };
+            return { tip: "ena-oseba-vrnitev", koda: k };
+          }
           if (e.barva === "zelena") {
             const prej = { odl: e.odl, imetnik: e.imetnik };
             const sklep = { tip: "ista-vstopnica", barva: "rdeca", prej, imetnik: e.imetnik };
@@ -174,31 +216,66 @@ export function ustvariZaslon() {
         return { tip: "nic" };
       }
       if (!smeOdlociti) return { tip: "nic" };
-      if (!e) { obd = { koda, zadnji: zdaj, brez: 0 }; return { tip: "motor", koda, ponovno: false }; }
+      if (!e) { obd = { koda, od: zdaj, zadnji: zdaj, brez: 0 }; return { tip: "motor", koda, ponovno: false }; }
       // vrnitev zelene / rdece kode je ze obdelana zgoraj; tu ostane rumena (ni odlocitve): ponoven poskus
       if (zdaj - e.poskus < PONOVNI_POSKUS_MS) return { tip: "nic" };   // rumena: se prezgodaj; ostane odsotna, obdela se kasneje
-      obd = { koda, zadnji: zdaj, brez: 0 };
+      obd = { koda, od: zdaj, zadnji: zdaj, brez: 0 };
       return { tip: "motor", koda, ponovno: true };
     },
 
     /** Motor je odlocil (ali ni: rumeno). rez = { barva: "zelena"|"rdeca"|"rumena", imetnik, dolga, sklep }. */
     odlocena(koda, zdaj, rez) {
+      uskladiUro(zdaj);
       // I3: odlocitev NE osvezi prisotnosti: zadnji pojav je pravo zadnje branje s kodo (obd.zadnji), vrzel in odsotnost se izracunata iz njega.
       const ista = obd && obd.koda === koda;
       const zadnji = ista ? obd.zadnji : zdaj, brez = ista ? obd.brez : 0, brezTr = ista ? (obd.brezTr || 0) : 0;
       // S1: ob odlocitvi se prisotnost oceni samo po CASU od pravega zadnjega pojava (kot iOS): >= 0,8 s = odsotna (naslednji pojav je vrnitev),
       // >= 0,3 s = vrzel, < 0,3 s = ista predstavitev (brez prenesenih oznak vrzeli).
       const razlika = zdaj - zadnji;
+      // Zamik (P6): kateremu gostu pripada izid? Druga koda pred kamero ima prednost pred vrnitvijo.
+      let posebno = "";
+      if (izidZZamikom && ista && rez.barva !== "rumena") {
+        if (obd.dvakrat && rez.barva === "zelena") posebno = "ena-oseba";
+        else if (obd.druga) posebno = rez.barva === "zelena" ? "prejsnji-spuscen" : "prejsnji-zavrnjen";
+        else if (obd.vrnila && rez.barva === "zelena") posebno = "ena-oseba";
+      }
+      const skenCas = ista ? obd.od : zdaj;
       obd = null;
       koncajZeleno();
       const prej = prejRdeca(zdaj);
       const novE = { odl: zdaj, barva: rez.barva, imetnik: rez.imetnik || "", sklep: rez.sklep || null, zadnji, brez, brezTr, prisotna: razlika < ODSOTNA_MS, poskus: zdaj, zelenaKoncana: false, rumenaZaprta: false, vrzelBila: false, vrzelTeku: false };
       if (razlika >= VRZEL_CAS_MS) { novE.vrzelBila = true; novE.vrzelTeku = true; } else { novE.brez = 0; }
+      // Zelena z zamikom, kode pa takrat ni v kadru: prva hitra vrnitev je lahko isti gost (glej okvir).
+      if (izidZZamikom && ista && !posebno && rez.barva === "zelena" && zdaj - skenCas >= ODSOTNA_MS && !novE.prisotna) novE.kratkaVrnitev = true;
       poVrsti(koda, novE);
-      kartica = { koda, barva: rez.barva, od: zdaj, kaj: "odlocitev", sklep: rez.sklep || null, dolga: !!rez.dolga, prejRdeca: prej };
-      if (rez.barva === "zelena") zadnjaZelena = { sklep: rez.sklep || null, imetnik: rez.imetnik || "", od: zdaj, dolga: !!rez.dolga };
+      const barva = posebno && rez.barva === "zelena" ? "rumena" : rez.barva;
+      const sklep = !posebno ? rez.sklep || null
+        : { tip: posebno, barva, izvirni: rez.sklep || null, imetnik: rez.imetnik || "", skenCas, ticket: (rez.barva === "zelena" && rez.sklep && rez.sklep.ticket) || null };
+      kartica = { koda, barva, od: zdaj, kaj: !posebno ? "odlocitev" : posebno === "ena-oseba" ? "ena-oseba" : "prejsnji", sklep, dolga: !!rez.dolga, prejRdeca: prej };
+      if (rez.barva === "zelena") zadnjaZelena = { koda, sklep: rez.sklep || null, imetnik: rez.imetnik || "", od: zdaj, dolga: !!rez.dolga };
       if (rez.barva === "rdeca") zadnjaRdeca = { sklep: rez.sklep || null, od: zdaj };
-      if (rez.barva !== "zelena") blokadaDo = zdaj + BLOKADA_MS;
+      if (barva !== "zelena") blokadaDo = zdaj + (posebno === "prejsnji-spuscen" ? BLOKADA_PREJSNJI_MS : BLOKADA_MS);
+      return { barva, kaj: kartica.kaj };
+    },
+
+    /** Pozna zavrnitev streznika za ze spusceno vstopnico (P7). rez = { sklep, imetnik, skenCas }. true = kartica je zdaj rdeca
+        (klicatelj zavibrira); false = na zaslonu je drug gost, nekaj se preverja ali je sken prestar (ostane samo znacka konfliktov). */
+    pozna(qr, zdaj, rez) {
+      uskladiUro(zdaj);
+      const ujema = k => k === qr || (typeof k === "string" && k.trim() === qr);
+      if (!(zdaj - rez.skenCas < POZNA_MS) || obd || (kartica && !ujema(kartica.koda))) return false;
+      const koda = kartica ? kartica.koda : [...spom.keys()].find(ujema) || qr;
+      const e = spom.get(koda) || { zadnji: rez.skenCas, brez: ODSOTNA_BRANJ, prisotna: false, poskus: zdaj };
+      koncajZeleno();
+      Object.assign(e, { odl: zdaj, barva: "rdeca", imetnik: rez.imetnik || "", sklep: rez.sklep, zelenaKoncana: false, vrzelTeku: false });
+      poVrsti(koda, e);
+      const sklep = e.prisotna ? rez.sklep : { tip: "prejsnji-zavrnjen", barva: "rdeca", izvirni: rez.sklep, imetnik: rez.imetnik || "", skenCas: rez.skenCas };
+      kartica = { koda, barva: "rdeca", od: zdaj, kaj: "pozna", sklep, dolga: false, prejRdeca: null };
+      zadnjaRdeca = { sklep: rez.sklep, od: zdaj };
+      blokadaDo = zdaj + BLOKADA_MS;
+      if (cakajoca === koda) cakajoca = "";
+      if (zadnjaZelena && ujema(zadnjaZelena.koda)) zadnjaZelena = null;   // »Last let in« ne sme trditi, da je bil spuscen
+      return true;
     },
 
     /** Motor ni odgovoril (izjema v klicu): odpri zaslon za naslednje branje. */
@@ -206,6 +283,7 @@ export function ustvariZaslon() {
 
     /** Ura: skrije kartice po pravilih. Vrne pogled za izris. */
     tik(zdaj) {
+      uskladiUro(zdaj);
       // Zastoj: od zadnjega branja mine > 1 s (+ trajanje enega branja: pocasno jsQR branje samo po sebi ni zastoj).
       if (zadnjiOkvir !== null && zdaj - zadnjiOkvir > ZASTOJ_MS + Math.min(zadnjeTrajanje, ZASTOJ_BRANJE_MS)) { zastoj(); if (kartica && kartica.kaj === "se-v-kadru") kartica = null; }
       if (kartica) {
@@ -236,7 +314,7 @@ export function ustvariZaslon() {
       if (kartica) { const e = spom.get(kartica.koda); if (e && (kartica.barva === "zelena" || kartica.kaj === "se-v-kadru")) { e.zelenaKoncana = true; e.rumenaZaprta = true; } }
       kartica = null;
     },
-    pozabi() { spom.clear(); obd = null; cakajoca = ""; zadnjiDvakrat = -Infinity; blokadaDo = 0; kartica = null; zadnjaZelena = null; zadnjaRdeca = null; namig = ""; zadnjiOkvir = null; },
+    pozabi() { zadnjaUra = null; spom.clear(); obd = null; cakajoca = ""; zadnjiDvakrat = -Infinity; blokadaDo = 0; kartica = null; zadnjaZelena = null; zadnjaRdeca = null; namig = ""; zadnjiOkvir = null; },
     get velikost() { return spom.size; }
   };
 }

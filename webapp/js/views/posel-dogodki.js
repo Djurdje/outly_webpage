@@ -1,8 +1,7 @@
 /* Dogodki kluba (BusinessEventsView), obrazec dogodka (EventFormView) in vstopnice dogodka (EventTicketsView).
    GET /business/events vrne VSE dogodke kluba (tudi osnutke in odpovedane), ki jih javni /events ne vraca.
    Cena se vnese v evrih, poslje v CENTIH kot celo stevilo (nikoli plavajoca vejica).
-   Vstopnice dogodka so na spletu SAMO za ogled: vstop na vratih (skener, "Check in") je samo v aplikaciji Outly
-   (Martin, 29. 9. 2026). */
+   Pri vstopnicah dogodka je tudi rocni "Check in" (kot iOS); vstop na vratih s kamero je posel-skener.js. */
 import { html, useEffect, useRef, useState } from "../lib.js";
 import { t, locale } from "../i18n.js";
 import { naloziNaCloudinary } from "../api.js";

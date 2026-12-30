@@ -915,6 +915,7 @@ a.profil-ime{ white-space:normal; }
 .znacka-stanja.online{ color:var(--zelena); }
 .znacka-stanja.offline, .znacka-stanja.opozorilo{ color:var(--oranzna); background:rgba(255,162,76,.14); }
 .znacka-stanja.caka{ color:#fff; }
+.znacka-stanja.nevarnost{ color:#fff; background:rgba(255,90,90,.28); border:1px solid var(--rdeca); }
 .skener-stanje-vrstica .gumb-vstopa{ height:28px; }
 .skener-rezultat.opozorilo > svg{ color:var(--oranzna); }
 .opomba-okvir.ne{ background:rgba(255,90,90,.12); color:#fff; }
