@@ -216,7 +216,7 @@ S("S3 brez povezave: zelena takoj, poslan enkrat ob vrnitvi", async b => {
   await A.ctx.setOffline(true);
   await cakaj(A, "povezava", /Offline/);
   const a = await skeniraj(A, v.qr);
-  trdi(a.barva === "zelena" && a.ms < 700, "offline: " + j(a));
+  trdi(a.barva === "zelena" && a.ms < 500, "offline: " + j(a));
   await cakaj(A, "caka", /: 1/);
   trdi(A.paketi.length === 0, "paket brez povezave");
   await A.ctx.setOffline(false);
@@ -232,7 +232,7 @@ S("S4 mrtvo omrezje: prvi ~2,3 s, naslednji takoj, po hitrem odgovoru spet strez
   trdi(a.barva === "zelena" && a.ms > 1700 && a.ms < 2900, "prvi: " + j(a));
   await zakasni(1000);
   const c = await skeniraj(A, v2.qr);
-  trdi(c.barva === "zelena" && c.ms < 700, "drugi: " + j(c));
+  trdi(c.barva === "zelena" && c.ms < 500, "drugi: " + j(c));
   A.nacin = "ok";
   await cakaj(A, "caka", /: 0/, 30000);   // vrsta preizkusi povezavo
   svet.vstopnice.get(v3.serial).status = "used"; svet.vstopnice.get(v3.serial).used_at = new Date().toISOString();
