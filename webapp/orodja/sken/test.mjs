@@ -53,6 +53,7 @@ function novModel(mod) {
       if (a.tip === "motor") { st.motor.push([t, a.koda]); if (!opts.odloceno) odlociMotor(t, a.koda); }
       else if (a.tip === "ista-zelena") { st.refused++; st.kartice.push({ t, naslov: a.sklep.tip }); }
       else if (a.tip === "dvakrat") { st.refused++; st.kartice.push({ t, naslov: a.sklep.tip }); }   // A v3.1 (4): steje enkrat na predstavitev; ni odlocitev motorja
+      else if (a.tip === "ena-oseba-vrnitev") st.kartice.push({ t, naslov: "ena-oseba" });
       else if (a.tip === "znova-rdeca") st.kartice.push({ t, naslov: a.sklep.tip, znova: true });
       return a;
     },
@@ -245,26 +246,41 @@ preizkus("T15 zakonit gost: zelena 2,5 s, nato rumena", async m => {
   trdi(rumenaKaj(m, 3000) === "se-v-kadru" && rumenaKaj(m, 6000) === "se-v-kadru", "ni rumene still in frame");
   trdi(m.st.refused === 0 && !naslovi(m).some(n => /ista/.test(n)), "rdeca: " + naslovi(m));
 });
-// T16 (A v3.1 I3) X v motor ob 0 s (streznik 1,2 s), X odsoten od 0,3 s, zelena ob 1,2 s, X ob 1,3 s -> RDECA »SAME TICKET AGAIN« (odlocitev ne osvezi prisotnosti)
-preizkus("T16 odlocitev po dolgem preverjanju ne osvezi prisotnosti", async m => {
-  if (!m.dokoncaj) return PRESKOCENO;
+// T16 (A v3.1 I3, spremenjeno s S3 / #125): X v motor ob 0 s (streznik 1,2 s), odsoten od 0,3 s, zelena ob 1,2 s. Vrnitev ob 1,3 s
+// (manj kot 1,5 s po zeleni z zamikom) -> RUMENA »ONE GUEST ONLY« (ne steje); naslednja vrnitev -> RDECA »SAME TICKET AGAIN«.
+// --ref pred #125: ze prva vrnitev je rdeca (tam ta preizkus pade - namenoma).
+const doZelene = m => {
   m.okvir(0, ["X"], { odloceno: true });
   m.okvir(200, ["X"], { zaseden: true });
   for (let t = 400; t <= 1200; t += 200) m.okvir(t, [], { zaseden: true });
   m.dokoncaj(1200, "X");
+};
+preizkus("T16 vrnitev tik po zeleni z zamikom: rumena, nato rdeca", async m => {
+  if (!m.dokoncaj) return PRESKOCENO;
+  doZelene(m);
   m.okvir(1300, ["X"]);
-  trdi(naslovi(m).includes("ista-vstopnica"), "ob 1,3 s ni rdece SAME TICKET AGAIN (kartice: " + naslovi(m) + ")");
-  trdi(m.st.refused === 1 && m.st.noter === 1, "refused " + m.st.refused + ", in " + m.st.noter);
+  trdi(naslovi(m).includes("ena-oseba") && !naslovi(m).includes("ista-vstopnica") && m.st.refused === 0, "ob 1,3 s: " + naslovi(m));
+  for (let t = 1400; t <= 2400; t += 200) m.okvir(t, []);
+  m.okvir(2600, ["X"]);
+  trdi(naslovi(m).includes("ista-vstopnica") && m.st.refused === 1 && m.st.noter === 1, "druga vrnitev: " + naslovi(m));
 });
-// T16b (S1) isto z jsQR branjem na 800 ms: X ob 0 s v motor (1,2 s), naslednje branje (0,8 s) brez kode, zelena ob 1,2 s, X ob 1,6 s -> RDECA AGAIN
-preizkus("T16b odlocitev: prisotnost po casu (jsQR 800 ms)", async m => {
+preizkus("T16b isto z jsQR branjem na 800 ms: rumena, nato rdeca", async m => {
   if (!m.dokoncaj) return PRESKOCENO;
   m.okvir(0, ["X"], { odloceno: true, trajanje: 800 });
   m.okvir(800, [], { zaseden: true, trajanje: 800 });
   m.dokoncaj(1200, "X");
   m.okvir(1600, ["X"], { trajanje: 800 });
-  trdi(naslovi(m).includes("ista-vstopnica"), "ob 1,6 s ni rdece SAME TICKET AGAIN (kartice: " + naslovi(m) + ")");
-  trdi(m.st.refused === 1 && m.st.noter === 1, "refused " + m.st.refused + ", in " + m.st.noter);
+  trdi(naslovi(m).includes("ena-oseba") && m.st.refused === 0, "ob 1,6 s: " + naslovi(m));
+  m.okvir(2400, [], { trajanje: 800 }); m.okvir(3200, [], { trajanje: 800 }); m.okvir(4000, [], { trajanje: 800 });
+  m.okvir(4800, ["X"], { trajanje: 800 });
+  trdi(naslovi(m).includes("ista-vstopnica") && m.st.refused === 1, "druga vrnitev: " + naslovi(m));
+});
+preizkus("T16c vrnitev 1,6 s po zeleni z zamikom -> rdeca", async m => {
+  if (!m.dokoncaj) return PRESKOCENO;
+  doZelene(m);
+  for (let t = 1400; t <= 2600; t += 200) m.okvir(t, []);
+  m.okvir(2800, ["X"]);
+  trdi(naslovi(m).includes("ista-vstopnica") && m.st.refused === 1, "ob 2,8 s: " + naslovi(m));
 });
 // 2 zelena pri pocasnem branju (>= 400 ms) najvec 1,5 s
 preizkus("A31-2 jsQR >= 400 ms: zelena najvec 1,5 s", async m => {
@@ -419,6 +435,32 @@ zamik("P7 pozna zavrnitev: kartica tega skena / prazen zaslon / drug gost / star
   trdi(!z.pozna("X", 700, rez), "med preverjanjem ne");
   z = nov(); for (let t = 300; t <= 3000; t += 300) z.okvir([], t); z.tik(3000);
   trdi(!z.pozna("X", 20001, rez), "starejse od 20 s ne");
+});
+
+zamik("S4 zgreseno branje tik pred izidom: izid ostane prejsnjemu gostu (N4a zelen, N4b rdec)", async m => {
+  for (const [rez, naslov] of [["ok", "prejsnji-spuscen"], ["rdeca", "prejsnji-zavrnjen"]]) {
+    const n = await ustvariModel();
+    zZamikom(n, t => (t <= 400 ? ["X"] : t >= 1000 && t !== 1600 ? ["Y"] : []), 1700, rez, 2000);
+    trdi(kartica(n, 1700).naslov === naslov, rez + ": " + JSON.stringify(n.snap[1700]));
+  }
+});
+zamik("S5 ista koda na dveh telefonih med cakanjem -> nobene zelene, nato SAME TICKET TWICE", async m => {
+  zZamikom(m, t => (t >= 400 && t <= 1000 ? ["X", "X"] : ["X"]), 1600, "ok", 2400);
+  trdi(!zeleneMed(m, 0, 2400).length && kartica(m, 1600).naslov === "ena-oseba", "eden odide: " + JSON.stringify(m.snap[1600]));
+  const n = await ustvariModel();
+  zZamikom(n, t => (t >= 400 ? ["X", "X"] : ["X"]), 1600, "ok", 6000);
+  trdi(!zeleneMed(n, 0, 6000).length && kartica(n, 3800).naslov === "ista-vstopnica-dvakrat", "oba ostaneta: " + JSON.stringify(n.snap[3800]));
+});
+zamik("S7 ura skoci -1 h / +1 h po rdeci, rumeni, zeleni: naslednja koda dobi sodbo", async m => {
+  for (const skok of [-3600000, 3600000]) for (const rez of ["rdeca", "rumena", "ok"]) {
+    const n = await ustvariModel(), t0 = 10000000, z = n.z;
+    z.okvir(["X"], t0); z.odlocena("X", t0 + 100, { barva: rez === "ok" ? "zelena" : rez, imetnik: "", sklep: REZ[rez] });
+    let kdaj = null;
+    for (let d = 200; d <= 4000 && kdaj === null; d += 100) { const t = t0 + skok + d; z.tik(t); if (z.okvir(["Y"], t).tip === "motor") kdaj = d; }
+    trdi(kdaj !== null && kdaj <= 2500, skok + " " + rez + ": " + kdaj);
+    const k = z.tik(t0 + skok + 10000).kartica;
+    trdi(!k || k.barva !== "zelena", "zelena ostane");
+  }
 });
 
 (async () => {
