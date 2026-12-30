@@ -514,6 +514,40 @@ S("N9 paket iz vrste 2,3 s izprazni vrsto, nato kopija ni zelena (S1a)", async b
   await kopijaRdeca(B, svet, kopija, "N9");
   return [B];
 });
+const cakanja = async (t, svet, n, razmik) => { const ms = []; for (let i = 0; i < n; i++) { const t0 = Date.now(), a = await skeniraj(t, svet.nova().qr); ms.push(Math.round(a.ms)); await zakasni(Math.max(0, razmik - (Date.now() - t0))); } return ms; };
+S("N10 pocasno pisanje 2,5 s, hitra ponovitev istega id: vecina gostov ne caka (2. krog, N1)", async b => {
+  const svet = novSvet(), A = await telefon(b, svet), prvic = new Map();
+  A.pravilo = scans => {
+    for (const s of scans) if (!prvic.has(s.client_scan_id)) prvic.set(s.client_scan_id, Date.now());
+    return { zamik: Math.max(100, ...scans.map(s => prvic.get(s.client_scan_id) + 2500 - Date.now())) };
+  };
+  const ms = await cakanja(A, svet, 10, 4000);
+  trdi(ms.filter(x => x >= 1500).length <= 4, "cakanja " + ms.join(" "));
+  return [A];
+});
+S("N11 obvisel IndexedDB, vrnitev z vrsto 20 skenov: gostje ne cakajo; zdrava shramba po vrnitvi ne posilja znova (2. krog, N2)", async b => {
+  const svet = novSvet(), A = await telefon(b, svet);
+  const brezPovezave = async (t, s, n) => { await t.ctx.setOffline(true); await cakaj(t, "povezava", /Offline/); for (let i = 0; i < n; i++) await skeniraj(t, s.nova().qr); };
+  await brezPovezave(A, svet, 20);
+  await A.page.evaluate(() => { IDBDatabase.prototype.transaction = () => ({ objectStore: () => ({ get: () => ({}), put() {}, delete() {}, getAll: () => ({}), getAllKeys: () => ({}), index: () => ({ getAll: () => ({}) }) }) }); });
+  A.zamik = 100;
+  await A.ctx.setOffline(false);
+  await zakasni(500);
+  const ms = await cakanja(A, svet, 6, 1200);
+  trdi(ms.every(x => x < 1500), "cakanja " + ms.join(" "));
+  await cakaj(A, "caka", /: 0/, 20000);
+  const s2 = novSvet(), B = await telefon(b, s2);
+  await brezPovezave(B, s2, 3);
+  await B.ctx.setOffline(false);
+  await cakaj(B, "caka", /: 0/);
+  await zakasni(1000);
+  const prej = B.paketi.flatMap(p => p.scans).length;
+  await B.page.reload();
+  await pripravljen(B, s2);
+  await zakasni(6000);
+  trdi(B.paketi.flatMap(p => p.scans).length === prej && /: 0/.test(await besedilo(B, "caka")) && await stevilo(B, "stevec-noter") === 3, "po ponovnem odprtju");
+  return [A, B];
+});
 S("M mrtvo omrezje 60 s: naslednji takoj, <= 15 zahtev, v 6 s spet streznik (S1b, S1e)", async b => {
   const svet = novSvet(), v = [1, 2, 3, 4].map(() => svet.nova()), kopija = svet.nova();
   const A = await telefon(b, svet);
@@ -688,7 +722,7 @@ S("L zivo obmocje kartice se po izrisu ne spreminja (S10)", async b => {
   let pade = 0;
   const zacetek = Date.now();
   // dolgi (casovni) scenariji najprej, da cel tek ostane kratek
-  const dolgi = ["M", "F", "G", "C", "N1", "N9"];
+  const dolgi = ["M", "F", "G", "C", "N1", "N9", "N10", "N11"];
   const vrsta = [...izbrani].sort((a, b) => dolgi.includes(b[0].split(" ")[0]) - dolgi.includes(a[0].split(" ")[0]));
   const VZPOREDNO = Number(process.env.SKEN_VZPOREDNO || 5);
   const delavec = async () => {

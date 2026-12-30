@@ -176,6 +176,7 @@ export function ustvariMotor({ klub }) {
   let zamude = 0, hitraNajprej = 0, preizkusCasovnik = 0, preizkusam = false, zadnjiUspehOd = 0, zadnjiPraviOd = 0, dolgRok = false;
   const odlozeni = new Map();   // id zapisa z "error" -> kdaj (mono) ga spet poslati
   const vLetu = new Set();          // id zapisov, katerih klic (hitra pot) v tej strani se tece
+  const zamujeni = new Set();       // id zapisov, ki so na hitri poti zamudili rok: njihova hitra ponovitev ni dokaz, da je streznik hiter
   const poslusalci = new Set();     // obKonfliktu (zaslon: pozna zavrnitev)
   const jeZadrzan = (r, zdaj = Date.now()) => vLetu.has(r.id) || (r.zadrzan_do - zdaj > 0 && r.zadrzan_do - zdaj <= ZADRZI_MS);
   const neposlani = () => [...skeni.values()].filter(r => r.klub === klub && r.stanje === "caka");
@@ -532,7 +533,7 @@ export function ustvariMotor({ klub }) {
     if (rec.stanje === "poslan") return;
     if (!uporabiRezultat(rec, r)) return;
     postavi(rec);
-    await shrani(rec);
+    await shraniHitro(rec);   // v verigi pred sodbami: obvisel IndexedDB ne sme zadrzati naslednjega gosta (pise naprej)
     if (rec.konflikt) javiKonflikt(rec);
   });
   function napakaKlica(e, od) {   // napaka na ravni klica scan-batch, zacetega ob `od`
@@ -572,7 +573,12 @@ export function ustvariMotor({ klub }) {
           }
         }
         // hitra pove samo, ali streznik odgovarja v roku (element z "error" je odgovor).
-        if (odgovoril(kos, odg) && mono() - od <= SODBA_MS) { napakPoslji = 0; uspeh(od, true); }
+        // Sami zamujeni zapisi (streznik jih morda le potrdi po id) veljajo kot prazen preizkus: hitre poti v oknu po zamudi ne vrnejo.
+        if (odgovoril(kos, odg) && mono() - od <= SODBA_MS) {
+          napakPoslji = 0;
+          const dokaz = kos.some(r => !zamujeni.has(r.id));
+          if (dokaz || mono() >= hitraNajprej) uspeh(od, dokaz);
+        }
         else if (od >= zadnjiUspehOd) izklopiHitro();
         objavi({ napakaSinh: "" });
       }
@@ -782,6 +788,7 @@ export function ustvariMotor({ klub }) {
     clearTimeout(t);
     const r = izid && izid.r;
     if (!izid) {
+      zamujeni.add(rec.id);
       if (zadnjiPraviOd <= od) {   // tudi ce je vmes uspel prazen preizkus
         zamude++;
         hitraNajprej = mono() + (zamude < 2 ? 0 : zamude === 2 ? 10000 : 25000);
