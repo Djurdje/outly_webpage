@@ -62,7 +62,7 @@ function novModel(mod) {
       return { kartica: p.kartica ? { barva: p.kartica.barva, kaj: p.kartica.kaj, naslov: p.kartica.sklep && p.kartica.sklep.tip, od: p.kartica.od, prejRdeca: !!p.kartica.prejRdeca } : null,
         zadnja: !!(p.zadnjaZelena || p.prejsnja), namig: p.namig };
     },
-    novModel: true
+    novModel: true, z, mod
   };
 }
 
@@ -358,6 +358,67 @@ preizkus("B zavrnjeni: brez QR, NOT TODAY brez dogodka, brisanje po oknu in 24 h
   trdi(!Z.ostane(zz({ cas: zdaj - 25 * H }), zdaj, [e1]), "zapis starejši od 24 h mora izginiti");
   trdi(Z.veljavniZaPrikaz([zz({ dogodek: null, cas: zdaj - 20 * H })], zdaj, [e1], [e1]).length === 0, "zapis brez dogodka pred oknom najzgodnejšega aktivnega dogodka se ne šteje");
   trdi(Z.veljavniZaPrikaz([zz({ dogodek: null })], zdaj, [e1], [e1]).length === 1, "zapis brez dogodka v oknu se šteje");
+});
+
+/* ---------- izid z zamikom (outly_webpage#125, P6/P7): odlocitev pride, ko je pred kamero ze nekaj drugega ---------- */
+/** Kot vrti, a motor za prvo kodo odgovori po `zamik` ms s sklepom `rez` (naslednje kode takoj). */
+function zZamikom(m, kode, zamik, rez, doMs, korak = 200) {
+  let cakaj = null; m.snap = {};
+  const s = { ...REZ[rez] };
+  for (let t = 0; t <= doMs; t += 100) {
+    if (cakaj && t >= cakaj.ob) { m.izid = m.z.odlocena(cakaj.koda, t, { barva: s.barva, imetnik: "Ana", sklep: s }); cakaj = null; }
+    if (t % korak === 0) {
+      const a = m.z.okvir(kode(t), t, { zaseden: !!cakaj });
+      if (a.tip === "motor") {
+        m.st.motor.push([t, a.koda]);
+        if (m.st.motor.length === 1) cakaj = { koda: a.koda, ob: t + zamik };
+        else m.z.odlocena(a.koda, t, { barva: "zelena", imetnik: "Bor", sklep: REZ.ok });
+      } else if (a.tip === "ista-zelena") m.st.refused++;
+    }
+    const p = m.z.tik(t);
+    m.snap[t] = { kartica: p.kartica && { barva: p.kartica.barva, kaj: p.kartica.kaj, koda: p.kartica.koda, naslov: p.kartica.sklep && p.kartica.sklep.tip }, zadnja: p.zadnjaZelena };
+  }
+}
+const kartica = (m, t) => m.snap[t].kartica || {};
+const zamik = (ime, f) => preizkus(ime, async m => { if (!m.z || !m.z.pozna) throw new Error("ta zadrzek.js ne pozna izida z zamikom"); await f(m); });
+zamik("P6a umaknjena in vrnjena med cakanjem -> rumena ONE GUEST ONLY, nato SAME TICKET AGAIN", async m => {
+  zZamikom(m, t => (t <= 400 || (t >= 1400 && t < 2600) || t >= 4000 ? ["X"] : []), 1600, "ok", 4400);
+  trdi(kartica(m, 1600).naslov === "ena-oseba" && kartica(m, 1600).barva === "rumena" && m.izid.barva === "rumena", JSON.stringify(m.snap[1600]));
+  trdi(!zeleneMed(m, 0, 4400).length && m.st.refused === 1, "zelena/refused " + zeleneMed(m, 0, 4400) + "/" + m.st.refused);
+});
+zamik("P6b ob zelenem izidu druga koda v kadru -> rumena PREVIOUS GUEST: LET IN, naslednja po 1,5 s", async m => {
+  zZamikom(m, t => (t <= 400 ? ["X"] : t >= 1000 ? ["Y"] : []), 1600, "ok", 4000);
+  trdi(kartica(m, 1600).naslov === "prejsnji-spuscen" && kartica(m, 1600).barva === "rumena", JSON.stringify(m.snap[1600]));
+  const y = m.st.motor.find(x => x[1] === "Y");
+  trdi(y && y[0] >= 3100, "Y v motor ob " + (y && y[0]));
+  trdi(zeleneMed(m, 0, 3000).length === 0, "zelena pred Y");
+});
+zamik("D2 nasa in druga koda hkrati v zadnjem branju -> prejsnji gost, ne zelena", async m => {
+  zZamikom(m, t => (t < 1400 ? ["X"] : ["X", "Y"]), 1600, "ok", 2600);
+  trdi(kartica(m, 1600).naslov === "prejsnji-spuscen" && kartica(m, 2200).naslov === "prejsnji-spuscen", JSON.stringify([m.snap[1600], m.snap[2200]]));
+});
+zamik("P6c ob rdecem izidu druga koda -> PREVIOUS GUEST REFUSED", async m => {
+  zZamikom(m, t => (t <= 400 ? ["X"] : t >= 1000 ? ["Y"] : []), 1600, "rdeca", 2600);
+  trdi(kartica(m, 1600).naslov === "prejsnji-zavrnjen" && kartica(m, 1600).barva === "rdeca", JSON.stringify(m.snap[1600]));
+});
+zamik("P6d prazen kader ob izidu -> navadna zelena / rdeca", async m => {
+  zZamikom(m, t => (t <= 400 ? ["X"] : []), 1600, "ok", 2000);
+  trdi(kartica(m, 1600).barva === "zelena" && kartica(m, 1600).kaj === "odlocitev", JSON.stringify(m.snap[1600]));
+});
+zamik("P7 pozna zavrnitev: kartica tega skena / prazen zaslon / drug gost / starejse od 20 s; D5", async m => {
+  const rez = { sklep: { tip: "streznik", streznik: { result: "already_used" } }, imetnik: "Ana", skenCas: 0 };
+  const nov = () => { const z = m.mod.ustvariZaslon(); z.okvir(["X"], 0); z.odlocena("X", 100, { barva: "zelena", imetnik: "Ana", sklep: REZ.ok }); return z; };
+  let z = nov(); z.okvir(["X"], 300);
+  trdi(z.pozna("X", 400, rez) && z.tik(400).kartica.barva === "rdeca" && z.tik(400).kartica.sklep.tip === "streznik", "kartica tega skena");
+  trdi(z.tik(400).zadnjaZelena === null, "D5: Last let in mora izginiti");
+  z = nov(); for (let t = 300; t <= 3000; t += 300) z.okvir([], t); z.tik(3000);
+  trdi(z.pozna("X", 3000, rez) && z.tik(3000).kartica.sklep.tip === "prejsnji-zavrnjen", "prazen zaslon");
+  z = nov(); z.okvir([], 300); z.okvir(["Y"], 600); z.odlocena("Y", 700, { barva: "zelena", imetnik: "Bor", sklep: REZ.ok });
+  trdi(!z.pozna("X", 800, rez) && z.tik(800).kartica.koda === "Y" && z.tik(800).zadnjaZelena.imetnik === "Bor", "kartica drugega gosta ostane");
+  z = nov(); z.okvir([], 300); z.okvir(["Y"], 600);
+  trdi(!z.pozna("X", 700, rez), "med preverjanjem ne");
+  z = nov(); for (let t = 300; t <= 3000; t += 300) z.okvir([], t); z.tik(3000);
+  trdi(!z.pozna("X", 20001, rez), "starejse od 20 s ne");
 });
 
 (async () => {
