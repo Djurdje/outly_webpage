@@ -16,6 +16,26 @@
 (() => {
   "use strict";
 
+  /* Povezava NE sme ustvariti, zamenjati ali izbrisati seje (#114): kdorkoli lahko poslje outly.si/#access_token=<svoj zeton>.
+     Zato detectSessionInUrl: false (spodaj). Tu zeton ali napako samo takoj pobrisemo iz naslovne vrstice in si zapomnimo vrsto
+     povezave, da stari povezavi iz maila pokazemo, kako naprej. Pred preverbo knjiznice: pobrisati ga je treba tudi brez nje. */
+  const POVEZAVA = (() => {
+    const h = new URLSearchParams(location.hash.slice(1)), q = new URLSearchParams(location.search);
+    const zetonAliNapaka = ["access_token", "refresh_token", "provider_token", "provider_refresh_token", "error", "error_code", "error_description"];
+    const je = (p) => zetonAliNapaka.some((k) => p.has(k)) || p.get("type") === "recovery";
+    const vHashu = je(h), vPoizvedbi = je(q);
+    if (!vHashu && !vPoizvedbi) return null;
+    const vrsta = [h, q].some((p) => p.has("error") || p.has("error_code") || p.has("error_description")) ? "napaka"
+      : [h, q].some((p) => p.get("type") === "recovery") ? "geslo" : "prijava";
+    let poizvedba = location.search;
+    if (vPoizvedbi) {   // ostalo (?ref=, ?token= na /confirm) ostane
+      zetonAliNapaka.concat("expires_in", "expires_at", "token_type", "type").forEach((k) => q.delete(k));
+      poizvedba = q.toString() ? "?" + q.toString() : "";
+    }
+    history.replaceState(history.state, "", location.pathname + poizvedba + (vHashu ? "" : location.hash));
+    return vrsta;
+  })();
+
   const cfg = window.OUTLY_SUPABASE;
   if (!(cfg && cfg.url && cfg.anonKey && window.supabase)) return;
 
@@ -23,7 +43,7 @@
   const client = window.supabase.createClient(cfg.url, cfg.anonKey, {
     ...(window.outlySejaFetch ? { global: { fetch: window.outlySejaFetch } } : {}),
     realtime: { params: { eventsPerSecond: 5 } },
-    auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
+    auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false }
   });
   window.OUTLY_CLIENT = client;
 
@@ -40,7 +60,6 @@
   // seznamu dovoljenih URL-jev; koren (stran/vhod.js) tak hash in ?ref= preusmeri na /about. ABOUT = stran aplikacije (landing).
   const HOME     = new URL("./", location.href).href;   // https://outly.si/ ali podmapa
   const ABOUT    = new URL("about", HOME).href;          // https://outly.si/about
-  const START_HASH = location.hash;                     // #access_token=… iz potrditvenega maila
 
   let user    = null;
   let profile = null;
@@ -151,6 +170,7 @@
         <p class="profile__name" data-name></p>
         <p class="profile__mail" data-mail></p>
       </div>
+      <p class="formMsg" data-msg aria-live="polite"></p>
 
       <div class="points">
         <div class="points__row">
@@ -451,7 +471,7 @@
       // Pogledi z vnosom ga nato premaknejo na prvo polje (view()).
       if (!drawer.hidden && !drawer.contains(document.activeElement)) panel.focus({ preventScroll: true });
     }));
-    route(target);
+    return route(target);
   }
 
   function close() {
@@ -827,11 +847,9 @@
   /* ---------------------------------------------------------------
      Stanje seje
   ---------------------------------------------------------------- */
-  // Povezava iz maila za ponastavitev gesla ima v hashu type=recovery. Supabase
-  // najprej sprozi SIGNED_IN (ta bi odprl profil) in sele nato PASSWORD_RECOVERY,
-  // zato to vemo ze vnaprej — sicer je nalaganje profila prepisalo pogled "reset"
-  // (hrosc 11. 9. 2026: "select new password" te vrze v profil).
-  let pendingRecovery = /type=recovery/.test(START_HASH);
+  // Iz naslova se ne nastavi vec (#114). PASSWORD_RECOVERY se pride iz drugega zavihka (BroadcastChannel: /app/forgot potrdi
+  // povezavo iz maila), takrat je treba najprej izbrati novo geslo.
+  let pendingRecovery = false;
 
   client.auth.onAuthStateChange(async (event, session) => {
     // Znamenje ponovne prijave za izbris racuna (webapp/js/oauth.js) ne preživi odjave ali nove prijave.
@@ -861,18 +879,29 @@
       await loadProfile();
       document.dispatchEvent(new CustomEvent("outly:auth", { detail: { user, profile } }));
 
-      // Nov prihod (klik v potrditvenem mailu ali prijava): brez usernama → vprasaj zanj.
+      // Nova prijava: brez usernama → vprasaj zanj.
       const fresh = event === "SIGNED_IN" && before !== user.id;
-      const fromMail = /access_token=|type=signup/.test(START_HASH);
-      if (fresh || fromMail) {
-        if (fromMail) history.replaceState(null, "", location.pathname + location.search);
+      if (fresh) {
         if (!drawer.hidden) route("profile");
         else if (profile && !profile.username) open("username");
-        else if (fromMail) open("profile");
       }
     } else {
       paintAvatar();
     }
+  });
+
+  // Prihod s povezavo (stara povezava iz maila): seja ostane, kakrsna je; povemo, kako naprej.
+  if (POVEZAVA) client.auth.getSession().then(async ({ data }) => {
+    user = data && data.session ? data.session.user : null;
+    const [cilj, besedilo] = user
+      ? (POVEZAVA === "geslo"
+        ? ["password", "That link didn't change your account. You're still logged in, so you can set a new password here."]
+        : ["profile", "That link didn't change anything. You're still logged in with this account."])
+      : POVEZAVA === "geslo" ? ["forgot", "For your security, this link no longer works. Enter your email and we'll send you a new reset link."]
+      : POVEZAVA === "napaka" ? ["login", "That email link has expired or was already used. Log in, or tap “Forgot your password?” to get a new one."]
+      : ["login", "For your security, email links don't log you in. If you were confirming your email, log in with your password."];
+    await open(cilj);
+    setMsg(drawer.querySelector(".drawer__view.is-active"), besedilo);
   });
 
   window.OutlyAuth = {

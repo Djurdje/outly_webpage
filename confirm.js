@@ -53,7 +53,7 @@
   }
 
   // Odjemalca ustvari auth.js (deljena seja); brez njega ga naredimo tukaj.
-  const client = window.OUTLY_CLIENT || window.supabase.createClient(cfg.url, cfg.anonKey);
+  const client = window.OUTLY_CLIENT || window.supabase.createClient(cfg.url, cfg.anonKey, { auth: { detectSessionInUrl: false } });
 
   // "Create an account" odpre registracijo v plosci (auth.js); brez nje pelje domov.
   const regBtn = document.getElementById("confirmRegister");

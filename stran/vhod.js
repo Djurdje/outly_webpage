@@ -9,7 +9,7 @@
    Nov razdelek v stran/vir/stran.html = dodaj njegov id v RAZDELKI. replace(): Nazaj ne zanka. */
 (function () {
   var RAZDELKI = ["vrh", "vsebina", "naslednji", "dogodki", "posnetek", "kaj-delamo", "partnerji", "vstopnice"];
-  var PRIJAVA = ["ref", "code", "token_hash", "error", "error_code", "error_description"];
+  var PRIJAVA = ["ref", "code", "token_hash", "error", "error_code", "error_description", "access_token", "refresh_token"];
   var p = location.pathname, h = location.hash.slice(1), q = new URLSearchParams(location.search);
   function pojdi(kam) { document.documentElement.hidden = true; location.replace(kam); }   // stran naj ne blisne pred preusmeritvijo
   function staro(s) { return !!s && RAZDELKI.indexOf(s) < 0; }

@@ -91,6 +91,18 @@ export function razcleni(pathname) {
   } catch { /* neveljavna pot - ostanemo na /app/ */ }
 })();
 
+/* Zetona seje iz naslova aplikacija nikoli ne prevzame (supabase.js: detectSessionInUrl false, #114) - takoj ven iz naslovne vrstice
+   in zgodovine. #id_token in ?code (Google, Apple: webapp/js/oauth.js) ter ?token_hash ostanejo. */
+(function () {
+  const kljuci = ["access_token", "refresh_token", "provider_token", "provider_refresh_token"];
+  const q = new URLSearchParams(location.search), h = new URLSearchParams(location.hash.slice(1));
+  const vPoizvedbi = kljuci.some(k => q.has(k)), vHashu = kljuci.some(k => h.has(k));
+  if (!vPoizvedbi && !vHashu) return;
+  kljuci.forEach(k => q.delete(k));
+  const poizvedba = vPoizvedbi ? (q.toString() ? "?" + q.toString() : "") : location.search;
+  history.replaceState(history.state, "", location.pathname + poizvedba + (vHashu ? "" : location.hash));
+})();
+
 /* /app brez posevnice ni v obsegu service workerja (/app/) - kanonicni naslov je /app/ (sicer brez povezave ne dela). */
 if (location.pathname === "/app") history.replaceState(history.state, "", "/app/" + location.search + location.hash);
 
