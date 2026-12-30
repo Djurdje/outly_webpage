@@ -773,7 +773,7 @@ export function ustvariMotor({ klub }) {
         omrezjeJe(true);
         if (izid.r) await zapisiIzid(rec, izid.r);
       }
-      if (rec.stanje === "caka") await vVerigi(async () => { await uskladiSerial(rec.serial); await shrani(rec); });   // zadrzek sproscen
+      if (rec.stanje === "caka") await vVerigi(async () => { await uskladiSerial(rec.serial); delete rec.zadrzan_do; await shrani(rec); });   // zadrzek sproscen
       objavi();
     } catch { /* zapis ostane v vrsti */ }
   };
