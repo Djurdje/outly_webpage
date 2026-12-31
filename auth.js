@@ -738,7 +738,10 @@
         form.reset();
         // onAuthStateChange(SIGNED_IN) nadaljuje: profil ali izbira usernama. Ponovna prijava ISTEGA uporabnika (profil se prej
         // ni nalozil) zanj ni nova: plosco, ki je se na prijavi, preusmerimo tu.
-        if (prej && data && data.user && data.user.id === prej && !drawer.hidden && form.closest(".drawer__view").classList.contains("is-active")) route("profile");
+        if (prej && data && data.user && data.user.id === prej && !drawer.hidden && form.closest(".drawer__view").classList.contains("is-active")) {
+          await route("profile");
+          if (!profile) setMsg(form, "We couldn't load your account right now. Try again in a moment.", "error");
+        }
       }
 
       else if (kind === "register") {
@@ -859,7 +862,8 @@
      Stanje seje
   ---------------------------------------------------------------- */
   // Iz naslova se ne nastavi vec (#114). PASSWORD_RECOVERY se pride iz drugega zavihka (BroadcastChannel: /app/forgot potrdi
-  // povezavo iz maila), takrat je treba najprej izbrati novo geslo.
+  // KODO iz maila v glavnem odjemalcu; povezavo ?token_hash potrdi locen odjemalec, ki nicesar ne sporoci), takrat je treba
+  // najprej izbrati novo geslo.
   let pendingRecovery = false;
 
   // supabase-js za obnovljeno sejo sprozi SIGNED_IN PRED INITIAL_SESSION: to ni nova prijava (#114, tekma s POVEZAVA).

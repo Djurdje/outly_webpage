@@ -82,7 +82,7 @@ export async function zacniOAuth(ponudnik, naprej, { izbris = false } = {}) {
     pricakovan = { uid: u.id, sub: (ident && ident.identity_data && ident.identity_data.sub) || "" };
     email = u.email || "";
   }
-  try { sessionStorage.setItem(KLJUC_TOKA, JSON.stringify({ next: varnaPot(naprej), soglasje: new Date().toISOString(), izbris, pricakovan })); } catch { /* brez: cilj je /app */ }
+  try { sessionStorage.setItem(KLJUC_TOKA, JSON.stringify({ next: varnaPot(naprej), soglasje: new Date().toISOString(), izbris, pricakovan })); } catch { /* brez zapisa toka povratek Apple kode ne zamenja (imaTok v izvedi): prijava se ne konca */ }
   if (ponudnik === "google") {
     const nonce = nakljucno(), state = nakljucno();
     try { sessionStorage.setItem(KLJUC_GOOGLE, JSON.stringify({ nonce, state })); } catch { throw new Error("Brez sessionStorage"); }

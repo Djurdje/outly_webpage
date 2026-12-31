@@ -60,6 +60,7 @@ function stub(klici, stanje, o) {
     const osvezi = u.pathname === "/auth/v1/token" && u.searchParams.get("grant_type") === "refresh_token";
     await spi(sync === 1 && o.prviSync ? o.prviSync : osvezi && o.osveziPocasi ? o.osveziPocasi : 90 + Math.random() * 80);
     if (osvezi) stanje.osvezeno++;
+    const vrata = o.vrata && o.vrata[`${m} ${u.pathname}`]; if (vrata) { stanje.cakajo++; await vrata; }
     if (u.origin === "https://accounts.google.com") return r.fulfill({ status: 302, headers: { location: `${u.searchParams.get("redirect_uri")}#id_token=${jwt("google")}&state=${u.searchParams.get("state")}` } });
     if (u.origin === SB) {
       klici.push(`${m} ${u.pathname}${u.searchParams.get("grant_type") ? "?" + u.searchParams.get("grant_type") : ""}`);
@@ -69,6 +70,7 @@ function stub(klici, stanje, o) {
         const zeton = (q.headers().authorization || "").split(" ")[1] || "..";
         let kdo = ""; try { kdo = JSON.parse(Buffer.from(zeton.split(".")[1], "base64url")).sub; } catch { /* brez */ }
         if (m === "PUT") stanje.gesla.push(kdo);
+        if (m === "GET" && stanje.userNapaka) { stanje.userNapaka = false; return json({ msg: "napaka" }, 500); }
         if (kdo === "preklican") return json({ code: "session_not_found", message: "Session from session_id claim in JWT does not exist" }, 403);
         return json(uporabnik(kdo));
       }
@@ -106,7 +108,7 @@ const spi = (ms) => new Promise((r) => setTimeout(r, ms));
 const cakaj = async (f, ms = 8000) => { const do_ = Date.now() + ms; for (;;) { if (await f().catch(() => false)) return true; if (Date.now() > do_) return false; await spi(50); } };
 async function odpri(pot, { prijavljen = false, sirina = Number(arg("--sirina") || 393), shramba = {}, brezAuth = false, o = {} } = {}) {
   const c = await br.newContext({ viewport: { width: sirina, height: 760 }, serviceWorkers: "block" }), p = await c.newPage(), napake = [], klici = [];
-  const stanje = { odprte: 0, zadnja: Date.now(), sync: 0, syncKonec: 0, osvezeno: 0, gesla: [], odjave: [], verifyNapaka: 0 };
+  const stanje = { odprte: 0, zadnja: Date.now(), sync: 0, syncKonec: 0, osvezeno: 0, gesla: [], odjave: [], verifyNapaka: 0, userNapaka: false, cakajo: 0 };
   const zacetek = { ...(prijavljen ? { [KLJUC]: ZRTEV } : {}), ...shramba };
   await c.addInitScript((z) => { if (sessionStorage.getItem("__nastavljeno")) return; sessionStorage.setItem("__nastavljeno", "1"); for (const [k, v] of Object.entries(z)) localStorage.setItem(k, v); }, zacetek);
   p.on("pageerror", (e) => napake.push(e.message));
@@ -469,6 +471,111 @@ vsak("#153 G2", async () => {
   await cakaj(async () => (await s.plosca()).pogled === "login" && (await s.plosca()).sporocilo !== ""); await s.umirjeno();
   s.o.syncNapaka = false; await prijavi(s);
   ok("#153 M8 G2: sync 500, nato prijava z obrazcem -> profil", await cakaj(async () => (await s.plosca()).pogled === "profile"), JSON.stringify(await s.plosca())); await s.zapri();
+});
+
+/* ---------- #153 pregled 1. kroga ---------- */
+const odpriVrata = () => { let spusti; const p = new Promise((r) => { spusti = r; }); return { p, spusti }; };
+const tujGost = (pot, dodatno = {}) => odpri(pot, { shramba: MAIL("zrtev@example.test"), ...dodatno });
+// N1: dvojni dotik na istih koordinatah ne sme sprejeti seje (gumb »Continue« ne sme biti tam, kjer je bil »Confirm email«)
+for (const sirina of [393, 360]) for (const razmik of [120, 400, 700]) vsak(`#153 N1 dvojni dotik ${razmik} ms ${sirina}`, async () => {
+  const jezik = sirina === 360 ? "sl" : "en";
+  const s = await tujGost(VERIFY("napadalec"), { sirina, shramba: { ...MAIL("zrtev@example.test"), outly_jezik: JSON.stringify(jezik) } }); await s.umirjeno();
+  const prvi = await s.p.locator("button.gumb-glavni").boundingBox(), x = prvi.x + prvi.width / 2, y = prvi.y + prvi.height / 2;
+  await s.p.mouse.click(x, y); await spi(razmik); await s.p.mouse.click(x, y);
+  const zaslon = await vidi(s, jezik === "sl" ? /E-naslov je potrjen/ : /Email confirmed/); await s.mir();
+  const po = await s.shranjeno(), stoji = await vidi(s, jezik === "sl" ? /Tapni »Naprej«/ : /Tap Continue to sign in/);
+  if (razmik === 400) await s.posnetek(`potrjen-gost-${jezik}-${sirina}`);
+  const drugi = await s.p.locator("button.gumb-glavni").boundingBox().catch(() => null);
+  ok(`#153 N1 dvojni dotik ${razmik} ms (${sirina}): seje ni, zaslon stoji, gumba se ne prekrivata`, zaslon && stoji && po === null && !!drugi && drugi.y >= prvi.y + prvi.height, `seja=${po ? JSON.parse(po).user.id : "-"} y=${prvi.y}+${prvi.height} -> ${drugi && drugi.y} ` + await stanjeZa(s));
+  await klik(s, jezik === "sl" ? "Naprej" : "Continue").catch(() => {});
+  ok(`#153 N1 nato »Continue« prijavi (${razmik} ms ${sirina})`, await cakaj(async () => (await s.kdo()) === "napadalec" && !/verify|login/.test(s.p.url())) && cist(s), await stanjeZa(s)); await s.zapri();
+});
+// Sekundna zapora: gumb je onemogocen ze v prvem kadru novega zaslona (bere se v strani, ne po casu testa)
+for (const prijavljen of [false, true]) vsak(`#153 N1 zapora ${prijavljen ? "Open Outly" : "Continue"}`, async () => {
+  const s = await (prijavljen ? odpri(VERIFY("napadalec"), { prijavljen }) : tujGost(VERIFY("napadalec"))); await s.umirjeno();
+  const kader = s.p.waitForFunction(() => { const h = document.querySelector("h1.avt-naslov"), g = document.querySelector("button.gumb-glavni"); return h && g && /Email confirmed/.test(h.textContent) && { zaprt: g.disabled }; }, null, { polling: "raf", timeout: 15000 });
+  await klik(s, "Confirm email"); const zaprt = (await (await kader).jsonValue()).zaprt;
+  ok(`#153 N1 ${prijavljen ? "Open Outly" : "Continue"}: ob prikazu onemogocen, nato se omogoci`, zaprt === true && await cakaj(async () => s.p.locator("button.gumb-glavni").isEnabled()) && cist(s), `zaprt=${zaprt} ` + await stanjeZa(s)); await s.zapri();
+});
+vsak("#153 med Continue ni umika", async () => {
+  const v = odpriVrata(), s = await tujGost(VERIFY("napadalec"), { o: { vrata: { "GET /auth/v1/user": v.p } } }); await s.umirjeno();
+  await klik(s, "Confirm email"); await vidi(s, /Email confirmed/); const drug = s.p.getByText("Use another account"), prej = await drug.count();
+  await klik(s, "Continue"); await cakaj(async () => s.stanje.cakajo > 0); const med = await drug.count(); v.spusti();
+  const po = await cakaj(async () => (await s.kdo()) === "napadalec" && !/login/.test(s.p.url())); await s.mir();
+  ok("#153 med »Continue« povezave »Use another account« ni, seja ni preklicana", prej === 1 && med === 0 && po && !s.stanje.odjave.length && cist(s), `prej=${prej} med=${med} odjave=${s.stanje.odjave} ` + await stanjeZa(s)); await s.zapri();
+});
+vsak("#153 Continue dvakrat po menjavi jezika", async () => {
+  const v = odpriVrata(), me = odpriVrata(), s = await tujGost(VERIFY("napadalec"), { o: { vrata: { "GET /auth/v1/user": v.p, "GET /me": me.p } } }); await s.umirjeno();
+  await klik(s, "Confirm email"); await vidi(s, /Email confirmed/); await klik(s, "Continue"); await cakaj(async () => s.stanje.cakajo > 0);
+  await s.p.click(".jezik-gumb"); await vidi(s, /Tapni »Naprej«/); v.spusti(); await cakaj(async () => (await s.kdo()) === "napadalec");
+  await klik(s, "Naprej"); await cakaj(async () => s.stanje.cakajo > 1); me.spusti();
+  const po = await cakaj(async () => new URL(s.p.url()).pathname === "/app/"); await s.mir();
+  ok("#153 »Naprej« po menjavi jezika ne preklice pravkar prevzete seje", po && (await s.kdo()) === "napadalec" && !s.stanje.odjave.length && cist(s), `odjave=${s.stanje.odjave} ` + await stanjeZa(s)); await s.zapri();
+});
+vsak("#153 N3 prijavljen, verify type=recovery", async () => {
+  const s = await odpri("/app/verify?token_hash=x&type=recovery", { prijavljen: true });
+  const prav = await cakaj(async () => new URL(s.p.url()).pathname === "/app/"); await s.mir();
+  ok("#153 N3 prijavljen na /app/verify?type=recovery -> /app/, seja ista", prav && (await s.shranjeno()) === ZRTEV && cist(s), await stanjeZa(s)); await s.zapri();
+});
+// N4: menjava jezika, medtem ko zahteva s povezavo se tece
+const medJezikom = async (s, vrata, sprozi) => { await sprozi(); await cakaj(async () => s.stanje.cakajo > 0); await s.p.click(".jezik-gumb"); await vidi(s, /Potrdi|Ponastavi|Nastavi|Izberi|Shranjujem|Preverjam|Nadaljujem/); vrata.spusti(); };
+vsak("#153 N4 verify", async () => {
+  const v = odpriVrata(), s = await tujGost(VERIFY("napadalec"), { o: { vrata: { "POST /auth/v1/verify": v.p } } }); await s.umirjeno();
+  await medJezikom(s, v, () => klik(s, "Confirm email"));
+  const prav = await vidi(s, /E-naslov je potrjen/); await s.mir();
+  ok("#153 N4 menjava jezika med potrditvijo: zaslon potrditve, en sam klic", prav && (await s.shranjeno()) === null && s.klici.filter((k) => /verify/.test(k)).length === 1 && cist(s), await stanjeZa(s));
+  await klik(s, "Naprej").catch(() => {});
+  ok("#153 N4 nato »Naprej« prijavi", await cakaj(async () => (await s.kdo()) === "napadalec"), await stanjeZa(s)); await s.zapri();
+});
+vsak("#153 N4 povezava za geslo", async () => {
+  const v = odpriVrata(), s = await tujGost(FORGOT("napadalec"), { o: { vrata: { "POST /auth/v1/verify": v.p } } }); await s.umirjeno();
+  await medJezikom(s, v, () => klik(s, "Continue"));
+  const prav = await cakaj(async () => (await s.p.locator("input[name=password2]").count()) === 1); await s.mir();
+  ok("#153 N4 menjava jezika med potrditvijo povezave za geslo: obrazec za geslo", prav && s.klici.filter((k) => /verify/.test(k)).length === 1 && cist(s), await stanjeZa(s)); await s.zapri();
+});
+for (const prijavljen of [true, false]) vsak(`#153 N4 geslo ${prijavljen ? "tuj racun" : "gost"}`, async () => {
+  const v = odpriVrata(), s = await odpri(FORGOT("napadalec"), { prijavljen, o: { vrata: { "PUT /auth/v1/user": v.p } } }); await s.umirjeno();
+  await klik(s, "Continue"); await s.p.waitForSelector("input[name=password2]");
+  await medJezikom(s, v, () => novoGeslo(s));
+  const prav = prijavljen ? await vidi(s, /Geslo je spremenjeno/) && await vidi(s, /zrtev@example\.test/) : await cakaj(async () => /\/app\/login/.test(s.p.url()) && /Geslo je spremenjeno\. Prijavi se/.test(await besedilo(s)));
+  await s.mir();
+  ok(`#153 N4 menjava jezika med shranjevanjem gesla (${prijavljen ? "tuj racun" : "gost"})`, prav && (await s.shranjeno()) === (prijavljen ? ZRTEV : null) && s.stanje.gesla.join() === "napadalec" && cist(s), JSON.stringify(s.stanje.gesla) + await stanjeZa(s)); await s.zapri();
+});
+vsak("#153 N5 N9 osvezitev in fokus", async () => {
+  const s = await tujGost(VERIFY("napadalec") + "&next=%2Fapp%2Fsearch"); await s.umirjeno();
+  const dolzina = () => s.p.evaluate(() => history.length), prej = await dolzina();
+  await klik(s, "Confirm email"); await vidi(s, /Email confirmed/); await s.mir();
+  const fokus = await s.p.evaluate(() => { const a = document.activeElement; return a.textContent + " " + getComputedStyle(a).outlineStyle; });
+  ok("#153 N9 po potrditvi je fokus na naslovu, brez obroca", fokus === "Email confirmed none", fokus);
+  const naslov = s.p.url().replace(O, "");
+  ok("#153 N5 naslov je /app/login z istim next, zaslon ostane, brez novega vnosa v zgodovini", naslov === "/app/login?next=%2Fapp%2Fsearch" && (await dolzina()) === prej && /Email confirmed/.test(await besedilo(s)), naslov);
+  await s.p.reload(); await s.umirjeno();
+  ok("#153 N5 osvezitev -> prijava brez »code to«", /\/app\/login/.test(s.p.url()) && (await s.p.locator("input[name=password]").count()) === 1 && !/code to/.test(await besedilo(s)) && cist(s), await stanjeZa(s)); await s.zapri();
+});
+vsak("#153 N5 Use another account z next", async () => {
+  const s = await tujGost(VERIFY("napadalec")); await s.umirjeno(); await klik(s, "Confirm email"); await vidi(s, /Email confirmed/);
+  await klik(s, "Use another account");
+  ok("#153 Use another account pokaze obrazec za prijavo", await cakaj(async () => (await s.p.locator("input[name=password]").count()) === 1) && cist(s), await stanjeZa(s)); await s.zapri();
+});
+vsak("#153 napaka setSession", async () => {
+  const s = await tujGost(VERIFY("napadalec")); await s.umirjeno(); await klik(s, "Confirm email"); await vidi(s, /Email confirmed/); await s.mir();
+  s.stanje.userNapaka = true; await klik(s, "Continue");
+  const msg = await cakaj(async () => !!(await s.p.locator("[role=alert]").textContent({ timeout: 500 }))), brez = (await s.shranjeno()) === null;
+  await klik(s, "Continue");
+  ok("#153 setSession 500: sporocilo, ponovni poskus prijavi", msg && brez && await cakaj(async () => (await s.kdo()) === "napadalec"), await stanjeZa(s)); await s.zapri();
+});
+vsak("#153 gost se prijavi v drugem zavihku", async () => {
+  const s = await tujGost(VERIFY("napadalec")); await s.umirjeno(); await klik(s, "Confirm email"); await vidi(s, /Email confirmed/); await s.mir();
+  const drugi = await s.c.newPage(); await drugi.goto(O + "/support"); await drugi.evaluate(([k, v]) => localStorage.setItem(k, v), [KLJUC, ZRTEV]); await drugi.close();
+  await klik(s, "Continue");
+  ok("#153 prijava v drugem zavihku pred »Continue«: njegova seja ostane", await vidi(s, /You are still signed in as zrtev@example\.test/) && (await s.shranjeno()) === ZRTEV && cist(s), await stanjeZa(s)); await s.zapri();
+});
+vsak("#153 N10 ponovna prijava, profil spet ne", async () => {
+  const s = await odpri("/about#" + HASH, { prijavljen: true, o: { syncNapaka: true } });
+  await cakaj(async () => (await s.plosca()).pogled === "login" && (await s.plosca()).sporocilo !== ""); await s.umirjeno();
+  await prijavi(s); await cakaj(async () => s.klici.includes("POST /auth/v1/token?password")); await s.mir();
+  const v = await s.plosca();
+  ok("#153 N10 profil spet ne: prijava pokaze napako", v.pogled === "login" && /couldn't load your account/.test(v.sporocilo), JSON.stringify(v)); await s.zapri();
 });
 
 let naslednja = 0;

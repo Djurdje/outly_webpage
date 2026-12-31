@@ -77,6 +77,15 @@ export function razcleni(pathname) {
   return { ime: "notfound", params: {} };
 }
 
+/* Enkratni zeton iz povezave v mailu (?token_hash=...&type=...). Povezava naj vodi sem, ne na Supabase /verify:
+   stran samo pokaze gumb in potrdi sele ob kliku, zato je Googlov pregled povezave ne porabi. */
+export const TIPI_POTRDITVE = ["signup", "email"];
+export function zetonPovezave(pot, tipi) {
+  const zeton = pot.iskanje.get("token_hash") || "";
+  const tip = pot.iskanje.get("type") || "";
+  return zeton && tipi.includes(tip) ? { token_hash: zeton, type: tip } : null;
+}
+
 /* Globoka povezava prek preusmeritve (webapp/vstop.js): /app/?pot=/app/event/12 -> /app/event/12.
    Samo poti znotraj aplikacije. */
 (function () {

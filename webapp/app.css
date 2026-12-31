@@ -573,6 +573,7 @@ body.steklo-odprto .okvir-aplikacije > .okvir{ max-height:100vh; max-height:100d
 .avt-naslov.levo{ text-align:left; }
 .avt-podnaslov{ font-size:14px; font-weight:600; color:var(--b70); text-align:center; }
 .avt-mail{ font-weight:600; text-align:center; overflow-wrap:anywhere; }
+.avt-posledica{ margin-top:20px; }   /* gumb "Continue" ne sme biti tam, kjer je bil "Confirm email" (dvojni dotik, #153) */
 .avt-pravno{ font-size:12px; color:var(--utisano); text-align:center; }
 .avt-pravno a, .soglasje a{ color:#fff; font-weight:600; text-decoration:underline; text-underline-offset:2px; }
 .obrazec{ width:100%; display:flex; flex-direction:column; gap:12px; }

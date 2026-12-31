@@ -2,7 +2,7 @@
    Zavihki kot na iOS: Home (0), Search (1), Map (2), Profile (3) v plavajoci spodnji vrstici. */
 import { html, render, useEffect, useLayoutEffect, useState } from "./lib.js";
 import { t, useJezik, pripraviJezik } from "./i18n.js";
-import { usePot, navigiraj, obnoviDrsenje } from "./usmerjanje.js";
+import { usePot, navigiraj, obnoviDrsenje, zetonPovezave, TIPI_POTRDITVE } from "./usmerjanje.js";
 import { zacniSejo, useSeja, potrebujeOnboarding, pocistiStareSkeneOdZagona } from "./seja.js";
 import { Ikona, Avatar, Nalaganje, GlavaNazaj, Napaka } from "./ui.js";
 import { Home, OzadjeHome, ZamegljenoOzadje, sprostiPosnetek } from "./views/home.js";
@@ -233,7 +233,7 @@ function App() {
     else if (prijavljen && me && potrebujeOnboarding(me) && pot.ime !== "onboarding" && pot.ime !== "language" && pot.ime !== "oauth" && !AVT.has(pot.ime))
       preusmeritev = `/app/onboarding?next=${naprej}`;
     else if (prijavljen && me && !potrebujeOnboarding(me) && AVT.has(pot.ime) && pot.ime !== "forgot"
-      && !(pot.ime === "verify" && pot.iskanje.has("token_hash"))) {   // povezava iz maila je lahko za drug racun: zaslon to pove (#153)
+      && !(pot.ime === "verify" && zetonPovezave(pot, TIPI_POTRDITVE))) {   // povezava iz maila je lahko za drug racun: zaslon to pove (#153)
       const n = pot.iskanje.get("next") || "";
       preusmeritev = n.startsWith("/app") ? n : "/app";
     }

@@ -35,6 +35,7 @@ export const SL = {
  "All cities": "Vsa mesta",
  "Already confirmed? Sign in": "Že potrjeno? Prijava",
 "Email confirmed": "E-naslov je potrjen",
+"Tap Continue to sign in to this account.": "Tapni »Naprej« za prijavo v ta račun.",
 "Password changed": "Geslo je spremenjeno",
 "Use another account": "Uporabi drug račun",
 "Open Outly": "Odpri Outly",
