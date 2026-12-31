@@ -77,6 +77,15 @@ export function razcleni(pathname) {
   return { ime: "notfound", params: {} };
 }
 
+/* Enkratni zeton iz povezave v mailu (?token_hash=...&type=...). Povezava naj vodi sem, ne na Supabase /verify:
+   stran samo pokaze gumb in potrdi sele ob kliku, zato je Googlov pregled povezave ne porabi. */
+export const TIPI_POTRDITVE = ["signup", "email"];
+export function zetonPovezave(pot, tipi) {
+  const zeton = pot.iskanje.get("token_hash") || "";
+  const tip = pot.iskanje.get("type") || "";
+  return zeton && tipi.includes(tip) ? { token_hash: zeton, type: tip } : null;
+}
+
 /* Globoka povezava prek preusmeritve (webapp/vstop.js): /app/?pot=/app/event/12 -> /app/event/12.
    Samo poti znotraj aplikacije. */
 (function () {
@@ -92,8 +101,8 @@ export function razcleni(pathname) {
 })();
 
 /* Zetona seje iz naslova aplikacija nikoli ne prevzame (supabase.js: detectSessionInUrl false, #114) - takoj ven iz naslovne vrstice
-   in zgodovine. #id_token in ?code (Google, Apple: webapp/js/oauth.js) ter ?token_hash ostanejo. */
-(function () {
+   in zgodovine, tudi ce se # spremeni v ze odprtem zavihku. #id_token in ?code (Google, Apple: webapp/js/oauth.js) ter ?token_hash ostanejo. */
+function pocistiZetonSeje() {
   const kljuci = ["access_token", "refresh_token", "provider_token", "provider_refresh_token"];
   const q = new URLSearchParams(location.search), h = new URLSearchParams(location.hash.slice(1));
   const vPoizvedbi = kljuci.some(k => q.has(k)), vHashu = kljuci.some(k => h.has(k));
@@ -102,7 +111,9 @@ export function razcleni(pathname) {
   const poizvedba = vPoizvedbi ? (q.toString() ? "?" + q.toString() : "") : location.search;
   // //app/...: pot z dvema posevnicama bi bila naslov drugega gostitelja (SecurityError).
   try { history.replaceState(history.state, "", location.pathname.replace(/^\/{2,}/, "/") + poizvedba + (vHashu ? "" : location.hash)); } catch { /* brez */ }
-})();
+}
+pocistiZetonSeje();
+window.addEventListener("hashchange", pocistiZetonSeje);
 
 /* /app brez posevnice ni v obsegu service workerja (/app/) - kanonicni naslov je /app/ (sicer brez povezave ne dela). */
 if (location.pathname === "/app") history.replaceState(history.state, "", "/app/" + location.search + location.hash);

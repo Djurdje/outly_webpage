@@ -82,7 +82,7 @@ export async function zacniOAuth(ponudnik, naprej, { izbris = false } = {}) {
     pricakovan = { uid: u.id, sub: (ident && ident.identity_data && ident.identity_data.sub) || "" };
     email = u.email || "";
   }
-  try { sessionStorage.setItem(KLJUC_TOKA, JSON.stringify({ next: varnaPot(naprej), soglasje: new Date().toISOString(), izbris, pricakovan })); } catch { /* brez: cilj je /app */ }
+  try { sessionStorage.setItem(KLJUC_TOKA, JSON.stringify({ next: varnaPot(naprej), soglasje: new Date().toISOString(), izbris, pricakovan })); } catch { /* brez zapisa toka povratek Apple kode ne zamenja (imaTok v izvedi): prijava se ne konca */ }
   if (ponudnik === "google") {
     const nonce = nakljucno(), state = nakljucno();
     try { sessionStorage.setItem(KLJUC_GOOGLE, JSON.stringify({ nonce, state })); } catch { throw new Error("Brez sessionStorage"); }
@@ -130,19 +130,22 @@ const preberiJson = k => { try { return JSON.parse(sessionStorage.getItem(k) || 
 async function izvedi() {
   const r = preberiPovratek();
   const tok = preberiJson(KLJUC_TOKA) || {}, google = preberiJson(KLJUC_GOOGLE);
+  /* Pomozni kljuc (preverjevalnik kode Apple) je v localStorage, skupen vsem zavihkom: brisemo in porabimo ga SAMO, ce je prijavo
+     zacel TA zavihek (zapis toka). Prazen ali tuj /app/auth-callback drugje ne sme pokvariti prijave, ki tece (#153). */
+  const imaTok = !!preberiJson(KLJUC_TOKA), pocisti = () => { if (imaTok) pocistiPomozni(); };
   try { sessionStorage.removeItem(KLJUC_TOKA); sessionStorage.removeItem(KLJUC_GOOGLE); } catch { /* brez */ }
   const naprej = varnaPot(tok.next);
   try {
-    if (r.napaka) { pocistiPomozni(); return { napaka: { koda: r.koda } }; }
+    if (r.napaka) { pocisti(); return { napaka: { koda: r.koda } }; }
 
     if (r.idToken) {   // Google
       // Preverba state PRED klicem Supabase; surov nonce samo od tod (nikoli iz URL-ja). Neujemanje = tuj povratek.
-      if (!google || !google.state || !google.nonce || r.state !== google.state) { pocistiPomozni(); return { napaka: { koda: "" } }; }
+      if (!google || !google.state || !google.nonce || r.state !== google.state) { pocisti(); return { napaka: { koda: "" } }; }
       if (tok.izbris) {
         // Izbris: izbran Google racun mora biti isti kot v seji. sub iz id_token (brez preverbe podpisa: samo za ZAVRNITEV, Supabase ga
         // preveri sam) - ob neujemanju Supabase sploh ne kliccemo (drug racun ne nastane, seja ostane).
         const pr = tok.pricakovan || {};
-        if (!pr.uid || (pr.sub && subIzZetona(r.idToken) !== pr.sub)) { pocistiPomozni(); return { napaka: { koda: "drug_racun" }, nazaj: naprej }; }
+        if (!pr.uid || (pr.sub && subIzZetona(r.idToken) !== pr.sub)) { pocisti(); return { napaka: { koda: "drug_racun" }, nazaj: naprej }; }
         const c = await oauthOdjemalec();   // merodajno: pomozni odjemalec, glavna seja se ne dotakne, dokler uid ne ujema
         const { data, error } = await c.auth.signInWithIdToken({ provider: "google", token: r.idToken, nonce: google.nonce });
         if (error) return { napaka: { e: error } };
@@ -153,7 +156,8 @@ async function izvedi() {
       return await koncajVstop((data && data.user) || (data && data.session && data.session.user), tok, naprej);
     }
 
-    if (r.code) {   // Apple (PKCE)
+    // Apple (PKCE). Brez zapisa toka v tem zavihku kode ne menjamo: knjiznica bi ob napaki pobrisala preverjevalnik prijave, ki tece drugje.
+    if (r.code && imaTok) {
       const c = await oauthOdjemalec();
       const { data, error } = await c.auth.exchangeCodeForSession(r.code);
       if (error) return { napaka: { e: error } };
@@ -165,11 +169,11 @@ async function izvedi() {
       return await koncajVstop((v.data && v.data.user) || s.user, tok, naprej);
     }
 
-    pocistiPomozni();
+    pocisti();
     return { prazno: true, naprej };   // brez veljavnega povratka (osvezitev, ročen vnos poti): prijavljen uporabnik gre naprej
   } catch (e) {
     return { napaka: { e } };
-  } finally { pocistiPomozni(); }
+  } finally { pocisti(); }
 }
 
 /** Dekodiran `sub` iz id_token (BREZ preverbe podpisa; samo za zavrnitev napacnega racuna pred klicem Supabase). */
