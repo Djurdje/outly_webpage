@@ -1,9 +1,9 @@
 /* Skupni koledar ekipe (backend workspace_koledar.js, I77): mesec, izbrani dan in njegovi vnosi, roki nalog, dodajanje in urejanje.
    Dan je vedno niz YYYY-MM-DD v lokalnem casu (brez casovnega pasu). Besedilo gre v DOM samo prek htm predloge. */
-import { html, useEffect, useLayoutEffect, useRef, useState } from "./lib.js?v=30ef62fd93";
-import { send, sporocilo, polje as poljeNapake } from "./api.js?v=30ef62fd93";
-import { Glava, Besedilo, Ikona, Nalaganje, Napaka, List } from "./ui.js?v=30ef62fd93";
-import { danesIso, dodajDni, razcleni, idPoti, ime, mnozina, useKlic, napisRoka, datumNepopoln } from "./delo.js?v=30ef62fd93";
+import { html, useEffect, useLayoutEffect, useRef, useState } from "./lib.js?v=fe9e414a77";
+import { send, sporocilo, polje as poljeNapake } from "./api.js?v=fe9e414a77";
+import { Glava, Besedilo, Ikona, Nalaganje, Napaka, List } from "./ui.js?v=fe9e414a77";
+import { danesIso, dodajDni, razcleni, idPoti, ime, mnozina, useKlic, napisRoka, datumNepopoln } from "./delo.js?v=fe9e414a77";
 
 const DNEVI = ["pon", "tor", "sre", "čet", "pet", "sob", "ned"];
 const NAJVEC_NASLEDNJIH = 5;
