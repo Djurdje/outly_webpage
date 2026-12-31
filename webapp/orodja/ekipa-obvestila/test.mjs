@@ -45,14 +45,14 @@ function laznaNaprava({ seja, zelja, zacetna, kljuc }) {
   const pm = { async getSubscription() { const n = localStorage.getItem("t-naprava"); return n ? narocnina(n) : null; },
     async subscribe() { if (window.brezNove) throw new DOMException("x", "AbortError"); const n = Number(localStorage.getItem("t-n") || 0) + 1; localStorage.setItem("t-n", n); localStorage.setItem("t-naprava", "nova-" + n); return narocnina("nova-" + n); } };
   Object.defineProperty(ServiceWorkerRegistration.prototype, "pushManager", { get: () => pm });
-  Object.defineProperty(Notification, "permission", { get: () => "granted" }); Notification.requestPermission = async () => "granted";
+  Object.defineProperty(Notification, "permission", { get: () => window.dovoljenje || "granted" }); Notification.requestPermission = async () => "granted";
 }
 
 const brskalnik = await chromium.launch();
 process.on("unhandledRejection", e => { console.log("NE  izjema v testu:", String(e).split("\n")[0]); process.exit(1); });
 async function primer({ zelja = "7", zacetna = "stara", odgovor, zamik = 0 }) {
   const k = await brskalnik.newContext({ viewport: { width: 393, height: 852 } }); k.setDefaultTimeout(6000); const prijave = [], napake = [];
-  const stanje = { odgovor, push: 200 };
+  const stanje = { odgovor, push: 200, zamik, kljuci: 0 };
   await k.addInitScript(laznaNaprava, { seja: SEJA, zelja, zacetna, kljuc: KLJUC });
   await k.route(u => !u.href.startsWith(O), async r => {
     const q = r.request(), u = new URL(q.url()), glave = { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "*" };
@@ -60,8 +60,9 @@ async function primer({ zelja = "7", zacetna = "stara", odgovor, zamik = 0 }) {
     if (u.host !== "outly-backend-roy3.onrender.com") return r.abort();
     if (q.method() === "OPTIONS") return r.fulfill({ status: 204, headers: glave });
     if (u.pathname === "/me") return json({ id: 7, username: "ana", role: "user", workspace_access: true });
+    if (u.pathname === "/workspace/push") stanje.kljuci++;
     if (u.pathname === "/workspace/push") return stanje.push === 200 ? json({ public_key: KLJUC }) : json({ error: "x" }, stanje.push);
-    if (u.pathname === "/workspace/push/subscriptions") { const ime = q.postDataJSON().endpoint.split("/").pop(); prijave.push(ime); const s = stanje.odgovor(ime); if (zamik) await new Promise(ok => setTimeout(ok, zamik)); return json(s === 201 ? { ok: true } : { error: s === 410 ? "subscription_gone" : "x" }, s); }
+    if (u.pathname === "/workspace/push/subscriptions") { const ime = q.postDataJSON().endpoint.split("/").pop(); prijave.push(ime); const s = stanje.odgovor(ime); if (stanje.zamik) await new Promise(ok => setTimeout(ok, stanje.zamik)); return json(s === 201 ? { ok: true } : { error: s === 410 ? "subscription_gone" : "x" }, s); }
     if (u.pathname === "/workspace/notifications") return json({ notifications: [], unread: 0 });
     return json({ sections: [], tasks: [], events: [], members: [] });
   });
@@ -90,6 +91,17 @@ try {
     (async () => { const p = await primer({ zelja: null, zacetna: null, odgovor: ime => (ime === "nova-1" ? 201 : 410) }); await p.s.getByRole("button", { name: "Vklopi obvestila" }).click(); ok("prvi vklop: ena prijava", await p.kartica(VKL) && p.prijave.join() === "nova-1", p.prijave); await p.k.close(); })(),
     (async () => { const p = await primer({ odgovor: samoStara, zamik: 400 }); await p.s.getByRole("button", { name: "Vklopi obvestila" }).click(); await p.pocakaj(() => p.prijave.length >= 3); await p.miruje(); await p.miruje();
       ok("klik med samodejno prijavo: ostane en veljaven naslov", p.prijave.at(-1) === await p.naslov() && await p.naslov() === "nova-1" && await p.kartica(VKL), [p.prijave, await p.naslov()]); await p.k.close(); })(),
+    ...[201, 410].map(async koda => { const p = await primer({ odgovor: () => 201 }); await p.kartica(VKL); p.stanje.zamik = 500; p.stanje.odgovor = ime => (ime === "stara" ? koda : 201);
+      await p.vrnitev(2 * 3600e3); await p.pocakaj(() => p.prijave.length === 2); await p.s.getByRole("button", { name: "Izklopi na tej napravi" }).click(); await p.s.waitForTimeout(1300);
+      const zelja = await p.s.evaluate(() => localStorage.getItem("ekipa-obvestila"));
+      ok(`izklop med samodejno preverbo (odgovor ${koda}): ostane izklopljeno`, await p.kartica(IZKL) && p.prijave.length === 2 && await p.naslov() === null && zelja === null, [p.prijave, await p.naslov(), zelja]); await p.k.close(); }),
+    (async () => { const p = await primer({ odgovor: () => 201 }); await p.kartica(VKL); await p.s.evaluate(() => { window.dovoljenje = "denied"; }); await p.vrnitev(2 * 3600e3);
+      ok("dovoljenje odvzeto v nastavitvah telefona: stran ne trdi, da dela", await p.kartica("Obvestila so blokirana"), "se vedno vklopljena"); await p.k.close(); })(),
+    (async () => { const p = await primer({ odgovor: samoStara }); await p.kartica(VKL); await p.s.evaluate(() => { localStorage.setItem("t-naprava", "stara"); window.brezNove = true; }); await p.vrnitev(2 * 3600e3);
+      ok("brskalnik ne da novega naslova: ponudi rocni vklop", await p.kartica(IZKL) && await p.naslov() === null, await p.naslov()); await p.k.close(); })(),
+    (async () => { const p = await primer({ odgovor: () => 500 }); await p.pocakaj(() => p.prijave.length); await p.miruje(); await p.s.getByRole("button", { name: "Vklopi obvestila" }).click(); await p.s.getByRole("alert").waitFor();
+      p.stanje.odgovor = () => 201; await p.vrnitev(1000); ok("po izpadu ponovi ob vrnitvi na stran, stara napaka izgine", await p.kartica(VKL) && await p.s.getByRole("alert").count() === 0, "napaka ostane"); await p.k.close(); })(),
+    (async () => { const p = await primer({ odgovor: () => 409 }); await p.pocakaj(() => p.prijave.length); await p.miruje(); await p.vrnitev(1000); await p.miruje(); ok("409: ne ponavlja ob vsaki vrnitvi", p.prijave.length === 1 && p.stanje.kljuci === 1, p.prijave); await p.k.close(); })(),
     (async () => { const p = await primer({ odgovor: () => 500 }); ok("napaka streznika: naslova ne zavrze", await p.pocakaj(() => p.prijave.length) && await p.miruje() && await p.kartica(IZKL) && p.prijave.join() === "stara" && await p.naslov() === "stara", [p.prijave, await p.naslov()]); await p.k.close(); })()
   ]);
 } catch (e) { slabo++; console.log("NE  izjema v testu:", String(e).split("\n")[0]); } finally { await brskalnik.close(); streznik.close(); if (zacasna) rmSync(zacasna, { recursive: true, force: true }); }

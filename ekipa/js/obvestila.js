@@ -1,11 +1,11 @@
 /* Obvestila ekipe: zvoncek (GET /workspace/notifications) in potisna obvestila na tej napravi (Web Push, /sw.js). Backend: workspace_obvestila.js, I76.
    iPhone/iPad: push dela samo, ce je stran dodana na zacetni zaslon (iOS 16.4+), zato tam najprej pokazemo navodila.
    Star backend brez teh poti (404): zvoncka in kartice ni. */
-import { html, useEffect, useRef, useState } from "./lib.js?v=aae8cb136b";
-import { koda, send, sporocilo } from "./api.js?v=aae8cb136b";
-import { seja } from "./seja.js?v=aae8cb136b";
-import { Glava, Ikona, Nalaganje, Napaka, Prazno } from "./ui.js?v=aae8cb136b";
-import { idPoti, napisCasa, napisRoka } from "./delo.js?v=aae8cb136b";
+import { html, useEffect, useRef, useState } from "./lib.js?v=fe9e414a77";
+import { koda, send, sporocilo } from "./api.js?v=fe9e414a77";
+import { seja } from "./seja.js?v=fe9e414a77";
+import { Glava, Ikona, Nalaganje, Napaka, Prazno } from "./ui.js?v=fe9e414a77";
+import { idPoti, napisCasa, napisRoka } from "./delo.js?v=fe9e414a77";
 
 const NASLOVI = { assigned: "Nova naloga zate", comment: "Nov komentar", submission: "Oddano delo", note: "Opomba vodje", review: "Naloga čaka na pregled", done: "Naloga je narejena", due: "Bliža se rok" };
 const naslov = n => (n.kind === "due" && napisRoka(n.due_date) ? "Rok: " + napisRoka(n.due_date) : NASLOVI[n.kind] || "Obvestilo");
@@ -91,18 +91,22 @@ export function ugasniNapravo() {
 }
 /* Ena prijava naprave naenkrat: samodejna (odprtje strani) in klik »Vklopi« bi sicer druga drugi zavrgli pravkar narejen naslov. */
 let prijava = Promise.resolve();
-const prijaviNapravo = kljuc => { const p = prijava.then(() => prijavi(kljuc)); prijava = p.catch(() => {}); return p; };
-async function prijavi(kljuc) {
-  const uid = mojId();
+let izklopov = 0;   // »Izklopi« med prijavo, ki se tece: prijava ga ne sme razveljaviti
+const prijaviNapravo = kljuc => {
+  const uid = mojId(), n = izklopov, velja = () => !!uid && mojId() === uid && n === izklopov;
+  const p = prijava.then(() => prijavi(kljuc, uid, velja)); prijava = p.catch(() => {}); return p;
+};
+async function prijavi(kljuc, uid, velja) {
   await Promise.race([ugasanje, new Promise(r => setTimeout(r, 2000))]);   // odjava prejsnjega uporabnika naj se konca prej
   await navigator.serviceWorker.register("/sw.js");   // brez registracije `ready` nikoli ne odgovori
   const reg = await navigator.serviceWorker.ready;
   let s = await reg.pushManager.getSubscription();
   if (s && !istiKljuc(s, kljuc)) { await s.unsubscribe(); s = null; }   // kljuc na strezniku je zamenjan
   for (let nova = !s; ; nova = true) {
+    if (!velja()) { if (s) await s.unsubscribe(); throw new Error("preklicano"); }   // odjava ali izklop med prijavo naprave
     if (!s) s = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: vBajte(kljuc) });
     const j = s.toJSON();
-    if (!uid || mojId() !== uid) { await s.unsubscribe(); throw new Error("odjavljen"); }   // odjava med prijavo naprave
+    if (!velja()) { await s.unsubscribe(); throw new Error("preklicano"); }
     try { await send("/workspace/push/subscriptions", { method: "POST", body: { endpoint: j.endpoint, keys: { p256dh: j.keys.p256dh, auth: j.keys.auth } } }); break; }
     catch (e) {
       if (koda(e) !== "subscription_gone") throw e;
@@ -111,39 +115,41 @@ async function prijavi(kljuc) {
       if (nova) throw new Error("mrtva naprava");
     }
   }
-  if (mojId() !== uid) { await s.unsubscribe(); throw new Error("odjavljen"); }
+  if (!velja()) { await s.unsubscribe(); throw new Error("preklicano"); }
   zelja.pisi(uid);
 }
-let zadnjaPriprava = 0;
+let zadnjaPriprava = 0, ponovi = false;   // ponovi = streznik ali omrezje ni delalo: poskusi ze ob naslednji vrnitvi na stran, ne sele cez uro
+const zacasna = e => !!e && (e.status < 0 || e.status >= 500);
 async function pripravi() {
-  zadnjaPriprava = Date.now();
+  zadnjaPriprava = Date.now(); ponovi = false;
   if (zelja.beri() !== mojId()) await ugasniNapravo();   // narocnina drugega uporabnika (npr. seja je potekla, ko stran ni bila odprta)
   let kljuc = null;
-  try { kljuc = (await send("/workspace/push")).public_key || null; } catch { zadnjaPriprava = 0; nastavi({ kljuc: st.kljuc || null }); return; }   // ze znan kljuc ostane; ponovi ob vrnitvi na stran
+  try { kljuc = (await send("/workspace/push")).public_key || null; } catch (e) { ponovi = zacasna(e); nastavi({ kljuc: st.kljuc || null }); return; }   // ze znan kljuc ostane
   nastavi({ kljuc });
   if (!kljuc || !podprto()) return;
   try {
-    if (Notification.permission !== "granted" || zelja.beri() !== mojId()) return;
+    if (Notification.permission !== "granted" || zelja.beri() !== mojId()) { nastavi({ vklopljena: false }); return; }   // dovoljenje odvzeto v nastavitvah ali izklop v drugem zavihku
     await prijaviNapravo(kljuc);   // ob vsakem odprtju: naslov naprave se lahko zamenja, streznik ga tako vedno pozna
-    nastavi({ vklopljena: true });
+    nastavi({ vklopljena: true, napakaPush: "" });
   } catch (e) {
-    if (e && e.status) zadnjaPriprava = 0;    // streznik ali omrezje: naprave to ne razveljavi, ponovi ob vrnitvi na stran
+    if (e && e.status) ponovi = zacasna(e);   // odgovor streznika ali omrezje: naprave to ne razveljavi
     else nastavi({ vklopljena: false });      // naprava nima veljavnega naslova: kartica ponudi rocni vklop
   }
 }
 async function vklopi() {
   if (st.tece) return;
-  const uid = mojId();
+  const uid = mojId(), n = izklopov;
   nastavi({ tece: true, napakaPush: "" });
   try {
     const d = await Notification.requestPermission();   // mora biti neposredno v kliku (iOS)
     if (d === "granted") { await prijaviNapravo(st.kljuc); nastavi({ vklopljena: true, najava: "Obvestila so vklopljena." }); }
     else if (d === "default") nastavi({ napakaPush: "Dovoljenje ni bilo potrjeno. Tapni znova in izberi »Dovoli«." });
-  } catch (e) { if (mojId() !== uid) return; nastavi({ napakaPush: e && e.status ? sporocilo(e) : "Obvestil ni bilo mogoče vklopiti. Poskusi znova." }); }
+  } catch (e) { if (mojId() !== uid) return; if (n === izklopov) nastavi({ napakaPush: e && e.status ? sporocilo(e) : "Obvestil ni bilo mogoče vklopiti. Poskusi znova." }); }
   nastavi({ tece: false });
 }
 /** Izklop na tej napravi (gumb Izklopi in odjava). Najprej v brskalniku (deluje tudi brez streznika), nato vrstica na strezniku. */
 export async function izklopi({ ohraniZeljo = false } = {}) {
+  izklopov++;
   if (!ohraniZeljo) zelja.pisi(null);
   nastavi({ vklopljena: false, najava: ohraniZeljo ? "" : "Obvestila so izklopljena." });
   try {
@@ -163,16 +169,17 @@ if ("serviceWorker" in navigator) navigator.serviceWorker.addEventListener("mess
 export function useZvoncek() {
   useEffect(() => {
     osveziObvestila(); pripravi();
-    const vidna = () => {
+    const vidna = vrnitev => {
       if (document.visibilityState !== "visible") return;
       osveziObvestila();
-      if (!st.tece && Date.now() - zadnjaPriprava > PREVERI_NAPRAVO_MS) pripravi();
+      if (!st.tece && (Date.now() - zadnjaPriprava > PREVERI_NAPRAVO_MS || (vrnitev && ponovi))) pripravi();
     };
-    const casovnik = setInterval(vidna, OSVEZI_MS);
+    const casovnik = setInterval(vidna, OSVEZI_MS, false);
+    const obVrnitvi = () => vidna(true);
     const sporociloSW = () => osveziObvestila();   // »obvestilo« (nov push) in »odpri« (klik)
-    document.addEventListener("visibilitychange", vidna);
+    document.addEventListener("visibilitychange", obVrnitvi);
     if ("serviceWorker" in navigator) navigator.serviceWorker.addEventListener("message", sporociloSW);
-    return () => { clearInterval(casovnik); document.removeEventListener("visibilitychange", vidna); if ("serviceWorker" in navigator) navigator.serviceWorker.removeEventListener("message", sporociloSW); };
+    return () => { clearInterval(casovnik); document.removeEventListener("visibilitychange", obVrnitvi); if ("serviceWorker" in navigator) navigator.serviceWorker.removeEventListener("message", sporociloSW); };
   }, []);
 }
 

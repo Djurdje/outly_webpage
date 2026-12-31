@@ -1,7 +1,7 @@
 /* Prijava: e-naslov + geslo ali koda iz maila (6-10 stevk; racun mora ze obstajati - brez ustvarjanja). Napaka je v aria-live,
    fokus gre na polje. Brez registracije in brez Google/Apple prijave. */
-import { html, useRef, useState } from "./lib.js?v=aae8cb136b";
-import { supabase, seja, sporociloPrijave } from "./seja.js?v=aae8cb136b";
+import { html, useRef, useState } from "./lib.js?v=fe9e414a77";
+import { supabase, seja, sporociloPrijave } from "./seja.js?v=fe9e414a77";
 
 export function Prijava() {
   const [nacin, setNacin] = useState("geslo");   // geslo | koda
