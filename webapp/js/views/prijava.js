@@ -6,9 +6,10 @@
    PRED gumboma (pogodba backend ARCHITECTURE »Prijava z Googlom in Applom«, tocka 5), na registraciji ju zavaruje ista kljukica. */
 import { html, useEffect, useState } from "../lib.js";
 import { t } from "../i18n.js";
-import { supabase } from "../supabase.js";
+import { supabase, odjemalecPovezave } from "../supabase.js";
+import { KLJUC_SEJE } from "../api.js";
 import { sporocilo } from "../napake.js";
-import { seja, useSeja, naloziMe, KLJUC_CAKAJOCI_MAIL as KLJUC_MAIL, pozabiCakajociMail } from "../seja.js";
+import { seja, useSeja, naloziMe, odjava, KLJUC_CAKAJOCI_MAIL as KLJUC_MAIL, pozabiCakajociMail } from "../seja.js";
 import { navigiraj, usePot } from "../usmerjanje.js";
 import { lokalno } from "../store.js";
 import { GlavaNazaj, Ikona } from "../ui.js";
@@ -47,6 +48,35 @@ function zetonPovezave(pot, tipi) {
   const tip = pot.iskanje.get("type") || "";
   return zeton && tipi.includes(tip) ? { token_hash: zeton, type: tip } : null;
 }
+
+/* ---- Povezava iz maila (outly_webpage#153): potrdi se v locenem odjemalcu, seja drugega racuna v brskalniku ostane ---- */
+/* Kdo je prijavljen v tem brskalniku: merodajna je shranjena seja, ne `me` (se ni nalozen) in ne getSession (ob izpadu omrezja
+   vrne prazno, seja pa je se tu). getSession pred tem (najvec 5 s) pobrise sejo, ki jo je streznik dokoncno zavrnil. */
+async function prijavljeni() {
+  try { await Promise.race([supabase.auth.getSession(), new Promise(ok => setTimeout(ok, 5000))]); } catch { /* brez */ }
+  try {
+    const s = JSON.parse(localStorage.getItem(KLJUC_SEJE) || "null");
+    return s ? { id: "", email: "", ...s.user } : null;
+  } catch { return null; }
+}
+/** verifyOtp v locenem odjemalcu; knjiznica, ki se ne nalozi, vrne napako omrezja kot supabase-js. */
+async function potrdiLoceno(povezava) {
+  try {
+    const c = await odjemalecPovezave();
+    const { data, error } = await c.auth.verifyOtp(povezava);
+    return { c, data, error };
+  } catch { return { error: { name: "AuthRetryableFetchError", status: 0, message: "Failed to fetch" } }; }
+}
+/* Seje, ki je ne prevzamemo, na strezniku ne pustimo odprte (samo ta seja, ne druge naprave). Ne cakamo. */
+const zavrzi = c => { c.auth.signOut({ scope: "local" }).catch(() => {}); };
+/* Zeton je porabljen: ven iz naslovne vrstice (osvezitev ga ne sme poslati se enkrat). Usmerjevalnik ga se pozna (zaslon ostane). */
+const pocistiZeton = pot => {
+  const n = pot.iskanje.get("next");
+  history.replaceState(history.state, "", location.pathname.replace(/^\/{2,}/, "/") + (n ? `?next=${encodeURIComponent(n)}` : ""));
+};
+/* Stanje po potrditvi prezivi ponovni izris (menjava jezika): { zeton, ... }. */
+let potrditevPovezave = null, gesloPovezave = null;
+const SeVednoPrijavljen = ({ email }) => email ? html`<p class="avt-podnaslov avt-mail">${t("You are still signed in as {email}.", { email })}</p>` : null;
 
 /* Kam po prijavi: ?next=/app/... (samo poti znotraj aplikacije). */
 export function naslednja(pot) {
@@ -359,16 +389,48 @@ export function Potrditev() {
     setInfo(t("We sent you a new code.")); setOdstevanje(60);
     if (izid !== "nepotrjen") setNamig(t("If your email is already confirmed, no new code is sent. Tap “Already confirmed? Sign in” below."));
   }
+  const [izid, setIzid] = useState(() => (povezava && potrditevPovezave && potrditevPovezave.zeton === povezava.token_hash ? potrditevPovezave : null));
+  const nastaviIzid = v => { potrditevPovezave = v; setIzid(v); };
   async function potrdiPovezavo(ev) {
     ev.preventDefault();
     setTece(true); setNapaka("");
-    const { error } = await supabase.auth.verifyOtp(povezava);
-    if (error) {
+    const { c, data, error } = await potrdiLoceno(povezava);
+    if (error || !data || !data.session) {
       setTece(false);
-      return setNapaka(error.code === "otp_expired" ? t("This link is no longer valid. If you already confirmed your email, sign in.") : sporocilo(error));
+      return setNapaka(error && error.code === "otp_expired" ? t("This link is no longer valid. If you already confirmed your email, sign in.") : sporocilo(error || {}));
     }
+    const r = { zeton: povezava.token_hash, c, seja: data.session, email: data.user.email || "", uid: data.user.id };
+    pocistiZeton(pot);
+    const kdo = await prijavljeni();
+    // Sam brez dodatnega klika vstopi samo tisti, ki se je registriral v tem brskalniku.
+    if (!kdo && (lokalno.get(KLJUC_MAIL, "") || "").toLowerCase() !== r.email.toLowerCase()) { setTece(false); return nastaviIzid(r); }
+    await prevzemi(r);
+  }
+  /* Prevzem seje iz povezave - samo, ce v brskalniku ni druge (preveri se tik pred tem: drug zavihek se je lahko medtem prijavil). */
+  async function prevzemi(r) {
+    setTece(true); setNapaka("");
+    const kdo = await prijavljeni();
+    if (kdo && kdo.id !== r.uid) { zavrzi(r.c); setTece(false); return nastaviIzid({ ...r, drug: kdo.email }); }
+    if (kdo) zavrzi(r.c);
+    else {
+      const { error } = await supabase.auth.setSession({ access_token: r.seja.access_token, refresh_token: r.seja.refresh_token });
+      if (error) { setTece(false); nastaviIzid(r); return setNapaka(sporocilo(error)); }
+    }
+    potrditevPovezave = null;
     await vstopi();
   }
+
+  if (izid) return html`<${Okvir} naslov=${t("Email confirmed")}>
+    <p class="avt-mail">${izid.email}</p>
+    ${izid.drug !== undefined ? html`<div class="obrazec">
+      <${SeVednoPrijavljen} email=${izid.drug} />
+      <button class="gumb-glavni" type="button" onClick=${() => { potrditevPovezave = null; navigiraj("/app", { zamenjaj: true }); }}>${t("Open Outly")}</button>
+    </div>` : html`<div class="obrazec">
+      <${Sporocilo} besedilo=${napaka} />
+      <button class="gumb-glavni" type="button" onClick=${() => prevzemi(izid)} disabled=${tece}>${tece ? t("Continue...") : t("Continue")}</button>
+      <a class="povezava-gumb" href=${zNaslednjo(pot, "/app/login")} onClick=${() => { zavrzi(izid.c); potrditevPovezave = null; }}>${t("Use another account")}</a>
+    </div>`}
+  <//>`;
 
   if (povezava) return html`<${Okvir} naslov=${t("Verify your email")} podnaslov=${t("Tap the button to confirm your email.")}>
     <form class="obrazec" onSubmit=${potrdiPovezavo} novalidate>
@@ -399,9 +461,10 @@ export function Potrditev() {
 export function PozabljenoGeslo() {
   const pot = usePot();
   const povezava = zetonPovezave(pot, ["recovery"]);
-  const [korak, setKorak] = useState(povezava ? "povezava" : "mail");
-  const [izPovezave, setIzPovezave] = useState(false);   // seja iz povezave v mailu: kode ne rabimo
-  const [email, setEmail] = useState(lokalno.get(KLJUC_MAIL, "") || "");
+  const prej = povezava && gesloPovezave && gesloPovezave.zeton === povezava.token_hash ? gesloPovezave : null;
+  const [korak, setKorak] = useState(prej ? (prej.drug !== undefined ? "drug" : "koda") : povezava ? "povezava" : "mail");
+  const [izPovezave, setIzPovezave] = useState(!!prej);   // seja iz povezave v mailu (v locenem odjemalcu): kode ne rabimo
+  const [email, setEmail] = useState(prej ? prej.email : lokalno.get(KLJUC_MAIL, "") || "");
   const [koda, setKoda] = useState("");
   const [geslo, setGeslo] = useState("");
   const [geslo2, setGeslo2] = useState("");
@@ -422,13 +485,17 @@ export function PozabljenoGeslo() {
   async function potrdiPovezavo(ev) {
     ev.preventDefault();
     setTece(true); setNapaka("");
-    const { data, error } = await supabase.auth.verifyOtp(povezava);
+    const { c, data, error } = await potrdiLoceno(povezava);
     setTece(false);
-    if (error) {
+    if (error || !data || !data.session) {
+      // Izpad omrezja ali streznika: povezava ni porabljena, gumb ostane.
+      if (error && (error.name === "AuthRetryableFetchError" || error.status >= 500)) return setNapaka(sporocilo(error));
       setKorak("mail");
-      return setNapaka(error.code === "otp_expired" ? t("This link is no longer valid. Request a new code below.") : sporocilo(error));
+      return setNapaka(error && error.code === "otp_expired" ? t("This link is no longer valid. Request a new code below.") : sporocilo(error || {}));
     }
-    if (data && data.user && data.user.email) setEmail(data.user.email);
+    gesloPovezave = { zeton: povezava.token_hash, c, email: (data.user && data.user.email) || "", uid: data.user && data.user.id };
+    pocistiZeton(pot);
+    if (gesloPovezave.email) setEmail(gesloPovezave.email);
     setIzPovezave(true); setKorak("koda");
   }
   async function ponastavi(ev) {
@@ -441,15 +508,32 @@ export function PozabljenoGeslo() {
       const v = await supabase.auth.verifyOtp({ email, token: koda, type: "recovery" });
       if (v.error) { setTece(false); return setNapaka(sporocilo(v.error)); }
     }
-    const u = await supabase.auth.updateUser({ password: geslo });
+    const p = izPovezave ? gesloPovezave : null;   // povezava: vse v locenem odjemalcu, glavna seja se ne dotakne
+    const odj = p ? p.c : supabase;
+    const u = await odj.auth.updateUser({ password: geslo });
     if (u.error) { setTece(false); return setNapaka(sporocilo(u.error)); }
     // Kot iOS: nova prijava povsod (stare seje na drugih napravah se odjavijo).
-    try { await supabase.auth.signOut({ scope: "global" }); } catch { /* lokalno je vseeno odjavljen */ }
+    try { await odj.auth.signOut({ scope: "global" }); } catch { /* lokalno je vseeno odjavljen */ }
+    if (p) {
+      const kdo = await prijavljeni();
+      // Seja drugega racuna ostane. Istemu uporabniku jo je streznik pravkar preklical: odjava se v tem brskalniku.
+      if (kdo && kdo.id !== p.uid) { gesloPovezave = { ...p, drug: kdo.email }; setTece(false); return setKorak("drug"); }
+      if (kdo) await odjava();
+      gesloPovezave = null;
+    }
     setTece(false);
     lokalno.set(KLJUC_MAIL, email);
     seja.set({ obvestilo: "Password changed. Sign in with your new password." });
     navigiraj("/app/login", { zamenjaj: true });
   }
+
+  if (korak === "drug") return html`<${Okvir} naslov=${t("Password changed")}>
+    <p class="avt-mail">${email}</p>
+    <div class="obrazec">
+      <${SeVednoPrijavljen} email=${gesloPovezave && gesloPovezave.drug} />
+      <button class="gumb-glavni" type="button" onClick=${() => { gesloPovezave = null; navigiraj("/app", { zamenjaj: true }); }}>${t("Open Outly")}</button>
+    </div>
+  <//>`;
 
   if (korak === "povezava") return html`<${Okvir} naslov=${t("Reset password")} podnaslov=${t("Tap the button to set a new password.")}>
     <form class="obrazec" onSubmit=${potrdiPovezavo} novalidate>

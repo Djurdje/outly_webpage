@@ -232,7 +232,8 @@ function App() {
     if (!prijavljen && SAMO_PRIJAVLJENI.has(pot.ime)) preusmeritev = `/app/login?next=${naprej}`;
     else if (prijavljen && me && potrebujeOnboarding(me) && pot.ime !== "onboarding" && pot.ime !== "language" && pot.ime !== "oauth" && !AVT.has(pot.ime))
       preusmeritev = `/app/onboarding?next=${naprej}`;
-    else if (prijavljen && me && !potrebujeOnboarding(me) && AVT.has(pot.ime) && pot.ime !== "forgot") {
+    else if (prijavljen && me && !potrebujeOnboarding(me) && AVT.has(pot.ime) && pot.ime !== "forgot"
+      && !(pot.ime === "verify" && pot.iskanje.has("token_hash"))) {   // povezava iz maila je lahko za drug racun: zaslon to pove (#153)
       const n = pot.iskanje.get("next") || "";
       preusmeritev = n.startsWith("/app") ? n : "/app";
     }

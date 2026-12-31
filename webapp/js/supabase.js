@@ -66,6 +66,15 @@ export function oauthOdjemalec() {
   return oauthObljuba;
 }
 
+/* Povezava iz maila (?token_hash=...) je lahko od DRUGEGA racuna (outly_webpage#153): potrdi jo locen odjemalec, ki seje ne shrani
+   in je nikomur ne sporoci (svoj storageKey). Glavna seja se ne dotakne, dokler je zaslon sam ne prevzame (supabase.auth.setSession).
+   Vsak klic vrne nov odjemalec; ce se knjiznica ne nalozi, vrne obljubo z izjemo. */
+export function odjemalecPovezave() {
+  return odjemalec().then(() => window.supabase.createClient(window.OUTLY_SUPABASE.url, window.OUTLY_SUPABASE.anonKey, {
+    auth: { storageKey: "sb-outly-povezava", persistSession: false, autoRefreshToken: false, detectSessionInUrl: false }
+  }));
+}
+
 /* Ce se knjiznica ne nalozi (omrezje), klic vrne { data, error } kot supabase-js ob izpadu omrezja - ne izjeme,
    zato zasloni (prijava ...) napako pokazejo namesto da obvisijo. error.name je kot pri supabase-js, da ga
    api.js (zacasna napaka) in napake.js ("No internet connection") prepoznata; seja ostane (I10). */

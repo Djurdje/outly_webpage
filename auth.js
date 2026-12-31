@@ -19,7 +19,7 @@
   /* Povezava NE sme ustvariti, zamenjati ali izbrisati seje (#114): kdorkoli lahko poslje outly.si/#access_token=<svoj zeton>.
      Zato detectSessionInUrl: false (spodaj). Tu zeton ali napako samo takoj pobrisemo iz naslovne vrstice in si zapomnimo vrsto
      povezave, da stari povezavi iz maila pokazemo, kako naprej. Pred preverbo knjiznice: pobrisati ga je treba tudi brez nje. */
-  const POVEZAVA = (() => {
+  function pocistiNaslov() {
     const h = new URLSearchParams(location.hash.slice(1)), q = new URLSearchParams(location.search);
     const zetonAliNapaka = ["access_token", "refresh_token", "provider_token", "provider_refresh_token", "error", "error_code", "error_description"];
     const je = (p) => zetonAliNapaka.some((k) => p.has(k)) || p.get("type") === "recovery";
@@ -35,7 +35,9 @@
     // //about (Cloudflare vrne 200): pot z dvema posevnicama bi bila naslov drugega gostitelja in replaceState vrze SecurityError.
     try { history.replaceState(history.state, "", location.pathname.replace(/^\/{2,}/, "/") + poizvedba + (vHashu ? "" : location.hash)); } catch (_) { /* brez */ }
     return vrsta;
-  })();
+  }
+  const POVEZAVA = pocistiNaslov();
+  window.addEventListener("hashchange", pocistiNaslov);   // # spremenjen v ze odprtem zavihku: samo pobrisemo
 
   const cfg = window.OUTLY_SUPABASE;
   if (!(cfg && cfg.url && cfg.anonKey && window.supabase)) return;
@@ -722,7 +724,8 @@
 
     try {
       if (kind === "login") {
-        const { error } = await client.auth.signInWithPassword({
+        const prej = user && user.id;
+        const { data, error } = await client.auth.signInWithPassword({
           email: f.email.value.trim().toLowerCase(), password: f.password.value
         });
         if (error) {
@@ -733,7 +736,9 @@
           return;
         }
         form.reset();
-        // onAuthStateChange(SIGNED_IN) nadaljuje: profil ali izbira usernama
+        // onAuthStateChange(SIGNED_IN) nadaljuje: profil ali izbira usernama. Ponovna prijava ISTEGA uporabnika (profil se prej
+        // ni nalozil) zanj ni nova: plosco, ki je se na prijavi, preusmerimo tu.
+        if (prej && data && data.user && data.user.id === prej && !drawer.hidden && form.closest(".drawer__view").classList.contains("is-active")) route("profile");
       }
 
       else if (kind === "register") {
@@ -858,9 +863,10 @@
   let pendingRecovery = false;
 
   // supabase-js za obnovljeno sejo sprozi SIGNED_IN PRED INITIAL_SESSION: to ni nova prijava (#114, tekma s POVEZAVA).
+  let povezavaCaka = !!POVEZAVA;   // dokler blok POVEZAVA spodaj se lahko odpre plosco
   let zaceto = false;
   client.auth.onAuthStateChange(async (event, session) => {
-    const obnovljena = !zaceto;
+    const obnovljena = !zaceto, cakaPovezava = povezavaCaka;   // oboje ob dogodku, ne po await
     if (event === "INITIAL_SESSION") zaceto = true;
     // Znamenje ponovne prijave za izbris racuna (webapp/js/oauth.js) ne preživi odjave ali nove prijave.
     if (event === "SIGNED_OUT" || event === "SIGNED_IN") { try { sessionStorage.removeItem("outly_oauth_izbris" /* enako kot KLJUC_IZBRIS v webapp/js/supabase.js (klasicen skript ne more uvoziti) */); } catch (_) { /* brez */ } }
@@ -893,7 +899,7 @@
       // Nova prijava: brez usernama → vprasaj zanj.
       const fresh = event === "SIGNED_IN" && before !== user.id;
       // Ob prihodu s povezavo za obnovljeno sejo plosco odpre SAMO blok POVEZAVA spodaj, sicer povozi obrazec in sporocilo.
-      if (fresh && !(POVEZAVA && obnovljena)) {
+      if (fresh && !(cakaPovezava && obnovljena)) {
         if (!drawer.hidden) route("profile");
         else if (profile && !profile.username) open("username");
       }
@@ -905,7 +911,7 @@
   // Prihod s povezavo (stara povezava iz maila): seja ostane, kakrsna je; povemo, kako naprej. Ce seje v 5 s ne dobimo
   // (potekel zeton, Supabase ne odgovarja) ali ob napaki, plosce ne odpremo: cez pol minute bi skocila cez stran.
   if (POVEZAVA) Promise.race([client.auth.getSession(), new Promise((_, ne) => setTimeout(() => ne(new Error("timeout")), 5000))]).then(async ({ data, error }) => {
-    if (error) return;
+    if (error) throw error;
     user = data && data.session ? data.session.user : null;
     await open(user ? (POVEZAVA === "geslo" ? "password" : "profile") : POVEZAVA === "geslo" ? "forgot" : "login");
     const pogled = drawer.querySelector(".drawer__view.is-active"), ime = pogled.dataset.view;   // besedilo po pogledu, ki se res pokaze
@@ -917,7 +923,8 @@
       : POVEZAVA === "napaka" ? "That link has expired or was already used. Log in, or tap “Forgot your password?” to get a new one."
       : "For your security, email links don't log you in. If you were confirming your email, log in with your password.";
     setMsg(pogled, besedilo);
-  }).catch(() => {});
+    povezavaCaka = false;
+  }).catch(() => { povezavaCaka = false; });
 
   window.OutlyAuth = {
     open, close,
