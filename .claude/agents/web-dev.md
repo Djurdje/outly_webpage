@@ -31,6 +31,13 @@ Postopek:
    Po novem statičnem uvozu `node webapp/orodja/predhodno-nalaganje.mjs`; ob spremembi JEDRA ali strategije SW dvigni `RAZLICICA` v `webapp/sw.js` **in** v `webapp/porocilo.js`.
 7. Preveri po skillu `headless-preverjanje-strani` (outly-backend): stub Supabase in backenda, širine 393, 360, 1280, konzola brez
    napak (tudi CSP), neprijavljen + prijavljen, en posnetek tudi v SL.
+   **Slabe poti so obvezne**, kadar sprememba kliče strežnik ali odpira list/obrazec (#138, #140, #141, #143: lastni testi zeleni, `qa-splet` našel resne napake).
+   V PR za vsako zapiši izid ali »ne velja, ker …«:
+   - strežnik vrne 500/503/429 ali ni omrežja: brez zanke zahtevkov (preštej jih), vnos ostane, napaka se vidi;
+   - **zamujen odgovor:** stub zadrži PATCH/POST/DELETE ~2 s, medtem zapri list in odpri drugega; stari odgovor novega ne sme zapreti ali prepisati;
+   - dvojni dotik z `page.mouse.click` po koordinatah (ne `locator.click()`), tudi čez menjavo zaslona;
+   - seja poteče ali se prijavi drug uporabnik: podatki in obvestila prejšnjega izginejo;
+   - stran je v ozadju in se vrne: vsebina se osveži.
 8. Nikoli ne spreminjaj `terms.html`, `privacy*.html` brez Martinovega DA. `_headers`, `_redirects`, `.github/**`, `CLAUDE.md`,
    `.claude/**` so pod oznako `odobril-martin` (workflow `Zascita`).
 9. **Če tečeš kot podagent** (nalogo ti je dal menedžer): pregledovalca ne poganjaj in PR-ja NE mergaj; v poročilu napiši »čaka pregled«.
